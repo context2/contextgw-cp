@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -226,6 +226,23 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
                 "suspended": sum(o["status"] == "suspended" for o in orgs), "mrr": mrr,
                 "unsynced": sum(not o["synced"] for o in orgs), "audit": store.data["audit"][:audit]}
 
+    @app.get("/api/audit")
+    def audit_log(since: str | None = None, until: str | None = None, limit: int = Query(1000, le=5000)):
+        """The audit records in a time range, newest first; each carries an id the console opens it by."""
+        def moment(text: str | None) -> datetime | None:
+            return datetime.fromisoformat(text) if text else None
+
+        start, end = moment(since), moment(until)
+        rows, seen = [], {}
+        for record in store.data["audit"]:
+            when = datetime.fromisoformat(record["at"])
+            if (start and when < start) or (end and when > end):
+                continue
+            base = f"{record['at']}|{record['action']}|{record['subject']}"
+            seen[base] = seen.get(base, 0) + 1
+            rows.append({**record, "id": f"{base}|{seen[base]}"})
+        return {"records": rows[:limit]}
+
     @app.get("/api/gateways")
     def gateways():
         return {"gateways": [{"gateway_id": k, **{f: v[f] for f in ("name", "url", "region")}}
@@ -359,18 +376,23 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
         audit("model.upgrade", f"{body.scope}:{body.target or '*'}", f"{body.kind} to {body.to}")
         return {"updated": len(hit), "failed": sum(not r["synced"] for r in hit)}
 
+    def modules_of(gid: str) -> dict:
+        """A gateway's own module list, so the console shows what that gateway can really install."""
+        wanted = store.data["plugins"].get(gid, {})
+        try:
+            listed = gateway(gid).call("GET", "/modules")
+        except (GatewayError, HTTPException) as e:
+            return {"error": getattr(e, "detail", str(e)), "wanted": wanted}
+        return {"extras": listed["extras"], "install_enabled": listed["install_enabled"], "wanted": wanted}
+
     @app.get("/api/plugins")
     def plugins():
-        """Each gateway's own module list, so the console shows what that gateway can really install."""
-        out = {}
-        for gid in store.data["gateways"]:
-            try:
-                listed = gateway(gid).call("GET", "/modules")
-                out[gid] = {"extras": listed["extras"], "install_enabled": listed["install_enabled"],
-                            "wanted": store.data["plugins"].get(gid, {})}
-            except (GatewayError, HTTPException) as e:
-                out[gid] = {"error": getattr(e, "detail", str(e)), "wanted": store.data["plugins"].get(gid, {})}
-        return {"gateways": out}
+        return {"gateways": {gid: modules_of(gid) for gid in store.data["gateways"]}}
+
+    @app.get("/api/gateways/{gateway_id}/plugins")
+    def gateway_plugins(gateway_id: str):
+        gateway(gateway_id)
+        return modules_of(gateway_id)
 
     @app.post("/api/gateways/{gateway_id}/plugins")
     def change_plugin(gateway_id: str, body: PluginChange):
@@ -424,7 +446,8 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
             sent = store.data["invoices"].get(f"{tid}|{month}")
             rows.append({"tenant_id": tid, "name": t["name"], "plan": plans[top["plan_id"]]["name"],
                          "status": top["status"], "base": plans[top["plan_id"]]["price"], "usage": used.get(tid, {}),
-                         "total": sum(cents for _, cents in lines) / 100, "invoice": sent})
+                         "total": sum(cents for _, cents in lines) / 100, "invoice": sent,
+                         "lines": [{"description": text, "amount": cents / 100} for text, cents in lines]})
         return {"month": month, "invoices": rows, "stripe": bool(settings.stripe_key),
                 "total": sum(r["total"] for r in rows if r["status"] == "active")}
 

@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, NumberInput, Select, Switch, TagsInput, Text } from '@mantine/core';
+import { Button, NumberInput, Select, Switch, Tabs, TagsInput, Text } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { type Catalog, type Plan, api, useApi } from '../api';
-import { ErrorBlock, FormGrid, Page, Section, notify } from '../ui';
+import { ErrorBlock, FormGrid, Page, Section, notify, useGo } from '../ui';
 import { Loading } from '../ui/Loading';
 import { label } from './shared';
 
@@ -47,14 +47,24 @@ function PlanCard({ id, plan, catalog, onSaved }: { id: string; plan: Plan; cata
   );
 }
 
-export default function Plans() {
+export default function Plans({ id }: { id?: string }) {
+  const go = useGo();
   const view = useApi<Catalog>('/catalog');
+  const ids = Object.keys(view.data?.plans ?? {});
+  const current = id && ids.includes(id) ? id : ids[0];
+  const tabs = view.data && (
+    <Tabs value={current} onChange={(v) => v && go('plans', v)}>
+      <Tabs.List>
+        {Object.entries(view.data.plans).map(([key, plan]) => <Tabs.Tab key={key} value={key}>{plan.name}</Tabs.Tab>)}
+      </Tabs.List>
+    </Tabs>
+  );
   return (
-    <Page title="Plans" description="What each plan costs and allows. The gateways enforce it; this is where it is set.">
+    <Page title="Plans" description="What each plan costs and allows. The gateways enforce it; this is where it is set." tabs={tabs}>
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
-        Object.entries(view.data.plans).map(([id, plan]) => (
-          <Section key={id}><PlanCard id={id} plan={plan} catalog={view.data as Catalog} onSaved={view.refresh} /></Section>
-        ))
+        <Section key={current}>
+          <PlanCard id={current} plan={view.data.plans[current]} catalog={view.data} onSaved={view.refresh} />
+        </Section>
       )}
     </Page>
   );
