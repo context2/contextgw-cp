@@ -27,6 +27,7 @@ class Auth:
     base_url: str = "http://127.0.0.1:8200"
     admin_group: str = "cp-admin"
     viewer_group: str = "cp-viewer"
+    first_admin: bool = False
     enabled: bool = True
     client: httpx.Client | None = None
     _meta: dict | None = None
@@ -43,7 +44,8 @@ class Auth:
             raise SystemExit("CP_SESSION_SECRET needs 32 or more characters")
         return cls(env("CP_SESSION_SECRET"), env("CP_OIDC_ISSUER").rstrip("/"), env("CP_OIDC_CLIENT_ID"),
                    env("CP_OIDC_CLIENT_SECRET"), env("CP_BASE_URL", "http://127.0.0.1:8200").rstrip("/"),
-                   env("CP_ADMIN_GROUP", "cp-admin"), env("CP_VIEWER_GROUP", "cp-viewer"))
+                   env("CP_ADMIN_GROUP", "cp-admin"), env("CP_VIEWER_GROUP", "cp-viewer"),
+                   env("CP_FIRST_ADMIN", "").lower() in ("1", "true", "yes"))
 
     # Sessions
 
@@ -89,8 +91,11 @@ class Auth:
                           self.secret, "HS256")
         return url, flow
 
-    def finish(self, code: str, state: str, flow: str) -> str:
-        """Check the callback against its flow cookie, verify the ID token and return a session."""
+    def finish(self, code: str, state: str, flow: str, fallback=None) -> str:
+        """Check the callback against its flow cookie, verify the ID token and return a session.
+
+        `fallback(who)` names a role for someone in neither group (the first person to sign in, with first_admin).
+        """
         try:
             saved = jwt.decode(flow, self.secret, algorithms=["HS256"])
         except jwt.PyJWTError:
@@ -112,6 +117,8 @@ class Auth:
         if not secrets.compare_digest(str(claims.get("nonce", "")), saved["nonce"]):
             raise HTTPException(401, "the ID token nonce does not match")
         who, role = claims.get("email") or claims["sub"], self.role_of(claims)
+        if role is None and self.first_admin and fallback:
+            role = fallback(who)
         if role is None:
             raise HTTPException(403, f"{who} is not in {self.admin_group} or {self.viewer_group}")
         return self.issue(who, role)
