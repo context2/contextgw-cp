@@ -428,3 +428,19 @@ def test_without_first_admin_nobody_outside_a_group_gets_in(store, settings):
     with TestClient(build_app(store, auth, settings)) as cp:
         assert cp.get("/auth/callback?code=c&state=s").status_code == 403
         assert "owner" not in store.data
+
+
+def test_the_users_token_names_its_resource_server_when_set():
+    seen = []
+
+    def answer(request):
+        seen.append(request.content.decode())
+        return httpx.Response(200, json={"access_token": "t", "expires_in": 300})
+
+    from cp.idp import ThunderID
+
+    client = httpx.Client(transport=httpx.MockTransport(answer))
+    assert ThunderID("https://i.test", "id", "s", client, "https://r.test/mcp").token() == "t"
+    assert "resource=https%3A%2F%2Fr.test%2Fmcp" in seen[0]
+    ThunderID("https://i.test", "id", "s", client).token()
+    assert "resource=" not in seen[1]

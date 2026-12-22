@@ -48,6 +48,7 @@ class Settings:
     idp_url: str | None = None  # ThunderID, where the accounts live
     idp_client_id: str | None = None
     idp_client_secret: str | None = None
+    idp_resource: str | None = None  # the resource server the management token is for (ThunderID asks for one)
     idp_client: httpx.Client | None = None
 
     @classmethod
@@ -62,6 +63,7 @@ class Settings:
             idp_url=env("CP_IDP_URL"),
             idp_client_id=env("CP_IDP_CLIENT_ID"),
             idp_client_secret=env("CP_IDP_CLIENT_SECRET"),
+            idp_resource=env("CP_IDP_RESOURCE"),
         )
 
 
@@ -338,7 +340,13 @@ def build_app(
         }
 
     idp = (
-        ThunderID(settings.idp_url, settings.idp_client_id or "", settings.idp_client_secret or "", settings.idp_client)
+        ThunderID(
+            settings.idp_url,
+            settings.idp_client_id or "",
+            settings.idp_client_secret or "",
+            settings.idp_client,
+            settings.idp_resource,
+        )
         if settings.idp_url
         else None
     )
