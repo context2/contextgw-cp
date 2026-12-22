@@ -6,6 +6,7 @@ from pathlib import Path
 import httpx
 import jwt
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from cp import poller
@@ -397,3 +398,33 @@ def test_the_service_publishes_no_api_docs(cp):
     for path in ("/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"):
         assert cp.get(path).status_code == 404, path
     assert cp.get("/healthz").status_code == 200
+
+
+class SignsIn(Auth):
+    """An Auth whose identity provider has already said who is signing in, and in no group."""
+
+    who = "first@example.com"
+
+    def finish(self, code, state, flow, fallback=None):
+        role = fallback(self.who) if self.first_admin and fallback else None
+        if role is None:
+            raise HTTPException(403, "not in a group")
+        return self.issue(self.who, role)
+
+
+def test_the_first_person_to_sign_in_owns_the_console_and_keeps_it(store, settings):
+    auth = SignsIn(secret="s" * 40, issuer="https://idp.test", client_id="cp", client_secret="x", first_admin=True)
+    with TestClient(build_app(store, auth, settings)) as cp:
+        assert cp.get("/auth/callback?code=c&state=s", follow_redirects=False).status_code == 307
+        assert store.data["owner"] == "first@example.com"
+        auth.who = "second@example.com"
+        assert cp.get("/auth/callback?code=c&state=s").status_code == 403
+        auth.who = "first@example.com"
+        assert cp.get("/auth/callback?code=c&state=s", follow_redirects=False).status_code == 307
+
+
+def test_without_first_admin_nobody_outside_a_group_gets_in(store, settings):
+    auth = SignsIn(secret="s" * 40, issuer="https://idp.test", client_id="cp", client_secret="x")
+    with TestClient(build_app(store, auth, settings)) as cp:
+        assert cp.get("/auth/callback?code=c&state=s").status_code == 403
+        assert "owner" not in store.data

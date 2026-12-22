@@ -817,7 +817,14 @@ def build_app(
 
     @app.get("/auth/callback")
     def callback(request: Request, code: str, state: str):
-        session = auth.finish(code, state, request.cookies.get(FLOW, ""))
+        def owner(who: str) -> str | None:
+            """The first person to sign in, when no group has been set up yet, owns the console; it is kept for them."""
+            if store.data.setdefault("owner", who) != who:
+                return None
+            store.save()
+            return "admin"
+
+        session = auth.finish(code, state, request.cookies.get(FLOW, ""), owner)
         out = RedirectResponse("/")
         out.set_cookie(
             COOKIE, session, max_age=8 * 3600, httponly=True, samesite="lax", secure=auth.base_url.startswith("https")
