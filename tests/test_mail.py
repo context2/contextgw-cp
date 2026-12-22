@@ -1,5 +1,4 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import base64
 import email
 import json
 import socketserver
@@ -8,12 +7,13 @@ import time
 from email import policy
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from cp import mailer as mailer_module
 from cp.app import build_app
-from cp.mailer import TEMPLATES, Mailer, MailError, MailSettings, html_to_text, sendpulse
+from cp.mailer import TEMPLATES, Mailer, MailError, MailSettings, ResendClient, html_to_text
 from tests.conftest import SECRET
 
 GATEWAY = {"gateway_id": "eu-1", "name": "F", "url": "http://gateway.test", "secret": SECRET}
@@ -157,6 +157,7 @@ def sink():
 
 def test_a_message_goes_out_over_smtp_with_the_login(store, sink):
     settings = MailSettings(
+        transport="smtp",
         host="127.0.0.1",
         port=sink.server_address[1],
         user="login@example.com",
@@ -189,69 +190,62 @@ def test_without_settings_mail_is_off_and_says_so(store):
     assert "not configured" in mailer.send("org-reactivated", "ada@example.com", {"org_name": "x"})["error"]
 
 
-# The SendPulse REST API, through its SDK
+# Resend's REST API
 
 
-class FakeSendPulse:
-    """SendPulse's HTTP API in memory: a token, a send and a lookup."""
+class FakeResend:
+    """Resend's HTTP API in memory: a send and a lookup."""
 
-    def __init__(self):
-        self.sent, self.calls = [], []
+    def __init__(self, refuse: bool = False):
+        self.sent, self.calls, self.refuse = [], [], refuse
 
-    def send(self, request):
-        from sendpulse.http.response import Response
-
-        self.calls.append((request.method, request.uri))
-        if "oauth" in request.uri:
-            return Response(200, {}, json.dumps({"access_token": "token", "token_type": "Bearer", "expires_in": 3600}))
-        if request.method == "POST" and request.uri.endswith("/smtp/emails"):
-            self.sent.append(json.loads(request.body))
-            return Response(200, {}, json.dumps({"result": True, "id": "sp-123"}))
-        if request.uri.endswith("/smtp/emails/sp-123"):
-            return Response(
-                200, {}, json.dumps({"id": "sp-123", "smtp_answer_code": 250, "smtp_answer_code_explain": "delivered"})
-            )
-        return Response(404, {}, "{}")
-
-
-class Memory:
-    def __init__(self):
-        self.tokens = {}
-
-    def get(self, key):
-        return self.tokens.get(key)
-
-    def set(self, key, token):
-        self.tokens[key] = token
-
-    def delete(self, key):
-        self.tokens.pop(key, None)
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append((request.method, request.url.path, request.headers.get("authorization")))
+        if request.method == "POST" and request.url.path == "/emails":
+            if self.refuse:
+                return httpx.Response(403, json={"message": "The cxt2.xyz domain is not verified"})
+            self.sent.append(json.loads(request.content))
+            return httpx.Response(200, json={"id": "rs-123"})
+        if request.url.path == "/emails/rs-123":
+            return httpx.Response(200, json={"id": "rs-123", "last_event": "delivered"})
+        return httpx.Response(404, json={"message": "not found"})
 
 
 def api_mailer(store, fake):
-    client = sendpulse("id", "secret", http_client=fake, token_storage=Memory())
-    return Mailer(MailSettings(transport="api", api_id="id", api_secret="secret"), store=store, client=client)
+    client = ResendClient("re_key", http=httpx.Client(transport=httpx.MockTransport(fake.handle)))
+    return Mailer(MailSettings(api_key="re_key"), store=store, client=client)
 
 
-def test_a_message_goes_out_through_the_sendpulse_api_with_its_html_in_base64(store):
-    fake = FakeSendPulse()
+def test_a_message_goes_out_through_the_resend_api(store):
+    fake = FakeResend()
     sent = api_mailer(store, fake).send(
         "payment-received", "ada@example.com", Mailer(MailSettings()).sample("payment-received")
     )
-    assert sent["state"] == "sent" and sent["provider_id"] == "sp-123"
-    body = fake.sent[0]["email"]
-    assert body["subject"] == "Receipt for your payment of $419.00" and body["to"] == [
-        {"name": "", "email": "ada@example.com"}
-    ]
-    assert body["from"] == {"name": "Context Gateway", "email": "no-reply@cxt2.xyz"}
-    assert "$419.00" in base64.b64decode(body["html"]).decode() and "$419.00" in body["text"]
+    assert sent["state"] == "sent" and sent["provider_id"] == "rs-123"
+    body = fake.sent[0]
+    assert body["subject"] == "Receipt for your payment of $419.00" and body["to"] == ["ada@example.com"]
+    assert body["from"] == "Context Gateway <no-reply@cxt2.xyz>"
+    assert "$419.00" in body["html"] and "$419.00" in body["text"]
+    assert fake.calls[0] == ("POST", "/emails", "Bearer re_key")
 
 
-def test_delivery_is_asked_of_sendpulse_when_its_api_is_set_up(store):
-    fake = FakeSendPulse()
-    mailer = api_mailer(store, fake)
-    assert mailer.delivery("sp-123")["smtp_answer_code_explain"] == "delivered"
-    assert Mailer(MailSettings(), store=store).delivery("sp-123") is None
+def test_a_refusal_from_resend_is_recorded_with_its_reason(store):
+    sent = api_mailer(store, FakeResend(refuse=True)).send(
+        "welcome", "ada@example.com", Mailer(MailSettings()).sample("welcome")
+    )
+    assert sent["state"] == "failed" and "not verified" in sent["error"]
+
+
+def test_delivery_is_asked_of_resend_when_its_key_is_set(store):
+    mailer = api_mailer(store, FakeResend())
+    assert mailer.delivery("rs-123")["last_event"] == "delivered"
+    assert Mailer(MailSettings(), store=store).delivery("rs-123") is None
+
+
+def test_over_smtp_the_key_is_the_password_and_the_user_is_resend():
+    mailer = Mailer(MailSettings(transport="smtp", api_key="re_key"))
+    assert mailer.configured and (mailer.transport.user, mailer.transport.password) == ("resend", "re_key")
+    assert mailer.transport.host == "smtp.resend.com"
 
 
 # The control plane sends mail when things happen, and only to the tenant's contact
@@ -377,6 +371,7 @@ def test_the_logo_is_a_png_url_when_one_is_set_and_inline_otherwise(store):
 
 def test_settings_come_from_the_environment(monkeypatch):
     for name, value in {
+        "CP_MAIL_TRANSPORT": "smtp",
         "CP_SMTP_USER": "me@example.com",
         "CP_SMTP_PASSWORD": "pw",
         "CP_SMTP_PORT": "2525",
@@ -385,7 +380,7 @@ def test_settings_come_from_the_environment(monkeypatch):
     }.items():
         monkeypatch.setenv(name, value)
     s = MailSettings.from_env()
-    assert (s.host, s.port, s.user, s.sender) == ("smtp-pulse.com", 2525, "me@example.com", "Ops <ops@example.com>")
+    assert (s.host, s.port, s.user, s.sender) == ("smtp.resend.com", 2525, "me@example.com", "Ops <ops@example.com>")
     assert s.logo_url == "https://control.example.com/img/mail-logo.png" and s.logo_dark_url.endswith(
         "/img/mail-logo-dark.png"
     )

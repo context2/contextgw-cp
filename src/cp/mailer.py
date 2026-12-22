@@ -1,7 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Mail: the templates, SendPulse over SMTP or its REST API, and a log of what was sent."""
+"""Mail: the templates, Resend over its REST API or SMTP, and a log of what was sent."""
 
-import base64
 import json
 import logging
 import os
@@ -18,12 +17,14 @@ from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import quote
 
+import httpx
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 TEMPLATES = Path(__file__).parent / "mail_templates"
 LOG_KEPT = 500
 ADDRESS = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$")
-SENDPULSE_HOST = "smtp-pulse.com"
+RESEND_API = "https://api.resend.com"
+RESEND_HOST = "smtp.resend.com"
 _MARK = (
     '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24">'
     '<circle cx="8.677" cy="12" r="8.308" fill="#0044f4"/><circle cx="15.323" cy="12" r="8.308" fill="#00fabe"/>'
@@ -37,18 +38,17 @@ class MailError(Exception):
 
 @dataclass
 class MailSettings:
-    """Where mail goes out. SendPulse's SMTP service is the default; its login and SMTP password are in its settings."""
+    """Where mail goes out. Resend's REST API is the default; an API key is all it needs. SMTP is the other way in."""
 
-    host: str = SENDPULSE_HOST
+    host: str = RESEND_HOST
     port: int = 587
     user: str | None = None
     password: str | None = None
     security: str = "starttls"  # starttls (587, 2525) | ssl (465) | none
-    sender: str = "Context Gateway <no-reply@cxt2.xyz>"  # an address SendPulse has verified for the account
+    sender: str = "Context Gateway <no-reply@cxt2.xyz>"  # an address on a domain verified in Resend
     reply_to: str | None = None
-    transport: str = "smtp"  # smtp | api: the REST API sends too, and answers for delivery
-    api_id: str | None = None  # SendPulse REST API credentials, for the API transport and for delivery status
-    api_secret: str | None = None
+    transport: str = "api"  # api | smtp: the REST API also answers for delivery
+    api_key: str | None = None  # the Resend API key; over SMTP it is the password, with the user "resend"
     console_url: str = "https://console.cxt2.xyz"
     docs_url: str = "https://contextgw.cxt2.xyz/docs"
     support_email: str = "support@cxt2.xyz"
@@ -60,16 +60,15 @@ class MailSettings:
         env = os.environ.get
         base = (env("CP_BASE_URL") or "").rstrip("/")
         return cls(
-            host=env("CP_SMTP_HOST", SENDPULSE_HOST),
+            host=env("CP_SMTP_HOST", RESEND_HOST),
             port=int(env("CP_SMTP_PORT", "587")),
             user=env("CP_SMTP_USER"),
             password=env("CP_SMTP_PASSWORD"),
             security=env("CP_SMTP_SECURITY", "starttls"),
             sender=env("CP_MAIL_FROM", cls.sender),
             reply_to=env("CP_MAIL_REPLY_TO"),
-            transport=env("CP_MAIL_TRANSPORT", "smtp"),
-            api_id=env("CP_SENDPULSE_ID"),
-            api_secret=env("CP_SENDPULSE_SECRET"),
+            transport=env("CP_MAIL_TRANSPORT", "api"),
+            api_key=env("CP_RESEND_API_KEY"),
             console_url=env("CP_CONSOLE_URL", cls.console_url),
             support_email=env("CP_SUPPORT_EMAIL", cls.support_email),
             logo_url=env("CP_MAIL_LOGO_URL", f"{base}/img/mail-logo.png" if base else ""),
@@ -126,44 +125,49 @@ class SmtpTransport:
         return str(message["Message-ID"])
 
 
-class ApiTransport:
-    """SendPulse's REST API, through its own Python SDK."""
+class ResendClient:
+    """Resend's REST API: send a message, and ask what became of one."""
 
-    def __init__(self, client: Any):
+    def __init__(self, api_key: str, http: httpx.Client | None = None, base: str = RESEND_API):
+        self.base = base.rstrip("/")
+        self.http = http or httpx.Client(timeout=20)
+        self.headers = {"Authorization": f"Bearer {api_key}", "User-Agent": "contextgw-cp"}
+
+    def _call(self, method: str, path: str, extra: dict | None = None, **options) -> dict:
+        try:
+            headers = {**self.headers, **(extra or {})}
+            reply = self.http.request(method, f"{self.base}{path}", headers=headers, **options)
+        except httpx.HTTPError as e:
+            raise MailError(f"Resend is unreachable: {e}") from None
+        body = reply.json() if reply.content else {}
+        if reply.status_code >= 400:
+            raise MailError(f"Resend refused it ({reply.status_code}): {body.get('message') or reply.text[:200]}")
+        return body
+
+    def send(self, body: dict, key: str | None = None) -> dict:
+        return self._call("POST", "/emails", {"Idempotency-Key": key} if key else None, json=body)
+
+    def get(self, email_id: str) -> dict:
+        return self._call("GET", f"/emails/{email_id}")
+
+
+class ApiTransport:
+    def __init__(self, client: ResendClient):
         self.client = client
 
     def deliver(self, message: EmailMessage) -> str:
         html, text = message.get_body(("html",)), message.get_body(("plain",))
-        name, address = parseaddr(message["From"])
-        to = [{"name": n, "email": a} for n, a in (parseaddr(x) for x in str(message["To"]).split(","))]
         body: dict[str, Any] = {
+            "from": str(message["From"]),
+            "to": [x.strip() for x in str(message["To"]).split(",")],
             "subject": str(message["Subject"]),
-            "from": {"name": name, "email": address},
-            "to": to,
-            "html": base64.b64encode(html.get_content().encode()).decode()
-            if html
-            else "",  # the API takes the HTML in base64
+            "html": html.get_content() if html else "",
             "text": text.get_content() if text else "",
         }
         if message["Reply-To"]:
             body["reply_to"] = str(message["Reply-To"])
-        reply = self.client.smtp.emails.sendSmtpEmail({"email": body})
-        if isinstance(reply, dict) and reply.get("result") is False:
-            raise MailError(f"SendPulse refused the message: {reply}")
-        return str(reply.get("id") if isinstance(reply, dict) and reply.get("id") else message["Message-ID"])
-
-
-def sendpulse(api_id: str, api_secret: str, http_client: Any = None, token_storage: Any = None):
-    """The SendPulse SDK client; its token is kept in the temporary directory, which a read-only container still has."""
-    from sendpulse import Client
-
-    return Client(
-        client_id=api_id,
-        client_secret=api_secret,
-        cache_dir="/tmp/sendpulse",
-        http_client=http_client,
-        token_storage=token_storage,
-    )
+        reply = self.client.send(body, key=str(message["Message-ID"]))
+        return str(reply.get("id") or message["Message-ID"])
 
 
 class _Text(HTMLParser):
@@ -220,8 +224,8 @@ class Mailer:
     ):
         self.settings, self.store = settings or MailSettings(), store
         self.client = client
-        if client is None and self.settings.api_id and self.settings.api_secret:
-            self.client = sendpulse(self.settings.api_id, self.settings.api_secret)
+        if client is None and self.settings.api_key:
+            self.client = ResendClient(self.settings.api_key)
         self.transport = transport or self._transport()
         self.html = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=True, undefined=StrictUndefined)
         self.plain = Environment(autoescape=False, undefined=StrictUndefined)
@@ -232,7 +236,8 @@ class Mailer:
         s = self.settings
         if s.transport == "api":
             return ApiTransport(self.client) if self.client else None
-        return SmtpTransport(s.host, s.port, s.user, s.password, s.security) if s.user and s.password else None
+        user, password = s.user or "resend", s.password or s.api_key
+        return SmtpTransport(s.host, s.port, user, password, s.security) if password else None
 
     @property
     def configured(self) -> bool:
@@ -313,7 +318,7 @@ class Mailer:
         }
         try:
             if self.transport is None:
-                raise MailError("mail is not configured: set CP_SMTP_USER and CP_SMTP_PASSWORD")
+                raise MailError("mail is not configured: set CP_RESEND_API_KEY")
             rendered = self.render(template, data)
             entry["subject"] = rendered.subject
             entry["provider_id"] = self.transport.deliver(self.message(rendered, to))
@@ -333,10 +338,10 @@ class Mailer:
         self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="mail")
 
     def delivery(self, provider_id: str) -> dict | None:
-        """What SendPulse says happened to a message, when the REST API is set up."""
+        """What Resend says happened to a message, when its API key is set."""
         if self.client is None:
             return None
         try:
-            return self.client.smtp.emails.getSmtpEmailInfo({"id": provider_id})
+            return self.client.get(provider_id)
         except Exception as e:
-            raise MailError(f"SendPulse could not say: {e}") from None
+            raise MailError(f"Resend could not say: {e}") from None
