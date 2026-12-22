@@ -13,6 +13,7 @@ const Gateways = lazy(() => import('./pages/Gateways'));
 const Tenants = lazy(() => import('./pages/Tenants'));
 const Tenant = lazy(() => import('./pages/Tenant'));
 const Users = lazy(() => import('./pages/Users'));
+const Organization = lazy(() => import('./pages/Organization'));
 const Plans = lazy(() => import('./pages/Plans'));
 const Models = lazy(() => import('./pages/Models'));
 const Plugins = lazy(() => import('./pages/Plugins'));
@@ -27,6 +28,7 @@ const PAGES: { id: string; label: string; page: ComponentType<{ id?: string }>; 
   { id: 'tenants', label: 'Tenants', page: Tenants, group: 'fleet' },
   { id: 'users', label: 'Users', page: Users, group: 'fleet' },
   { id: 'tenant', label: 'Tenant', page: Tenant, group: 'fleet', hidden: true },
+  { id: 'organization', label: 'Organization', page: Organization, group: 'fleet', hidden: true },
   { id: 'plans', label: 'Plans', page: Plans, group: 'catalog' },
   { id: 'models', label: 'Models', page: Models, group: 'catalog' },
   { id: 'plugins', label: 'Plugins', page: Plugins, group: 'catalog' },
@@ -88,7 +90,7 @@ function Console() {
   const Current = entry.page;
   const rail = useRail();
   const nav = useMemo(() => PAGES.filter((p) => !p.hidden).map(({ id, label, group }) => ({ id, label, group, icon: <RailIcon name={id} /> })), []);
-  const active = route.page === 'tenant' ? 'tenants' : route.page;
+  const active = route.page === 'tenant' || route.page === 'organization' ? 'tenants' : route.page;
   return (
     <Navigation.Provider value={go}>
       <div className="shell">
