@@ -391,3 +391,9 @@ def test_an_identity_provider_that_is_down_is_reported(store, settings, thunder)
     with with_idp(store, settings, thunder) as cp:
         reply = cp.get("/api/users")
         assert reply.status_code == 502 and "identity provider" in reply.json()["detail"]
+
+
+def test_the_service_publishes_no_api_docs(cp):
+    for path in ("/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"):
+        assert cp.get(path).status_code == 404, path
+    assert cp.get("/healthz").status_code == 200

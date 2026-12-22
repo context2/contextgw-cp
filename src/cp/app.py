@@ -158,7 +158,9 @@ def build_app(
         if stop:
             stop.set()
 
-    app = FastAPI(title="contextgw-cp", lifespan=lifespan)
+    app = FastAPI(
+        title="contextgw-cp", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+    )  # no map of the service
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -835,7 +837,7 @@ def build_app(
     @app.get("/{path:path}")
     def console(path: str):
         """The console is one page: files that exist are served, every other address opens it."""
-        if path.startswith(("api/", "auth/")):
+        if path.startswith(("api/", "auth/", "docs", "redoc", "openapi")):
             raise HTTPException(404, "not found")
         target = (STATIC / path).resolve()
         if path and target.is_file() and STATIC.resolve() in target.parents:
