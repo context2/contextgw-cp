@@ -126,3 +126,34 @@ def registered(cp):
     assert cp.post("/api/gateways", json=body).status_code == 201
     assert cp.post("/api/gateways/eu-1/connect").status_code == 200
     return cp
+
+
+class FakeThunderID:
+    """ThunderID's token and user endpoints in memory; it records how it was called."""
+
+    def __init__(self, users: list[dict] | None = None):
+        self.users, self.calls, self.tokens = users or [], [], 0
+        self.app = FastAPI()
+
+        @self.app.post("/oauth2/token")
+        async def token(request: Request, authorization: str | None = Header(None)):
+            self.tokens += 1
+            form = (await request.body()).decode()
+            self.calls.append(("token", form, authorization))
+            if "grant_type=client_credentials" not in form or not (authorization or "").startswith("Basic "):
+                raise HTTPException(400, "bad token request")
+            return {"access_token": f"access-{self.tokens}", "expires_in": 3600, "token_type": "Bearer"}
+
+        @self.app.get("/users")
+        def listing(limit: int = 30, offset: int = 0, include: str | None = None,
+                    authorization: str | None = Header(None)):
+            self.calls.append(("users", offset, include))
+            if not (authorization or "").startswith("Bearer access-"):
+                raise HTTPException(401, "no token")
+            page = self.users[offset:offset + limit]
+            return {"totalResults": len(self.users), "startIndex": offset + 1, "count": len(page), "users": page}
+
+
+@pytest.fixture
+def thunder():
+    return FakeThunderID()

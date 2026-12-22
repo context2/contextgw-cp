@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -21,6 +21,7 @@ from cp import poller
 from cp.auth import COOKIE, FLOW, Auth
 from cp.catalog import LIMITS, MODELS, PLANS
 from cp.gateway import Gateway, GatewayError
+from cp.idp import IdpError, ThunderID, account
 from cp.store import Store, open_store
 from cp.stripe import Stripe, StripeError
 from cp.vault import Vault
@@ -28,7 +29,7 @@ from cp.vault import Vault
 HANDLE = r"^[a-z0-9][a-z0-9-]{0,39}$"
 STATIC = Path(__file__).parent / "static"
 HOST = "control.cxt2.xyz"
-PUBLIC = ("/api/public/", "/assets/", "/auth/", "/healthz", "/signup")
+PUBLIC = ("/api/public/", "/assets/", "/auth/", "/healthz", "/signup", "/favicon.svg")
 SIGNUPS_PER_HOUR = 5
 who: ContextVar[str] = ContextVar("who", default="system")
 
@@ -42,12 +43,17 @@ class Settings:
     secret_key: str | None = None  # a Fernet key that encrypts gateway secrets at rest
     gateway_client: httpx.Client | None = None  # tests pass a client that talks to a fake gateway
     stripe_client: httpx.Client | None = None
+    idp_url: str | None = None  # ThunderID, where the accounts live
+    idp_client_id: str | None = None
+    idp_client_secret: str | None = None
+    idp_client: httpx.Client | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
         env = os.environ.get
         return cls(env("CP_ISSUER", HOST), int(env("CP_POLL_SECONDS", "60")), env("CP_SIGNUP_GATEWAY"),
-                   env("CP_STRIPE_KEY"), env("CP_SECRET_KEY"))
+                   env("CP_STRIPE_KEY"), env("CP_SECRET_KEY"), idp_url=env("CP_IDP_URL"),
+                   idp_client_id=env("CP_IDP_CLIENT_ID"), idp_client_secret=env("CP_IDP_CLIENT_SECRET"))
 
 
 class GatewayBody(BaseModel):
@@ -226,6 +232,41 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
                 "suspended": sum(o["status"] == "suspended" for o in orgs), "mrr": mrr,
                 "unsynced": sum(not o["synced"] for o in orgs), "audit": store.data["audit"][:audit]}
 
+    idp = ThunderID(settings.idp_url, settings.idp_client_id or "", settings.idp_client_secret or "",
+                    settings.idp_client) if settings.idp_url else None
+
+    @app.get("/api/users")
+    def users(tenant: str | None = None):
+        """The accounts in the identity provider, each tied to the tenant and organization whose handle is its unit."""
+        if idp is None:
+            return {"configured": False, "users": []}
+        by_handle = {r["org_id"]: r for r in store.data["orgs"].values()}
+        try:
+            found = [account(u) for u in idp.users()]
+        except IdpError as e:
+            raise HTTPException(e.status, e.detail) from None
+        for row in found:
+            record = by_handle.get(row["ou"] or "")
+            row["org"], row["tenant"] = (record["org_id"], record["tenant"]) if record else (None, None)
+        return {"configured": True, "users": [u for u in found if tenant is None or u["tenant"] == tenant]}
+
+    @app.get("/api/audit")
+    def audit_log(since: str | None = None, until: str | None = None, limit: int = Query(1000, le=5000)):
+        """The audit records in a time range, newest first; each carries an id the console opens it by."""
+        def moment(text: str | None) -> datetime | None:
+            return datetime.fromisoformat(text) if text else None
+
+        start, end = moment(since), moment(until)
+        rows, seen = [], {}
+        for record in store.data["audit"]:
+            when = datetime.fromisoformat(record["at"])
+            if (start and when < start) or (end and when > end):
+                continue
+            base = f"{record['at']}|{record['action']}|{record['subject']}"
+            seen[base] = seen.get(base, 0) + 1
+            rows.append({**record, "id": f"{base}|{seen[base]}"})
+        return {"records": rows[:limit]}
+
     @app.get("/api/gateways")
     def gateways():
         return {"gateways": [{"gateway_id": k, **{f: v[f] for f in ("name", "url", "region")}}
@@ -278,10 +319,16 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
     def create_tenant(body: TenantBody):
         return make_tenant(body.tenant_id, body.name, body.gateway, body.plan_id)
 
+    def live_of(record: dict) -> dict:
+        try:
+            return gateway(record["gateway"]).call("GET", f"/orgs/{record['org_id']}/usage")
+        except (GatewayError, HTTPException) as e:
+            return {"error": getattr(e, "detail", str(e))}
+
     @app.get("/api/orgs")
-    def orgs(tenant: str | None = None):
+    def orgs(tenant: str | None = None, detail: bool = False):
         rows = orgs_where(tenant=tenant) if tenant else list(store.data["orgs"].values())
-        return {"orgs": [view(r) for r in rows]}
+        return {"orgs": [{**view(r), "live": live_of(r)} if detail else view(r) for r in rows]}
 
     @app.post("/api/orgs", status_code=201)
     def create_org(body: OrgBody):
@@ -302,13 +349,8 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
     @app.get("/api/orgs/{key}")
     def org_detail(key: str):
         record = org_record(key)
-        live = {}
-        try:
-            live = gateway(record["gateway"]).call("GET", f"/orgs/{record['org_id']}/usage")
-        except GatewayError as e:
-            live = {"error": e.detail}
-        return {**view(record), "live": live, "children": [r["org_id"] for r in orgs_where(parent=record["org_id"],
-                                                                                          gateway=record["gateway"])]}
+        children = [r["org_id"] for r in orgs_where(parent=record["org_id"], gateway=record["gateway"])]
+        return {**view(record), "live": live_of(record), "children": children}
 
     @app.post("/api/orgs/{key}/tokens", status_code=201)
     def mint(key: str, body: TokenBody):
@@ -358,18 +400,23 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
         audit("model.upgrade", f"{body.scope}:{body.target or '*'}", f"{body.kind} to {body.to}")
         return {"updated": len(hit), "failed": sum(not r["synced"] for r in hit)}
 
+    def modules_of(gid: str) -> dict:
+        """A gateway's own module list, so the console shows what that gateway can really install."""
+        wanted = store.data["plugins"].get(gid, {})
+        try:
+            listed = gateway(gid).call("GET", "/modules")
+        except (GatewayError, HTTPException) as e:
+            return {"error": getattr(e, "detail", str(e)), "wanted": wanted}
+        return {"extras": listed["extras"], "install_enabled": listed["install_enabled"], "wanted": wanted}
+
     @app.get("/api/plugins")
     def plugins():
-        """Each gateway's own module list, so the console shows what that gateway can really install."""
-        out = {}
-        for gid in store.data["gateways"]:
-            try:
-                listed = gateway(gid).call("GET", "/modules")
-                out[gid] = {"extras": listed["extras"], "install_enabled": listed["install_enabled"],
-                            "wanted": store.data["plugins"].get(gid, {})}
-            except (GatewayError, HTTPException) as e:
-                out[gid] = {"error": getattr(e, "detail", str(e)), "wanted": store.data["plugins"].get(gid, {})}
-        return {"gateways": out}
+        return {"gateways": {gid: modules_of(gid) for gid in store.data["gateways"]}}
+
+    @app.get("/api/gateways/{gateway_id}/plugins")
+    def gateway_plugins(gateway_id: str):
+        gateway(gateway_id)
+        return modules_of(gateway_id)
 
     @app.post("/api/gateways/{gateway_id}/plugins")
     def change_plugin(gateway_id: str, body: PluginChange):
@@ -423,7 +470,8 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
             sent = store.data["invoices"].get(f"{tid}|{month}")
             rows.append({"tenant_id": tid, "name": t["name"], "plan": plans[top["plan_id"]]["name"],
                          "status": top["status"], "base": plans[top["plan_id"]]["price"], "usage": used.get(tid, {}),
-                         "total": sum(cents for _, cents in lines) / 100, "invoice": sent})
+                         "total": sum(cents for _, cents in lines) / 100, "invoice": sent,
+                         "lines": [{"description": text, "amount": cents / 100} for text, cents in lines]})
         return {"month": month, "invoices": rows, "stripe": bool(settings.stripe_key),
                 "total": sum(r["total"] for r in rows if r["status"] == "active")}
 
@@ -501,14 +549,19 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
         out.delete_cookie(COOKIE)
         return out
 
-    @app.get("/signup")
-    def signup_page():
-        return FileResponse(STATIC / "signup.html")
+    if (STATIC / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
 
-    app.mount("/assets", StaticFiles(directory=STATIC), name="assets")
-
-    @app.get("/")
-    def console():
+    @app.get("/{path:path}")
+    def console(path: str):
+        """The console is one page: files that exist are served, every other address opens it."""
+        if path.startswith(("api/", "auth/")):
+            raise HTTPException(404, "not found")
+        target = (STATIC / path).resolve()
+        if path and target.is_file() and STATIC.resolve() in target.parents:
+            return FileResponse(target)
+        if not (STATIC / "index.html").is_file():
+            raise HTTPException(503, "the console is not built: run pnpm build in console/")
         return FileResponse(STATIC / "index.html")
 
     return app

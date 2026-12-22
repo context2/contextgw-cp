@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 COLLECTIONS = ("gateways", "tenants", "orgs", "plugins", "usage", "health", "invoices")
-AUDIT_KEPT = 500
+AUDIT_KEPT = 5000
 
 
 class Store:

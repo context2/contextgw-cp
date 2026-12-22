@@ -1,0 +1,42 @@
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+import { Text } from '@mantine/core';
+import type { Audit } from '../api';
+import { type Column, DataTable, TimeAgo, useListing } from '../ui';
+import { StatusBadge } from '../ui/status';
+
+export const num = (n?: number | null) => (n ?? 0).toLocaleString();
+export const money = (n: number) => `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+export const short = (model?: string) => (model ?? '').split('/').pop() ?? '';
+export const label = (key: string) => key.replaceAll('_', ' ');
+export const HANDLE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+export const statusOf = (status: string) => (
+  <StatusBadge tone={status === 'active' ? 'success' : 'warning'} upper>{status}</StatusBadge>
+);
+
+// A count against its limit as a bar and a figure; no limit shows the figure alone
+export function Gauge({ used, cap }: { used?: number; cap?: number }) {
+  if (cap === undefined) return <span className="tabular">{num(used)}</span>;
+  const full = (used ?? 0) >= cap;
+  return (
+    <span className="gauge">
+      <span className="bar"><i style={{ width: `${Math.min(100, cap ? ((used ?? 0) * 100) / cap : 100)}%` }} data-full={full || undefined} /></span>
+      <span className="tabular"><Text size="xs" component="span">{num(used)} / {num(cap)}</Text></span>
+    </span>
+  );
+}
+
+export function AuditTable({ rows, searchable }: { rows: Audit[]; searchable?: boolean }) {
+  const list = useListing(rows, {
+    search: (a) => [a.actor, a.action, a.subject, a.detail], sorts: { at: (a) => a.at }, sort: ['at', 'desc'], pageSize: 10,
+  });
+  const columns: Column<Audit>[] = [
+    { key: 'at', title: 'When', sortable: true, render: (a) => <TimeAgo iso={a.at} /> },
+    { key: 'actor', title: 'Who', render: (a) => <span className="mono">{a.actor}</span> },
+    { key: 'action', title: 'Action', render: (a) => <span className="mono">{a.action}</span> },
+    { key: 'subject', title: 'On', render: (a) => a.subject },
+    { key: 'detail', title: 'Detail', render: (a) => <Text size="sm" c="dimmed">{a.detail}</Text> },
+  ];
+  void searchable;
+  return <DataTable label="Audit log" columns={columns} rows={rows} listing={list} rowKey={(a) => a.at + a.action + a.subject + a.detail} />;
+}

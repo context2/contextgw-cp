@@ -1,0 +1,54 @@
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+import { Button, Card, Stack, Text, TextInput } from '@mantine/core';
+import { useState } from 'react';
+import { CodeBlock } from '../ui';
+import { Logo } from '../ui/Logo';
+import { notice } from '../ui/notices';
+import { HANDLE } from './shared';
+
+// The public sign-up page: a Basic organization and its first admin token, with no operator sign-in
+export default function Signup() {
+  const [form, setForm] = useState({ tenant_id: '', name: '', email: '' });
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ gateway: string; token: string } | null>(null);
+  const valid = HANDLE.test(form.tenant_id) && form.name.trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const reply = await fetch('/api/public/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(form) });
+      const data = await reply.json();
+      if (!reply.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Sign-up failed');
+      setDone(data);
+    } catch (e) {
+      notice({ kind: 'error', text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="signup">
+      <div className="card-box">
+        <div style={{ marginBottom: 20 }}><Logo size={28} /></div>
+        <Card>
+          {done ? (
+            <Stack gap="sm">
+              <Text fw={500}>Your account is ready</Text>
+              <Text size="sm" c="dimmed">Use this token with the gateway at {done.gateway}. It is shown once.</Text>
+              <CodeBlock code={done.token} />
+            </Stack>
+          ) : (
+            <Stack gap="md">
+              <div><Text fw={500}>Create your account</Text><Text size="sm" c="dimmed">You get a Basic organization and a first admin token.</Text></div>
+              <TextInput label="Organization handle" description="Lower case letters, digits and hyphens" value={form.tenant_id}
+                error={form.tenant_id && !HANDLE.test(form.tenant_id) ? 'Not a valid handle' : undefined}
+                onChange={(e) => setForm({ ...form, tenant_id: e.currentTarget.value })} data-autofocus />
+              <TextInput label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.currentTarget.value })} />
+              <TextInput label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.currentTarget.value })} />
+              <Button loading={busy} disabled={!valid} onClick={submit}>Create account</Button>
+            </Stack>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
