@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Fill a running control plane with a demo: one gateway, two tenants, a few organizations and plugins."""
+"""Fill a running control plane with a demo: one gateway, two tenants, and a few organizations."""
 import os
 import sys
 
@@ -24,6 +24,4 @@ post("/orgs", {"org_id": "acme-eu", "name": "Acme Europe", "tenant": "acme"})
 post("/orgs", {"org_id": "acme-us", "name": "Acme US", "tenant": "acme"})
 post("/tenants", {"tenant_id": "globex", "name": "Globex", "gateway": "eu-1", "plan_id": "basic"})
 post("/orgs", {"org_id": "globex-labs", "name": "Globex Labs", "tenant": "globex"})
-post("/gateways/eu-1/plugins", {"name": "connector-files", "version": "1.5.0", "action": "install"})
-post("/gateways/eu-1/plugins", {"name": "guardrail-pii", "version": "0.4.0", "action": "install"})
 print("seeded")

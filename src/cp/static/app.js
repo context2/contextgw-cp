@@ -103,13 +103,14 @@ const pages = {
     return `<h2>Models</h2><p class="sub">Customers never pick models. A rollout reaches every organization it names, on every gateway.</p>${form('embedder')}${form('reranker')}`
   },
   async plugins() {
-    const [c, p] = await Promise.all([api('/catalog'), api('/plugins')])
-    return `<h2>Plugins</h2><p class="sub">Connectors, guardrails and model packs, installed on each gateway from here only.</p>` + Object.entries(p.gateways).map(([gid, held]) => `
-      <div class="panel"><h3>${esc(gid)}</h3><table><tr><th>Plugin</th><th>Kind</th><th>Installed</th><th>State</th><th></th></tr>
-      ${Object.entries(c.plugins).map(([n, m]) => {const h = held[n]; return `<tr><td>${esc(n)}</td><td>${esc(m.kind)}</td><td>${h ? esc(h.version) : '—'}</td>
-        <td>${h ? pill(h.state, h.state === 'applied' ? 'ok' : 'warn') : ''}</td><td class="row"><select id="v-${gid}-${n}">${opts(m.versions, h && h.version)}</select>
-        <button onclick="plug('${gid}','${n}','${h ? 'update' : 'install'}')">${h ? 'Update' : 'Install'}</button>${h ? `<button class="d" onclick="plug('${gid}','${n}','uninstall')">Remove</button>` : ''}</td></tr>`}).join('')}</table></div>`).join('') +
-      `<p class="sub">pending: the gateway has no modules API yet (contextgw#184), so the wanted state is kept here and applied once it exists.</p>`
+    const p = await api('/plugins')
+    return `<h2>Plugins</h2><p class="sub">Modules are installed on each gateway from here only. The list is what each gateway reports.</p>` + Object.entries(p.gateways).map(([gid, g]) => g.error
+      ? `<div class="panel"><h3>${esc(gid)}</h3><p>${esc(g.error)}</p>${Object.keys(g.wanted).length ? `<p class="sub">Waiting for the gateway: ${esc(Object.keys(g.wanted).join(', '))}</p>` : ''}</div>`
+      : `<div class="panel"><h3>${esc(gid)} ${g.install_enabled ? '' : pill('installs off on this gateway', 'warn')}</h3><table><tr><th>Module</th><th>Description</th><th>Installed</th><th>Latest</th><th></th></tr>
+      ${g.extras.map(m => `<tr><td><b>${esc(m.title || m.name)}</b><br><span class="mono">${esc(m.name)}</span></td><td>${esc(m.description)}</td>
+        <td>${m.installed ? pill(m.version || 'installed', 'ok') : '—'}${m.active ? pill('in use') : ''}</td><td>${esc(m.latest || '')}</td>
+        <td class="row">${m.installed ? `${m.latest && m.latest !== m.version ? `<button onclick="plug('${gid}','${m.name}','update')">Update</button>` : ''}${m.active ? '' : `<button class="d" onclick="plug('${gid}','${m.name}','uninstall')">Remove</button>`}`
+          : `<button ${g.install_enabled ? '' : 'disabled'} onclick="plug('${gid}','${m.name}','install')">Install</button>`}</td></tr>`).join('')}</table></div>`).join('')
   },
   async billing() {
     const b = await api('/billing')
@@ -150,7 +151,7 @@ function scopeTargets(kind) {
 }
 const upgrade = kind => act(() => api('/models/upgrade', {method: 'POST', body: {kind, to: $('#to-' + kind).value, scope: $('#sc-' + kind).value,
   target: $('#sc-' + kind).value === 'all' ? null : $('#tg-' + kind).value}}), 'Rollout applied')
-const plug = (g, n, action) => act(() => api(`/gateways/${g}/plugins`, {method: 'POST', body: {name: n, version: $(`[id="v-${g}-${n}"]`).value, action}}), 'Plugin ' + action + ' sent')
+const plug = (g, n, action) => act(() => api(`/gateways/${g}/plugins`, {method: 'POST', body: {name: n, action}}), 'Module ' + action + ' sent')
 function savePlan(id, name) {
   const g = x => $(`#${id}-${x}`).value
   const limits = Object.fromEntries([...document.querySelectorAll(`[id^="${id}-l-"]`)].filter(e => e.value !== '').map(e => [e.id.slice(id.length + 3), Number(e.value)]))

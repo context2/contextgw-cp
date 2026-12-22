@@ -16,6 +16,7 @@ class FakeGateway:
 
     def __init__(self):
         self.connected, self.orgs, self.puts, self.rows, self.modules = False, {}, [], [], True
+        self.module_calls, self.purges, self.refuse = [], [], None
         self.app = FastAPI()
         api = self.app
 
@@ -52,8 +53,9 @@ class FakeGateway:
             return {"org_id": org_id, **body}
 
         @api.delete("/cx/v1/control/orgs/{org_id}")
-        def delete_org(org_id: str, authorization: str | None = Header(None)):
+        def delete_org(org_id: str, purge: bool = False, authorization: str | None = Header(None)):
             check(authorization)
+            self.purges.append((org_id, purge))
             self.orgs.pop(org_id, None)
             return {"org_id": org_id, "deleted": True}
 
@@ -73,12 +75,27 @@ class FakeGateway:
             check(authorization)
             return {"since": since, "usage": [r for r in self.rows if since is None or r["day"] >= since]}
 
+        @api.get("/cx/v1/control/modules")
+        def listing(authorization: str | None = Header(None)):
+            check(authorization)
+            if not self.modules:
+                raise HTTPException(404, "Not Found")
+            return {"extras": [{"name": "presidio", "title": "PII", "description": "d", "installed": False,
+                                "version": None, "latest": "1.0.0", "versions": ["1.0.0"], "active": False}],
+                    "install_enabled": True}
+
         @api.post("/cx/v1/control/modules/{action}")
         async def modules(action: str, request: Request, authorization: str | None = Header(None)):
             check(authorization)
             if not self.modules:
                 raise HTTPException(404, "Not Found")
-            return {"ok": True, "action": action, **await request.json()}
+            if self.refuse:
+                raise HTTPException(404, self.refuse)
+            body = await request.json()
+            if "extra" not in body:
+                raise HTTPException(422, "extra is required")
+            self.module_calls.append((action, body))
+            return {"ok": True, "action": action, **body}
 
 
 @pytest.fixture

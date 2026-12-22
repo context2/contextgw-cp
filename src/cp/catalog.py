@@ -22,11 +22,3 @@ MODELS = {
     "embedder": ["Xenova/bge-small-en-v1.5", "Xenova/bge-base-en-v1.5", "Xenova/bge-large-en-v1.5"],
     "reranker": ["Xenova/ms-marco-MiniLM-L-6-v2", "Xenova/ms-marco-MiniLM-L-12-v2", "BAAI/bge-reranker-base"],
 }
-
-PLUGINS = {
-    "connector-files": {"kind": "connector", "versions": ["1.4.0", "1.5.0"]},
-    "connector-sharepoint": {"kind": "connector", "versions": ["0.9.0", "1.0.0"]},
-    "connector-confluence": {"kind": "connector", "versions": ["1.1.0", "1.2.0"]},
-    "guardrail-pii": {"kind": "guardrail", "versions": ["0.3.0", "0.4.0"]},
-    "model-onnx": {"kind": "model", "versions": ["2.0.0", "2.1.0"]},
-}
