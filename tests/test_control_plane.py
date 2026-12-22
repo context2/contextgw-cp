@@ -1,0 +1,317 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+import os
+import time
+from pathlib import Path
+
+import httpx
+import jwt
+import pytest
+from fastapi.testclient import TestClient
+
+from cp import poller
+from cp.app import Settings, build_app
+from cp.auth import COOKIE, Auth
+from cp.gateway import Gateway
+from cp.vault import Vault
+from tests.conftest import ISSUER, SECRET
+
+GATEWAY = {"gateway_id": "eu-1", "name": "F", "url": "http://gateway.test", "secret": SECRET}
+
+
+def tenant(cp, tenant_id="acme", plan="pro"):
+    reply = cp.post("/api/tenants", json={"tenant_id": tenant_id, "name": tenant_id.title(), "gateway": "eu-1",
+                                          "plan_id": plan})
+    assert reply.status_code == 201, reply.text
+    return reply.json()
+
+
+def test_a_gateway_is_connected_and_reported_up(registered, fake):
+    assert fake.connected is True
+    gateways = registered.get("/api/overview").json()["gateways"]
+    assert gateways[0]["up"] is True and gateways[0]["connected"] is True
+
+
+def test_the_gateway_secret_is_never_returned(registered):
+    assert "secret" not in str(registered.get("/api/gateways").json())
+
+
+def test_a_wrongly_signed_call_is_refused_by_the_gateway(registered, fake):
+    bad = Gateway("http://gateway.test", "another-secret-of-at-least-32-characters!", ISSUER,
+                  TestClient(fake.app))
+    with pytest.raises(Exception, match="Signature verification failed"):
+        bad.call("GET", "/manifest")
+
+
+def test_a_tenant_is_pushed_to_the_gateway_with_its_whole_plan(registered, fake):
+    out = tenant(registered)
+    assert out["synced"] is True
+    org_id, body = fake.puts[-1]
+    assert org_id == "acme" and body["status"] == "active" and body["parent"] is None and body["name"] == "Acme"
+    assert body["plan"]["id"] == "pro" and body["plan"]["models"]["embedder"] == "Xenova/bge-base-en-v1.5"
+    assert body["plan"]["limits"]["spaces"] == 50
+
+
+def test_every_push_carries_the_whole_organization(registered, fake):
+    tenant(registered)
+    registered.post("/api/orgs", json={"org_id": "acme-eu", "name": "Acme EU", "tenant": "acme"})
+    registered.patch("/api/orgs/eu-1:acme-eu", json={"status": "suspended"})
+    _, body = fake.puts[-1]
+    assert body["name"] == "Acme EU" and body["parent"] == "acme" and body["status"] == "suspended"
+    assert body["plan"]["id"] == "pro"
+
+
+def test_a_taken_handle_is_refused(registered):
+    tenant(registered)
+    again = registered.post("/api/tenants", json={"tenant_id": "acme", "name": "x", "gateway": "eu-1"})
+    assert again.status_code == 409
+
+
+def test_an_edited_plan_reaches_every_organization_on_it(registered, fake):
+    tenant(registered)
+    tenant(registered, "globex", "basic")
+    plan = registered.get("/api/catalog").json()["plans"]["pro"]
+    plan["limits"]["spaces"] = 80
+    reply = registered.put("/api/plans/pro", json=plan)
+    assert reply.json() == {"updated": 1, "failed": 0}
+    assert fake.orgs["acme"]["plan"]["limits"]["spaces"] == 80
+    assert fake.orgs["globex"]["plan"]["limits"]["spaces"] == 3
+
+
+def test_a_limit_the_gateway_does_not_enforce_is_refused(registered):
+    plan = registered.get("/api/catalog").json()["plans"]["pro"]
+    plan["limits"]["seats"] = 3
+    assert registered.put("/api/plans/pro", json=plan).status_code == 400
+
+
+def test_an_organization_limit_override_survives_a_plan_change(registered, fake):
+    tenant(registered, "globex", "basic")
+    registered.patch("/api/orgs/eu-1:globex", json={"limits": {"spaces": 9}})
+    registered.patch("/api/orgs/eu-1:globex", json={"plan_id": "pro"})
+    assert fake.orgs["globex"]["plan"]["limits"]["spaces"] == 9
+
+
+def test_a_model_rollout_reaches_only_its_scope(registered, fake):
+    tenant(registered)
+    tenant(registered, "globex", "basic")
+    reply = registered.post("/api/models/upgrade", json={"kind": "reranker", "to": "BAAI/bge-reranker-base",
+                                                         "scope": "tenant", "target": "acme"})
+    assert reply.json() == {"updated": 1, "failed": 0}
+    assert fake.orgs["acme"]["plan"]["models"]["reranker"] == "BAAI/bge-reranker-base"
+    assert fake.orgs["globex"]["plan"]["models"]["reranker"] == "Xenova/ms-marco-MiniLM-L-6-v2"
+
+
+def test_a_model_outside_the_catalog_is_refused(registered):
+    tenant(registered)
+    reply = registered.post("/api/models/upgrade", json={"kind": "embedder", "to": "nope", "scope": "all"})
+    assert reply.status_code == 400
+
+
+def test_a_failed_push_is_shown_and_does_not_lose_the_organization(registered, fake):
+    put = "/cx/v1/control/orgs/{org_id}"
+    fake.app.router.routes = [r for r in fake.app.router.routes if getattr(r, "path", "") != put]
+    out = tenant(registered)
+    assert out["synced"] is False and out["error"]
+
+
+def test_a_plugin_waits_when_the_gateway_has_no_modules_api(registered, fake):
+    fake.modules = False
+    reply = registered.post("/api/gateways/eu-1/plugins", json={"name": "guardrail-pii", "version": "0.4.0",
+                                                                "action": "install"})
+    assert reply.json()["state"] == "pending"
+    fake.modules = True
+    reply = registered.post("/api/gateways/eu-1/plugins", json={"name": "guardrail-pii", "version": "0.4.0",
+                                                                "action": "update"})
+    assert reply.json()["state"] == "applied"
+    assert registered.post("/api/gateways/eu-1/plugins", json={"name": "guardrail-pii", "version": "9",
+                                                               "action": "install"}).status_code == 400
+
+
+def test_a_token_is_minted_inside_an_organization(registered):
+    tenant(registered)
+    out = registered.post("/api/orgs/eu-1:acme/tokens", json={"subject": "first-admin"}).json()
+    assert out["token"] == "token-for-acme"
+
+
+def test_deleting_a_parent_with_children_is_refused(registered):
+    tenant(registered)
+    registered.post("/api/orgs", json={"org_id": "acme-eu", "name": "Acme EU", "tenant": "acme"})
+    assert registered.delete("/api/orgs/eu-1:acme").status_code == 400
+    assert registered.delete("/api/orgs/eu-1:acme-eu").status_code == 200
+    assert registered.delete("/api/orgs/eu-1:acme").status_code == 200
+    assert registered.get("/api/tenants").json()["tenants"] == []
+
+
+def month_row(org, day, **counts):
+    return {"org": org, "day": day, "counts": counts}
+
+
+def test_usage_is_polled_into_history_and_survives_the_gateway_going_away(registered, fake, store, settings):
+    tenant(registered)
+    fake.rows = [month_row("acme", time.strftime("%Y-%m-%d"), requests=10, searches=4)]
+    poller.poll_once(store, lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client))
+    fake.app.router.routes.clear()
+    poller.poll_once(store, lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client))
+    assert registered.get("/api/usage").json()["usage"][0]["counts"]["searches"] == 4
+    assert registered.get("/api/overview").json()["gateways"][0]["up"] is False
+
+
+def test_a_days_count_is_replaced_not_added_when_read_again(registered, fake, store, settings):
+    tenant(registered)
+    day = time.strftime("%Y-%m-%d")
+    make = lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client)  # noqa: E731
+    fake.rows = [month_row("acme", day, requests=5)]
+    poller.poll_once(store, make)
+    fake.rows = [month_row("acme", day, requests=9)]
+    poller.poll_once(store, make)
+    assert [r["counts"]["requests"] for r in registered.get("/api/usage").json()["usage"]] == [9]
+
+
+def stripe_transport(calls):
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.url.path, request.content.decode(), request.headers["idempotency-key"]))
+        path = request.url.path
+        if path.endswith("/finalize"):
+            return httpx.Response(200, json={"id": "in_1", "status": "open",
+                                             "hosted_invoice_url": "https://pay.test/in_1"})
+        if path == "/v1/invoices":
+            return httpx.Response(200, json={"id": "in_1"})
+        return httpx.Response(200, json={"id": "cus_1"})
+    return httpx.MockTransport(handler)
+
+
+def test_an_invoice_is_created_once_per_tenant_and_month(store, fake, settings):
+    calls = []
+    settings.stripe_key, settings.stripe_client = "sk_test_x", httpx.Client(transport=stripe_transport(calls))
+    with TestClient(build_app(store, settings=settings)) as cp:
+        cp.post("/api/gateways", json=GATEWAY)
+        tenant(cp)
+        month = time.strftime("%Y-%m")
+        store.data["usage"]["eu-1|acme|x"] = {"gateway": "eu-1", "org": "acme", "day": f"{month}-01",
+                                              "counts": {"searches": 5000}}
+        made = cp.post("/api/billing/acme/invoice")
+        assert made.status_code == 201 and made.json()["url"] == "https://pay.test/in_1"
+        items = [c for c in calls if c[0] == "/v1/invoiceitems"]
+        assert "amount=39900" in items[0][1] and "amount=100" in items[1][1]  # $399 plan, 5000 searches at 20 cents
+        assert {c[2] for c in calls if c[0] == "/v1/invoiceitems"} == {f"item-acme-{month}-0", f"item-acme-{month}-1"}
+        assert cp.post("/api/billing/acme/invoice").status_code == 409
+        assert cp.get("/api/billing").json()["invoices"][0]["invoice"]["id"] == "in_1"
+
+
+def test_an_invoice_needs_stripe(registered):
+    tenant(registered)
+    assert registered.post("/api/billing/acme/invoice").status_code == 503
+
+
+def test_sign_up_creates_a_basic_tenant_and_a_first_token(registered, fake):
+    reply = registered.post("/api/public/signup", json={"tenant_id": "initech", "name": "Initech", "email": "a@b.co"})
+    assert reply.status_code == 201 and reply.json()["token"] == "token-for-initech"
+    assert fake.orgs["initech"]["plan"]["id"] == "basic"
+    again = registered.post("/api/public/signup", json={"tenant_id": "initech", "name": "x", "email": "a@b.co"})
+    assert again.status_code == 409
+
+
+def test_sign_up_is_rate_limited_per_address(registered):
+    codes = [registered.post("/api/public/signup", json={"tenant_id": f"t{n}", "name": "x", "email": "a@b.co"})
+             .status_code for n in range(7)]
+    assert codes[:5] == [201] * 5 and codes[5:] == [429, 429]
+
+
+def test_sign_up_is_closed_without_a_gateway(store, settings):
+    settings.signup_gateway = None
+    with TestClient(build_app(store, settings=settings)) as cp:
+        assert cp.post("/api/public/signup", json={"tenant_id": "x", "name": "x", "email": "a@b.co"}).status_code == 404
+
+
+def signed_in(store, settings, role):
+    auth = Auth(secret="s" * 40, issuer="https://idp.test", client_id="cp", client_secret="x", base_url="https://c.test")
+    app = TestClient(build_app(store, auth, settings))
+    return app, auth.issue("ops@example.com", role)
+
+
+def test_the_console_and_api_need_a_session(store, settings):
+    cp, _ = signed_in(store, settings, "admin")
+    assert cp.get("/api/overview").status_code == 401
+    assert cp.get("/", follow_redirects=False).headers["location"] == "/auth/login"
+    assert cp.get("/healthz").status_code == 200
+
+
+def test_a_viewer_reads_and_cannot_change(store, settings):
+    cp, token = signed_in(store, settings, "viewer")
+    cp.cookies.set(COOKIE, token)
+    assert cp.get("/api/overview").status_code == 200
+    assert cp.post("/api/gateways", json={}).status_code == 403
+
+
+def test_an_admin_changes_and_the_audit_names_them(store, settings):
+    cp, token = signed_in(store, settings, "admin")
+    cp.cookies.set(COOKIE, token)
+    assert cp.post("/api/gateways", json=GATEWAY).status_code == 201
+    assert store.data["audit"][0]["actor"] == "ops@example.com"
+
+
+def test_a_forged_or_expired_session_is_refused(store, settings):
+    cp, _ = signed_in(store, settings, "admin")
+    forged = jwt.encode({"sub": "x", "role": "admin", "exp": int(time.time()) + 60}, "wrong" * 10, "HS256")
+    expired = jwt.encode({"sub": "x", "role": "admin", "exp": int(time.time()) - 1}, "s" * 40, "HS256")
+    for token in (forged, expired):
+        cp.cookies.set(COOKIE, token)
+        assert cp.get("/api/overview").status_code == 401
+
+
+def test_groups_decide_the_role():
+    auth = Auth("s" * 40, "https://idp.test", "cp", "x")
+    assert auth.role_of({"groups": ["cp-admin"]}) == "admin"
+    assert auth.role_of({"groups": ["cp-viewer"]}) == "viewer"
+    assert auth.role_of({"roles": ["cp-admin", "cp-viewer"]}) == "admin"
+    assert auth.role_of({"groups": ["staff"]}) is None
+
+
+def test_a_callback_with_the_wrong_state_or_an_expired_flow_is_refused():
+    auth = Auth("s" * 40, "https://idp.test", "cp", "x")
+    flow = jwt.encode({"state": "right", "nonce": "n", "verifier": "v", "exp": int(time.time()) + 60}, "s" * 40,
+                      "HS256")
+    with pytest.raises(Exception, match="state does not match"):
+        auth.finish("code", "wrong", flow)
+    old = jwt.encode({"state": "right", "nonce": "n", "verifier": "v", "exp": int(time.time()) - 1}, "s" * 40, "HS256")
+    with pytest.raises(Exception, match="expired"):
+        auth.finish("code", "right", old)
+
+
+def test_gateway_secrets_are_encrypted_at_rest(store, settings):
+    from cryptography.fernet import Fernet
+    settings.secret_key = Fernet.generate_key().decode()
+    with TestClient(build_app(store, settings=settings)) as cp:
+        cp.post("/api/gateways", json=GATEWAY)
+        assert store.data["gateways"]["eu-1"]["secret"].startswith("enc:") and SECRET not in str(store.data)
+        assert cp.post("/api/gateways/eu-1/connect").status_code == 200
+
+
+def test_a_vault_opens_only_with_its_key():
+    from cryptography.fernet import Fernet
+    sealed = Vault(Fernet.generate_key().decode()).seal("hello")
+    with pytest.raises(ValueError, match="does not open"):
+        Vault(Fernet.generate_key().decode()).unseal(sealed)
+    with pytest.raises(ValueError, match="not set"):
+        Vault(None).unseal(sealed)
+    assert Vault(None).unseal("plain") == "plain"
+
+
+def test_the_store_is_reloaded_after_a_restart(registered, store):
+    tenant(registered)
+    from cp.store import Store
+    again = Store(store.path)
+    assert "acme" in again.data["tenants"] and again.data["audit"]
+
+
+def test_settings_default_to_the_control_host():
+    assert Settings().issuer == "control.cxt2.xyz"
+
+
+@pytest.mark.skipif(not os.environ.get("CP_TEST_DSN"), reason="set CP_TEST_DSN to a PostgreSQL database")
+def test_the_postgres_store_round_trips():
+    from cp.store import open_store
+    first = open_store(os.environ["CP_TEST_DSN"], Path("unused"))
+    first.data["gateways"]["pg-test"] = {"name": "x"}
+    first.audit("test", "pg")
+    again = open_store(os.environ["CP_TEST_DSN"], Path("unused"))
+    assert again.data["gateways"]["pg-test"] == {"name": "x"} and again.data["audit"][0]["action"] == "test"
