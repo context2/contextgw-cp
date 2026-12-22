@@ -14,14 +14,14 @@ function Create() {
   const go = useGo();
   const gateways = useApi<Overview>('/overview');
   const catalog = useApi<Catalog>('/catalog');
-  const [draft, setDraft] = useState({ tenant_id: '', name: '', gateway: null as string | null, plan_id: 'basic' });
+  const [draft, setDraft] = useState({ tenant_id: '', name: '', email: '', gateway: null as string | null, plan_id: 'basic' });
   const [busy, setBusy] = useState(false);
   const gatewayIds = (gateways.data?.gateways ?? []).map((g) => ({ value: g.gateway_id, label: g.name }));
   const plans = Object.entries(catalog.data?.plans ?? {}).map(([value, p]) => ({ value, label: p.name }));
   const gateway = draft.gateway ?? gatewayIds[0]?.value ?? null;
   const create = async () => {
     setBusy(true);
-    if (await notify(api('/tenants', 'POST', { ...draft, gateway }), `Created ${draft.name}`)) go('tenant', draft.tenant_id);
+    if (await notify(api('/tenants', 'POST', { ...draft, gateway, email: draft.email.trim() || undefined }), `Created ${draft.name}`)) go('tenant', draft.tenant_id);
     setBusy(false);
   };
   return (
@@ -34,6 +34,9 @@ function Create() {
               error={draft.tenant_id && !HANDLE.test(draft.tenant_id) ? 'Not a valid handle' : undefined}
               onChange={(e) => setDraft({ ...draft, tenant_id: e.currentTarget.value })} data-autofocus />
             <TextInput label="Name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.currentTarget.value })} />
+            <TextInput label="Contact email" description="Invoices and account notices go here. Optional." value={draft.email}
+              error={draft.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(draft.email) ? 'Not an email address' : undefined}
+              onChange={(e) => setDraft({ ...draft, email: e.currentTarget.value })} />
           </FormGrid>
         </Section>
         <Section split title="Placement and plan" description="Where it runs and what it may use.">

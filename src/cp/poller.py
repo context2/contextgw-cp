@@ -1,5 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """Pulls every gateway's usage and health on an interval, so billing never depends on a gateway being up."""
+
 import logging
 import threading
 from collections.abc import Callable
@@ -11,7 +12,12 @@ from cp.store import Store
 LOOKBACK_DAYS = 3  # re-read recent days: a replica's count for a day only ever grows
 
 
-def poll_once(store: Store, gateway: Callable[[str], Gateway], only: list[str] | None = None) -> None:
+def poll_once(
+    store: Store,
+    gateway: Callable[[str], Gateway],
+    only: list[str] | None = None,
+    after: Callable[[], None] | None = None,
+) -> None:
     since = (datetime.now(UTC) - timedelta(days=LOOKBACK_DAYS)).strftime("%Y-%m-%d")
     for gid in only or list(store.data["gateways"]):
         now = datetime.now(UTC).isoformat(timespec="seconds")
@@ -26,15 +32,19 @@ def poll_once(store: Store, gateway: Callable[[str], Gateway], only: list[str] |
             health = {"up": False, "connected": False, "error": str(e), "at": now}
         store.data["health"][gid] = health
     store.save()
+    if after:
+        after()
 
 
-def start(store: Store, gateway: Callable[[str], Gateway], every: int) -> threading.Event:
+def start(
+    store: Store, gateway: Callable[[str], Gateway], every: int, after: Callable[[], None] | None = None
+) -> threading.Event:
     stop = threading.Event()
 
     def loop() -> None:
         while True:
             try:
-                poll_once(store, gateway)
+                poll_once(store, gateway, after=after)
             except Exception:
                 logging.getLogger("cp").exception("usage poll failed")
             if stop.wait(every):

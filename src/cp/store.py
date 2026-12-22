@@ -12,7 +12,7 @@ AUDIT_KEPT = 5000
 class Store:
     def __init__(self, path: Path):
         self.path, self.lock = path, threading.RLock()
-        self.data: dict = {name: {} for name in COLLECTIONS} | {"audit": []}
+        self.data: dict = {name: {} for name in COLLECTIONS} | {"audit": [], "mail": [], "mail_sent": {}}
         self.data |= self._read()
 
     def _read(self) -> dict:

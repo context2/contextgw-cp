@@ -25,6 +25,11 @@ jobs:
           python-version: "3.13"
       - run: pip install -e ".[dev]" "psycopg[binary]" cryptography
       - run: ruff check .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: The mail templates are current
+        run: node emails/build.mjs && git diff --exit-code src/cp/mail_templates
       - run: pytest -q
   console:
     runs-on: ubuntu-latest
