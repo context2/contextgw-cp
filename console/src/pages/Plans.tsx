@@ -41,7 +41,7 @@ function PlanCard({ id, plan, catalog, onSaved }: { id: string; plan: Plan; cata
       </FormGrid>
       <div className="dialog-foot" style={{ marginTop: 16 }}>
         <Button variant="default" onClick={() => setDraft(plan)}>Reset</Button>
-        <Button onClick={save}>Save and push</Button>
+        <Button onClick={save}>Save</Button>
       </div>
     </div>
   );
