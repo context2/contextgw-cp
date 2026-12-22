@@ -444,3 +444,27 @@ def test_the_users_token_names_its_resource_server_when_set():
     assert "resource=https%3A%2F%2Fr.test%2Fmcp" in seen[0]
     ThunderID("https://i.test", "id", "s", client).token()
     assert "resource=" not in seen[1]
+
+
+@pytest.mark.skipif(not os.environ.get("CP_TEST_DSN"), reason="set CP_TEST_DSN to a PostgreSQL database")
+def test_the_lower_case_table_of_an_older_release_is_kept_under_upper_case_names():
+    import psycopg
+
+    from cp.store import open_store
+
+    dsn = os.environ["CP_TEST_DSN"]
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        conn.execute('DROP TABLE IF EXISTS "CP_STATE"')
+        conn.execute("DROP TABLE IF EXISTS cp_state")
+        conn.execute(
+            "CREATE TABLE cp_state (id INT PRIMARY KEY, doc JSONB NOT NULL, "
+            "updated_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+        )
+        conn.execute("""INSERT INTO cp_state (id, doc) VALUES (1, '{"tenants": {"acme": {}}}')""")
+    kept = open_store(dsn, Path("unused"))
+    assert "acme" in kept.data["tenants"]
+    with psycopg.connect(dsn) as conn:
+        tables = "SELECT count(*) FROM information_schema.tables WHERE table_name = 'cp_state'"
+        assert conn.execute(tables).fetchone()[0] == 0
+        found = "SELECT column_name FROM information_schema.columns WHERE table_name = 'CP_STATE'"
+        assert {r[0] for r in conn.execute(found)} == {"ID", "DOC", "UPDATED_AT"}

@@ -43,19 +43,26 @@ class PgStore(Store):
         import psycopg
         self.dsn, self.connect = dsn, psycopg.connect
         with self.connect(dsn) as conn:
-            conn.execute("CREATE TABLE IF NOT EXISTS CP_STATE (ID INT PRIMARY KEY, DOC JSONB NOT NULL, "
-                         "UPDATED_AT TIMESTAMPTZ NOT NULL DEFAULT now())")
+            # before 0.2.1 the table and its columns were lower case: keep the row under the upper case names
+            lower = conn.execute("SELECT 1 FROM information_schema.tables WHERE table_name = 'cp_state'").fetchone()
+            upper = conn.execute("SELECT 1 FROM information_schema.tables WHERE table_name = 'CP_STATE'").fetchone()
+            if lower and not upper:
+                conn.execute('ALTER TABLE cp_state RENAME TO "CP_STATE"')
+                for name in ("id", "doc", "updated_at"):
+                    conn.execute(f'ALTER TABLE "CP_STATE" RENAME COLUMN {name} TO "{name.upper()}"')
+            conn.execute('CREATE TABLE IF NOT EXISTS "CP_STATE" ("ID" INT PRIMARY KEY, "DOC" JSONB NOT NULL, '
+                         '"UPDATED_AT" TIMESTAMPTZ NOT NULL DEFAULT now())')
         super().__init__(Path("unused"))
 
     def _read(self) -> dict:
         with self.connect(self.dsn) as conn:
-            row = conn.execute("SELECT DOC FROM CP_STATE WHERE ID = 1").fetchone()
+            row = conn.execute('SELECT "DOC" FROM "CP_STATE" WHERE "ID" = 1').fetchone()
         return row[0] if row else {}
 
     def _write(self, text: str) -> None:
         with self.connect(self.dsn) as conn:
-            conn.execute("INSERT INTO CP_STATE (ID, DOC) VALUES (1, %s::jsonb) ON CONFLICT (ID) "
-                         "DO UPDATE SET DOC = EXCLUDED.DOC, UPDATED_AT = now()", (text,))
+            conn.execute('INSERT INTO "CP_STATE" ("ID", "DOC") VALUES (1, %s::jsonb) ON CONFLICT ("ID") '
+                         'DO UPDATE SET "DOC" = EXCLUDED."DOC", "UPDATED_AT" = now()', (text,))
 
 
 def open_store(dsn: str | None, path: Path) -> Store:
