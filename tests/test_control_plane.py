@@ -332,3 +332,62 @@ def test_the_postgres_store_round_trips():
     first.audit("test", "pg")
     again = open_store(os.environ["CP_TEST_DSN"], Path("unused"))
     assert again.data["gateways"]["pg-test"] == {"name": "x"} and again.data["audit"][0]["action"] == "test"
+
+
+def person(n, ou, **extra):
+    return {"id": f"u{n}", "type": "employee", "ouHandle": ou, "display": f"User {n}",
+            "attributes": {"email": f"u{n}@example.com", "username": f"user{n}"}, **extra}
+
+
+def with_idp(store, settings, thunder):
+    settings.idp_url, settings.idp_client_id, settings.idp_client_secret = "http://idp.test", "cp", "secret"
+    settings.idp_client = TestClient(thunder.app)
+    return TestClient(build_app(store, settings=settings))
+
+
+def test_accounts_are_tied_to_the_tenant_and_organization_whose_handle_is_their_unit(store, settings, thunder):
+    locked = {"value": "LOCKED", "details": {"reason": "FAILED_ATTEMPTS"}}
+    thunder.users = [person(1, "acme"), person(2, "acme-eu", status=locked), person(3, "globex"),
+                     person(4, "nobody", lastLoginAt="2026-12-20T10:00:00Z")]
+    with with_idp(store, settings, thunder) as cp:
+        cp.post("/api/gateways", json=GATEWAY)
+        tenant(cp)
+        cp.post("/api/orgs", json={"org_id": "acme-eu", "name": "Acme EU", "tenant": "acme"})
+        tenant(cp, "globex", "basic")
+        everyone = {u["id"]: u for u in cp.get("/api/users").json()["users"]}
+        assert everyone["u1"]["tenant"] == "acme" and everyone["u1"]["org"] == "acme"
+        assert everyone["u2"]["tenant"] == "acme" and everyone["u2"]["org"] == "acme-eu"
+        assert everyone["u2"]["status"] == "LOCKED" and everyone["u2"]["reason"] == "FAILED_ATTEMPTS"
+        assert everyone["u4"]["tenant"] is None and everyone["u4"]["last_login"] == "2026-12-20T10:00:00Z"
+        assert everyone["u1"]["name"] == "User 1" and everyone["u1"]["email"] == "u1@example.com"
+        mine = cp.get("/api/users", params={"tenant": "acme"}).json()["users"]
+        assert {u["id"] for u in mine} == {"u1", "u2"}
+
+
+def test_accounts_are_read_a_page_at_a_time_with_one_token(store, settings, thunder):
+    thunder.users = [person(n, "acme") for n in range(250)]
+    with with_idp(store, settings, thunder) as cp:
+        assert len(cp.get("/api/users").json()["users"]) == 250
+        cp.get("/api/users")
+        assert thunder.tokens == 1
+        offsets = [c[1] for c in thunder.calls if c[0] == "users"][:3]
+        assert offsets == [0, 100, 200] and thunder.calls[0][1].startswith("grant_type=client_credentials")
+
+
+def test_a_name_comes_from_the_best_attribute_there_is(store, settings, thunder):
+    thunder.users = [{"id": "a", "ouHandle": "x", "attributes": {"firstname": "Ada", "lastname": "Lovelace"}},
+                     {"id": "b", "ouHandle": "x", "attributes": {"username": "grace"}}, {"id": "c", "attributes": {}}]
+    with with_idp(store, settings, thunder) as cp:
+        names = {u["id"]: u["name"] for u in cp.get("/api/users").json()["users"]}
+        assert names == {"a": "Ada Lovelace", "b": "grace", "c": "c"}
+
+
+def test_accounts_say_so_when_no_identity_provider_is_connected(cp):
+    assert cp.get("/api/users").json() == {"configured": False, "users": []}
+
+
+def test_an_identity_provider_that_is_down_is_reported(store, settings, thunder):
+    thunder.app.router.routes = [r for r in thunder.app.router.routes if getattr(r, "path", "") != "/users"]
+    with with_idp(store, settings, thunder) as cp:
+        reply = cp.get("/api/users")
+        assert reply.status_code == 502 and "identity provider" in reply.json()["detail"]

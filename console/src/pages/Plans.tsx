@@ -16,7 +16,7 @@ function PlanCard({ id, plan, catalog, onSaved }: { id: string; plan: Plan; cata
   };
   return (
     <div>
-      <Text fw={500} mb={2}>{plan.name} <span className="mono">{id}</span></Text>
+      <Text fw={500} mb={2}>{plan.name} plan</Text>
       <Text size="sm" c="dimmed" mb="md">A change is pushed to every organization on this plan, on every gateway.</Text>
       <FormGrid>
         <NumberInput label="Price per month ($)" min={0} value={draft.price} onChange={(v) => setDraft({ ...draft, price: Number(v) })} />

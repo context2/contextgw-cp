@@ -16,6 +16,7 @@ it takes its orders through the signed `/cx/v1/control` API of the gateway (cont
 - **Usage and billing.** A background poller pulls daily counts from every gateway into history. The billing page shows
   each tenant's month; with Stripe configured an invoice is created once per tenant and month.
 - **Sign-up.** Optional self-serve page at `/signup`: a Basic tenant and its first admin token.
+- **Accounts.** Lists the accounts in ThunderID on the Users page and on each tenant. An account belongs to the tenant or organization whose handle is its organization unit. It shows status and last sign-in; blocking an account is not offered yet because ThunderID documents no administrator block call.
 - **Audit.** Every change names the operator who made it.
 
 ## Run
@@ -46,6 +47,7 @@ For console work, `pnpm dev` in `console/` serves it on :3100 and proxies `/api`
 | `CP_POLL_SECONDS` | Seconds between usage and health pulls (default 60) |
 | `CP_SIGNUP_GATEWAY` | A registered gateway id; setting it opens `/signup` and the public sign-up call |
 | `CP_STRIPE_KEY` | A Stripe secret key; turns invoice creation on |
+| `CP_IDP_URL`, `CP_IDP_CLIENT_ID`, `CP_IDP_CLIENT_SECRET` | ThunderID, where the accounts live. The client signs in with client credentials and the `system` scope; set them to list accounts on the Users page and on each tenant |
 | `CP_HOST`, `CP_PORT` | Where it listens (default `127.0.0.1:8200`) |
 
 The gateway's control secret is entered per gateway when it is registered, and must equal that gateway's

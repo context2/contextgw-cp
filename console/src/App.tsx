@@ -12,6 +12,7 @@ const Overview = lazy(() => import('./pages/Overview'));
 const Gateways = lazy(() => import('./pages/Gateways'));
 const Tenants = lazy(() => import('./pages/Tenants'));
 const Tenant = lazy(() => import('./pages/Tenant'));
+const Users = lazy(() => import('./pages/Users'));
 const Plans = lazy(() => import('./pages/Plans'));
 const Models = lazy(() => import('./pages/Models'));
 const Plugins = lazy(() => import('./pages/Plugins'));
@@ -24,6 +25,7 @@ const PAGES: { id: string; label: string; page: ComponentType<{ id?: string }>; 
   { id: 'overview', label: 'Overview', page: Overview, group: 'home' },
   { id: 'gateways', label: 'Gateways', page: Gateways, group: 'fleet' },
   { id: 'tenants', label: 'Tenants', page: Tenants, group: 'fleet' },
+  { id: 'users', label: 'Users', page: Users, group: 'fleet' },
   { id: 'tenant', label: 'Tenant', page: Tenant, group: 'fleet', hidden: true },
   { id: 'plans', label: 'Plans', page: Plans, group: 'catalog' },
   { id: 'models', label: 'Models', page: Models, group: 'catalog' },

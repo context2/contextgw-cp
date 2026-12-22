@@ -21,6 +21,7 @@ from cp import poller
 from cp.auth import COOKIE, FLOW, Auth
 from cp.catalog import LIMITS, MODELS, PLANS
 from cp.gateway import Gateway, GatewayError
+from cp.idp import IdpError, ThunderID, account
 from cp.store import Store, open_store
 from cp.stripe import Stripe, StripeError
 from cp.vault import Vault
@@ -42,12 +43,17 @@ class Settings:
     secret_key: str | None = None  # a Fernet key that encrypts gateway secrets at rest
     gateway_client: httpx.Client | None = None  # tests pass a client that talks to a fake gateway
     stripe_client: httpx.Client | None = None
+    idp_url: str | None = None  # ThunderID, where the accounts live
+    idp_client_id: str | None = None
+    idp_client_secret: str | None = None
+    idp_client: httpx.Client | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
         env = os.environ.get
         return cls(env("CP_ISSUER", HOST), int(env("CP_POLL_SECONDS", "60")), env("CP_SIGNUP_GATEWAY"),
-                   env("CP_STRIPE_KEY"), env("CP_SECRET_KEY"))
+                   env("CP_STRIPE_KEY"), env("CP_SECRET_KEY"), idp_url=env("CP_IDP_URL"),
+                   idp_client_id=env("CP_IDP_CLIENT_ID"), idp_client_secret=env("CP_IDP_CLIENT_SECRET"))
 
 
 class GatewayBody(BaseModel):
@@ -225,6 +231,24 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
         return {"gateways": gateways, "tenants": len(store.data["tenants"]), "orgs": len(orgs),
                 "suspended": sum(o["status"] == "suspended" for o in orgs), "mrr": mrr,
                 "unsynced": sum(not o["synced"] for o in orgs), "audit": store.data["audit"][:audit]}
+
+    idp = ThunderID(settings.idp_url, settings.idp_client_id or "", settings.idp_client_secret or "",
+                    settings.idp_client) if settings.idp_url else None
+
+    @app.get("/api/users")
+    def users(tenant: str | None = None):
+        """The accounts in the identity provider, each tied to the tenant and organization whose handle is its unit."""
+        if idp is None:
+            return {"configured": False, "users": []}
+        by_handle = {r["org_id"]: r for r in store.data["orgs"].values()}
+        try:
+            found = [account(u) for u in idp.users()]
+        except IdpError as e:
+            raise HTTPException(e.status, e.detail) from None
+        for row in found:
+            record = by_handle.get(row["ou"] or "")
+            row["org"], row["tenant"] = (record["org_id"], record["tenant"]) if record else (None, None)
+        return {"configured": True, "users": [u for u in found if tenant is None or u["tenant"] == tenant]}
 
     @app.get("/api/audit")
     def audit_log(since: str | None = None, until: str | None = None, limit: int = Query(1000, le=5000)):

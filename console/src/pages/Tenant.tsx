@@ -7,6 +7,7 @@ import { type Column, CodeBlock, Confirm, type ConfirmState, DataTable, Dialog, 
 import { Loading } from '../ui/Loading';
 import { RowMenu } from '../ui/RowMenu';
 import { Gauge, HANDLE, label, short, statusOf } from './shared';
+import { Accounts } from './Users';
 
 const key = (o: { gateway: string; org_id: string }) => `${o.gateway}:${o.org_id}`;
 
@@ -124,6 +125,7 @@ export default function Tenant({ id }: { id?: string }) {
             { label: 'Organizations', info: 'The tenant’s organizations, including itself.', value: rows.length },
           ]} />
           <Section title="Organizations"><DataTable label="Organizations" columns={columns} rows={rows} listing={list} rowKey={(o) => key(o)} /></Section>
+          <Section title="Accounts" description="The people in the identity provider whose unit is this tenant or one of its organizations."><Accounts tenant={id} /></Section>
         </>
       )}
       <Edit org={editing} catalog={catalog.data} onClose={() => setEditing(null)} onSaved={orgs.reload} />
