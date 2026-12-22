@@ -755,7 +755,7 @@ def build_app(
             "configured": mailer.configured,
             "transport": mailer.settings.transport,
             "sender": mailer.settings.sender,
-            "host": mailer.settings.host if mailer.settings.transport == "smtp" else "api.sendpulse.com",
+            "host": mailer.settings.host if mailer.settings.transport == "smtp" else "api.resend.com",
             "api": mailer.client is not None,
             "sent": sum(m["state"] == "sent" for m in log),
             "failed": sum(m["state"] == "failed" for m in log),
@@ -797,7 +797,7 @@ def build_app(
 
     @app.get("/api/mail/log/{entry_id}")
     def mail_delivery(entry_id: str):
-        """The log entry, with what SendPulse says happened to it when its REST API is set up."""
+        """The log entry, with what Resend says happened to it when its API key is set."""
         entry = next((m for m in store.data.get("mail", []) if m["id"] == entry_id), None)
         if entry is None:
             raise HTTPException(404, "no such message")

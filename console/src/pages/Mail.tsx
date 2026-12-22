@@ -77,18 +77,18 @@ export default function Mail({ id }: { id?: string }) {
     { key: 'error', title: 'Detail', render: (m) => <Text size="sm" c="dimmed" truncate maw={280}>{m.error ?? m.subject ?? ''}</Text> },
   ];
   return (
-    <Page title="Mail" description="The messages the control plane sends: invoices, invitations, plan and usage notices. They go out over SendPulse.">
+    <Page title="Mail" description="The messages the control plane sends: invoices, invitations, plan and usage notices. They go out over Resend.">
       {status.error ? <ErrorBlock error={status.error} /> : !s ? <Loading compact /> : (
         <>
           {!s.configured && (
             <Alert color="yellow" variant="light" title="Mail is not set up">
-              Set <span className="mono">CP_SMTP_USER</span> and <span className="mono">CP_SMTP_PASSWORD</span> to your SendPulse SMTP login, and
-              <span className="mono"> CP_MAIL_FROM</span> to an address SendPulse has verified. Nothing is sent until then.
+              Set <span className="mono">CP_RESEND_API_KEY</span> to a Resend API key, and
+              <span className="mono"> CP_MAIL_FROM</span> to an address on a domain verified in Resend. Nothing is sent until then.
             </Alert>
           )}
           <Summary perRow={3} items={[
-            { label: 'Transport', info: 'How mail goes out: SendPulse SMTP, or its REST API.', value: s.transport === 'api' ? 'REST API' : 'SMTP' },
-            { label: 'Sent', info: 'Messages handed to SendPulse, from the recent log.', value: s.sent },
+            { label: 'Transport', info: 'How mail goes out: the Resend REST API, or SMTP.', value: s.transport === 'api' ? 'REST API' : 'SMTP' },
+            { label: 'Sent', info: 'Messages handed to Resend, from the recent log.', value: s.sent },
             { label: 'Failed', info: 'Messages that could not be handed over.', value: s.failed },
           ]} />
           <Section title="Templates" description={`Sent from ${s.sender} through ${s.host}.`}>
