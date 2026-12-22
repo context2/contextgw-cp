@@ -18,7 +18,15 @@ class IdpError(Exception):
 class ThunderID:
     """Management calls with a client-credentials token that is kept until shortly before it expires."""
 
-    def __init__(self, url: str, client_id: str, client_secret: str, client: httpx.Client | None = None):
+    def __init__(
+        self,
+        url: str,
+        client_id: str,
+        client_secret: str,
+        client: httpx.Client | None = None,
+        resource: str | None = None,
+    ):
+        self.resource = resource
         self.url, self.client_id, self.client_secret = url.rstrip("/"), client_id, client_secret
         self.client = client or httpx.Client(timeout=15)
         self.lock, self.cached = threading.Lock(), ("", 0.0)
@@ -28,8 +36,10 @@ class ThunderID:
             token, until = self.cached
             if token and time.monotonic() < until:
                 return token
-            reply = self._send("POST", "/oauth2/token", data={"grant_type": "client_credentials", "scope": "system"},
-                               auth=(self.client_id, self.client_secret))
+            data = {"grant_type": "client_credentials", "scope": "system"}
+            if self.resource:
+                data["resource"] = self.resource
+            reply = self._send("POST", "/oauth2/token", data=data, auth=(self.client_id, self.client_secret))
             body = reply.json()
             self.cached = (body["access_token"], time.monotonic() + max(30, int(body.get("expires_in", 300)) - 30))
             return self.cached[0]
