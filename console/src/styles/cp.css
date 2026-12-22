@@ -1,0 +1,10 @@
+/* Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary */
+/* What the control plane adds to the console's design system */
+.signup { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--app-bg); }
+.signup .card-box { width: min(440px, 100%); }
+.gauge { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.gauge .bar { flex: 0 0 36px; height: 6px; border-radius: 3px; background: var(--app-border); overflow: hidden; }
+.gauge .bar i { display: block; height: 100%; background: rgb(var(--contextgw-chart-1)); }
+.gauge .bar i[data-full] { background: rgb(var(--contextgw-danger)); }
+.limit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.control-host { margin-left: 10px; padding-left: 12px; border-left: 1px solid var(--nav-border); font-size: 12px; color: var(--nav-text); }

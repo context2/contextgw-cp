@@ -20,11 +20,16 @@ it takes its orders through the signed `/cx/v1/control` API of the gateway (cont
 
 ## Run
 
+The console is React and Mantine, built on the same theme, styles and components as the gateway's console. Build it once, then run the service:
+
 ```bash
+(cd console && pnpm install && pnpm build)   # writes src/cp/static
 pip install -e ".[dev]"
-CP_AUTH=off python -m cp.app          # local development: no sign-in, http://127.0.0.1:8200
+CP_AUTH=off python -m cp.app                  # local development: no sign-in, http://127.0.0.1:8200
 pytest && ruff check .
 ```
+
+For console work, `pnpm dev` in `console/` serves it on :3100 and proxies `/api` to the service.
 
 ## Configuration
 

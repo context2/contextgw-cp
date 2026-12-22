@@ -28,7 +28,7 @@ from cp.vault import Vault
 HANDLE = r"^[a-z0-9][a-z0-9-]{0,39}$"
 STATIC = Path(__file__).parent / "static"
 HOST = "control.cxt2.xyz"
-PUBLIC = ("/api/public/", "/assets/", "/auth/", "/healthz", "/signup")
+PUBLIC = ("/api/public/", "/assets/", "/auth/", "/healthz", "/signup", "/favicon.svg")
 SIGNUPS_PER_HOUR = 5
 who: ContextVar[str] = ContextVar("who", default="system")
 
@@ -278,10 +278,16 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
     def create_tenant(body: TenantBody):
         return make_tenant(body.tenant_id, body.name, body.gateway, body.plan_id)
 
+    def live_of(record: dict) -> dict:
+        try:
+            return gateway(record["gateway"]).call("GET", f"/orgs/{record['org_id']}/usage")
+        except (GatewayError, HTTPException) as e:
+            return {"error": getattr(e, "detail", str(e))}
+
     @app.get("/api/orgs")
-    def orgs(tenant: str | None = None):
+    def orgs(tenant: str | None = None, detail: bool = False):
         rows = orgs_where(tenant=tenant) if tenant else list(store.data["orgs"].values())
-        return {"orgs": [view(r) for r in rows]}
+        return {"orgs": [{**view(r), "live": live_of(r)} if detail else view(r) for r in rows]}
 
     @app.post("/api/orgs", status_code=201)
     def create_org(body: OrgBody):
@@ -302,13 +308,8 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
     @app.get("/api/orgs/{key}")
     def org_detail(key: str):
         record = org_record(key)
-        live = {}
-        try:
-            live = gateway(record["gateway"]).call("GET", f"/orgs/{record['org_id']}/usage")
-        except GatewayError as e:
-            live = {"error": e.detail}
-        return {**view(record), "live": live, "children": [r["org_id"] for r in orgs_where(parent=record["org_id"],
-                                                                                          gateway=record["gateway"])]}
+        children = [r["org_id"] for r in orgs_where(parent=record["org_id"], gateway=record["gateway"])]
+        return {**view(record), "live": live_of(record), "children": children}
 
     @app.post("/api/orgs/{key}/tokens", status_code=201)
     def mint(key: str, body: TokenBody):
@@ -501,14 +502,19 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
         out.delete_cookie(COOKIE)
         return out
 
-    @app.get("/signup")
-    def signup_page():
-        return FileResponse(STATIC / "signup.html")
+    if (STATIC / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
 
-    app.mount("/assets", StaticFiles(directory=STATIC), name="assets")
-
-    @app.get("/")
-    def console():
+    @app.get("/{path:path}")
+    def console(path: str):
+        """The console is one page: files that exist are served, every other address opens it."""
+        if path.startswith(("api/", "auth/")):
+            raise HTTPException(404, "not found")
+        target = (STATIC / path).resolve()
+        if path and target.is_file() and STATIC.resolve() in target.parents:
+            return FileResponse(target)
+        if not (STATIC / "index.html").is_file():
+            raise HTTPException(503, "the console is not built: run pnpm build in console/")
         return FileResponse(STATIC / "index.html")
 
     return app
