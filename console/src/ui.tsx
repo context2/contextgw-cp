@@ -131,26 +131,33 @@ export function Section({ title, description, actions, children, split }: {
 }
 
 // Headline figures in one card, a rule between each; an item with onClick opens what it counts
-export function Summary({ items }: { items: { label: string; info: string; value: ReactNode; extra?: ReactNode; onClick?: () => void }[] }) {
+type SummaryItem = { label: string; info: string; value: ReactNode; extra?: ReactNode; onClick?: () => void };
+
+// `perRow` splits the figures into rows of that many; a row's first figure has no rule on its left
+export function Summary({ items, perRow }: { items: SummaryItem[]; perRow?: number }) {
+  const size = perRow ?? items.length;
+  const rows = Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
   return (
     <Card className="summary">
       <h2>Summary</h2>
-      <div className="summary-row">
-        {items.map((item) => (
-          <div key={item.label} className="summary-item">
-            <span className="summary-label">
-              {item.label}
-              <Tooltip label={item.info} multiline maw={260}>
-                <span tabIndex={0} role="img" aria-label={item.info}><Info size={14} /></span>
-              </Tooltip>
-            </span>
-            <span className="summary-value">
-              {item.onClick ? <button type="button" onClick={item.onClick} aria-label={`Open ${item.label}`}>{item.value}</button> : item.value}
-              {item.extra}
-            </span>
-          </div>
-        ))}
-      </div>
+      {rows.map((row, r) => (
+        <div key={r} className="summary-row" data-rows={perRow ? true : undefined} style={perRow ? { gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` } : undefined}>
+          {row.map((item) => (
+            <div key={item.label} className="summary-item">
+              <span className="summary-label">
+                {item.label}
+                <Tooltip label={item.info} multiline maw={260}>
+                  <span tabIndex={0} role="img" aria-label={item.info}><Info size={14} /></span>
+                </Tooltip>
+              </span>
+              <span className="summary-value">
+                {item.onClick ? <button type="button" onClick={item.onClick} aria-label={`Open ${item.label}`}>{item.value}</button> : item.value}
+                {item.extra}
+              </span>
+            </div>
+          ))}
+        </div>
+      ))}
     </Card>
   );
 }

@@ -8,3 +8,4 @@
 .gauge .bar i[data-full] { background: rgb(var(--contextgw-danger)); }
 .limit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
 .control-host { margin-left: 10px; padding-left: 12px; border-left: 1px solid var(--nav-border); font-size: 12px; color: var(--nav-text); }
+.summary-row[data-rows] + .summary-row[data-rows] { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--app-border); }

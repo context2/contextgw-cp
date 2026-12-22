@@ -37,10 +37,10 @@ export default function Overview() {
             { label: 'Gateways', info: 'Deployments this control plane signs calls to.', value: d.gateways.length },
             { label: 'Tenants', info: 'Customers, each with organizations under it.', value: d.tenants },
             { label: 'Organizations', info: 'Every organization on every gateway.', value: d.orgs },
-            { label: 'Monthly recurring', info: 'The price of each active tenant’s plan.', value: money(d.mrr) },
+            { label: 'MRR', info: 'Monthly recurring revenue: the price of each active tenant’s plan.', value: money(d.mrr) },
             { label: 'Suspended', info: 'Organizations that refuse every call.', value: d.suspended },
             { label: 'Out of sync', info: 'Organizations whose last push to a gateway failed.', value: d.unsynced },
-          ]} />
+          ]} perRow={3} />
           <Section title="Gateways"><GatewayTable rows={d.gateways} onChange={view.reload} /></Section>
           <Section title="Recent activity"><AuditTable rows={d.audit} /></Section>
         </>
