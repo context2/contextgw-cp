@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context Gateway · Email templates</title>
+<style>
+  :root { --bg:#f6f6f7; --surface:#fff; --border:#ececee; --ink:#0a0a0b; --muted:#6e6e78; --accent:#0044f4; --hover:#f0f0f2; }
+  [data-theme="dark"] { --bg:#000; --surface:#0b0b0c; --border:#1d1d21; --ink:#fff; --muted:#8b8b93; --accent:#9db4ff; --hover:#141416; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 "Inter Variable", Inter, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; }
+  .app { display:grid; grid-template-columns:268px minmax(0,1fr); min-height:100vh; }
+  aside { background:var(--surface); border-right:1px solid var(--border); padding:18px 12px; position:sticky; top:0; height:100vh; overflow:auto; }
+  .brand { display:flex; align-items:center; gap:10px; padding:2px 10px 16px; font-weight:600; letter-spacing:-.01em; }
+  .brand small { display:block; font-weight:400; color:var(--muted); font-size:12px; letter-spacing:0; }
+  h6 { margin:18px 10px 6px; font-size:11px; font-weight:500; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); font-family:ui-monospace,Menlo,monospace; }
+  nav button { display:flex; width:100%; align-items:center; gap:10px; padding:8px 10px; border:0; border-radius:8px; background:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
+  nav button:hover { background:var(--hover); }
+  nav button[aria-current="true"] { background:color-mix(in srgb,var(--accent) 12%,transparent); color:var(--accent); font-weight:600; }
+  nav i { width:8px; height:8px; border-radius:50%; background:var(--muted); opacity:.5; flex:none; }
+  nav button[aria-current="true"] i { background:var(--accent); opacity:1; }
+  main { padding:28px 36px 60px; min-width:0; }
+  .top { display:flex; flex-wrap:wrap; gap:16px 24px; align-items:flex-end; justify-content:space-between; margin-bottom:18px; }
+  h1 { margin:0; font-size:26px; font-weight:500; letter-spacing:-.03em; }
+  .meta { margin:6px 0 0; color:var(--muted); max-width:640px; }
+  .meta b { color:var(--ink); font-weight:500; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; }
+  .seg { display:inline-flex; padding:3px; border:1px solid var(--border); border-radius:10px; background:var(--surface); }
+  .seg button { border:0; background:none; color:var(--muted); font:inherit; padding:5px 12px; border-radius:7px; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--ink); color:var(--bg); font-weight:500; }
+  .btn { border:1px solid var(--border); background:var(--surface); color:var(--ink); font:inherit; padding:7px 14px; border-radius:999px; cursor:pointer; }
+  .btn:hover { background:var(--hover); }
+  .stage { border:1px solid var(--border); border-radius:16px; background:var(--surface); padding:28px; overflow:auto; }
+  .stage.dark { background:#000; }
+  .frame { margin:0 auto; transition:width .2s; }
+  iframe { width:100%; border:0; display:block; border-radius:12px; background:transparent; }
+  pre { margin:0; padding:20px; background:var(--bg); border:1px solid var(--border); border-radius:12px; overflow:auto; max-height:70vh; font:12px/1.55 ui-monospace,Menlo,monospace; white-space:pre-wrap; word-break:break-word; }
+  .note { margin-top:14px; color:var(--muted); font-size:13px; }
+  .toast { position:fixed; right:20px; bottom:20px; background:var(--ink); color:var(--bg); padding:10px 14px; border-radius:8px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.on { opacity:1; }
+  @media (max-width:900px) { .app { grid-template-columns:1fr; } aside { position:static; height:auto; border-right:0; border-bottom:1px solid var(--border); } main { padding:20px 16px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.677" cy="12" r="8.308" fill="#0044f4"/><circle cx="15.323" cy="12" r="8.308" fill="#00fabe"/><path d="M12 4.386A8.308 8.308 0 0 1 12 19.614A8.308 8.308 0 0 1 12 4.386Z" fill="currentColor"/></svg>
+      <span>Context Gateway<small>Email templates</small></span>
+    </div>
+    <nav id="nav" aria-label="Templates"></nav>
+  </aside>
+  <main>
+    <div class="top">
+      <div>
+        <h1 id="title"></h1>
+        <p class="meta"><b>Subject</b> <span id="subject"></span><br><b>Preview text</b> <span id="pre"></span></p>
+      </div>
+      <div class="controls">
+        <div class="seg" role="group" aria-label="View"><button id="v-preview" aria-pressed="true">Preview</button><button id="v-html" aria-pressed="false">HTML</button><button id="v-text" aria-pressed="false">Text</button></div>
+        <div class="seg" role="group" aria-label="Appearance"><button id="m-light" aria-pressed="true">Light</button><button id="m-dark" aria-pressed="false">Dark</button></div>
+        <div class="seg" role="group" aria-label="Width"><button id="w-desktop" aria-pressed="true">Desktop</button><button id="w-mobile" aria-pressed="false">Mobile</button></div>
+        <button class="btn" id="copy">Copy HTML</button>
+        <button class="btn" id="download">Download</button>
+        <button class="btn" id="page-theme" aria-label="Switch this page between light and dark">Page theme</button>
+      </div>
+    </div>
+    <div class="stage" id="stage"></div>
+    <p class="note">Every message is table-based with inline styles, so Gmail, Outlook and Apple Mail draw it the same, and it carries a plain-text twin for the
+      multipart mail. Dark mode follows the reader's setting (<code>prefers-color-scheme</code>). Placeholders use <code>{{ name }}</code>; the same files render
+      with Jinja when the control plane sends them over SendPulse SMTP.</p>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- Colours. The inline styles are the light ones; the classes replace them in dark mode ---------- */
+const C = {
+  light: { page: '#ffffff', ink: '#111111', text: '#3b3b3b', muted: '#767676', line: '#e6e6e6', link: '#0044f4', btn: '#111111', btnText: '#ffffff', track: '#ececec', fill: '#111111', warn: '#b45309', bad: '#b91c1c' },
+  dark:  { page: '#0c0c0d', ink: '#f2f2f2', text: '#c4c4c4', muted: '#8c8c8c', line: '#2a2a2c', link: '#8cabff', btn: '#f2f2f2', btnText: '#0c0c0d', track: '#2a2a2c', fill: '#f2f2f2', warn: '#f5b04c', bad: '#f58a8a' },
+};
+const FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
+const mark = (lens) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24"><circle cx="8.677" cy="12" r="8.308" fill="#0044f4"/><circle cx="15.323" cy="12" r="8.308" fill="#00fabe"/><path d="M12 4.386A8.308 8.308 0 0 1 12 19.614A8.308 8.308 0 0 1 12 4.386Z" fill="${lens}"/></svg>`)}`;
+const LOGO = mark('#111111'), LOGO_DARK = mark('#ffffff');  // the lens where the circles meet follows the text colour
+
+const rules = (t) => `
+  .bg{background:${t.page} !important}.ink{color:${t.ink} !important}.tx{color:${t.text} !important}.mu{color:${t.muted} !important}.lk{color:${t.link} !important}
+  .btn{background:${t.btn} !important}.btn a{color:${t.btnText} !important}.ln{border-color:${t.line} !important}.track{background:${t.track} !important}.fill{background:${t.fill} !important}
+  .warn{color:${t.warn} !important;border-color:${t.warn} !important}.bad{color:${t.bad} !important;border-color:${t.bad} !important}
+  .lt{display:none !important}.dk{display:block !important;max-height:none !important;overflow:visible !important}`;
+const css = (mode) => `body{margin:0;padding:0;-webkit-text-size-adjust:100%}table{border-collapse:collapse}img{border:0;display:block}a{text-decoration:none}
+  @media only screen and (max-width:600px){.wrap{width:100% !important}.pad{padding-left:20px !important;padding-right:20px !important}.stack{display:block !important;width:100% !important;padding:0 0 12px !important}}
+  ${mode === 'dark' ? rules(C.dark) : mode === 'auto' ? `@media (prefers-color-scheme: dark){${rules(C.dark)}}` : ''}`;
+
+const T = C.light;
+
+/* ---------- The pieces every message is built from: plain type, hairlines, one button ---------- */
+const P = {
+  h: (text) => `<h1 class="ink" style="margin:0 0 16px;font:600 22px/1.3 ${FONT};color:${T.ink}">${text}</h1>`,
+  p: (text) => `<p class="tx" style="margin:0 0 16px;font:400 15px/1.65 ${FONT};color:${T.text}">${text}</p>`,
+  label: (text) => `<p class="ink" style="margin:24px 0 6px;font:600 14px/1.4 ${FONT};color:${T.ink}">${text}</p>`,
+  small: (text) => `<p class="mu" style="margin:20px 0 0;font:400 13px/1.6 ${FONT};color:${T.muted}">${text}</p>`,
+  button: (label, url) => `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 8px"><tr><td class="btn" bgcolor="${T.btn}" style="background:${T.btn};border-radius:8px"><a href="${url}" style="display:inline-block;padding:12px 20px;font:600 14px/1 ${FONT};color:${T.btnText};text-decoration:none;border-radius:8px">${label}</a></td></tr></table>`,
+  link: (label, url) => `<a class="lk" href="${url}" style="color:${T.link};text-decoration:none">${label}</a>`,
+  // A paragraph set off by a thin rule on its left, for something the reader should not miss
+  note: (text, tone) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0"><tr><td class="${tone}" style="border-left:3px solid ${T[tone]};padding:2px 0 2px 16px;font:400 15px/1.6 ${FONT};color:${T[tone]}">${text}</td></tr></table>`,
+  // Label and value, separated by hairlines
+  details: (rows) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 8px">${rows.map(([k, v]) => `<tr><td class="mu ln" valign="top" style="padding:11px 16px 11px 0;border-top:1px solid ${T.line};font:400 14px/1.5 ${FONT};color:${T.muted};width:38%">${k}</td>
+      <td class="ink ln" valign="top" style="padding:11px 0;border-top:1px solid ${T.line};font:400 14px/1.5 ${FONT};color:${T.ink}">${v}</td></tr>`).join('')}<tr><td colspan="2" class="ln" style="border-top:1px solid ${T.line};font-size:0;line-height:0;height:1px">&nbsp;</td></tr></table>`,
+  meta: (items) => `<p class="mu" style="margin:18px 0 0;font:400 14px/1.7 ${FONT};color:${T.muted}">${items.join(' &nbsp;&middot;&nbsp; ')}</p>`,
+  list: (items) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px">${items.map((s) => `<tr><td valign="top" class="mu" style="width:20px;padding:3px 0;font:400 15px/1.6 ${FONT};color:${T.muted}">&ndash;</td><td class="tx" style="padding:3px 0;font:400 15px/1.6 ${FONT};color:${T.text}">${s}</td></tr>`).join('')}</table>`,
+  steps: (items) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px">${items.map((s, i) => `<tr><td valign="top" class="mu" style="width:24px;padding:3px 0;font:400 15px/1.6 ${FONT};color:${T.muted}">${i + 1}.</td><td class="tx" style="padding:3px 0;font:400 15px/1.6 ${FONT};color:${T.text}">${s}</td></tr>`).join('')}</table>`,
+  bar: (percentVar) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 8px"><tr><td class="track" style="background:${T.track};border-radius:3px;height:6px;font-size:0;line-height:0">
+    <table role="presentation" width="{{ ${percentVar} }}%" cellpadding="0" cellspacing="0"><tr><td class="fill" style="background:${T.fill};border-radius:3px;height:6px;font-size:0;line-height:0">&nbsp;</td></tr></table></td></tr></table>`,
+  // A large figure, left aligned, with a line under it
+  amount: (value, caption) => `<p class="ink" style="margin:6px 0 2px;font:600 34px/1.15 ${FONT};color:${T.ink}">${value}</p>${caption ? `<p class="mu" style="margin:0 0 6px;font:400 14px/1.5 ${FONT};color:${T.muted}">${caption}</p>` : ''}`,
+};
+
+// The frame around every message: the mark, the text, a hairline and a quiet footer
+function layout({ preheader, body, reason }) {
+  return `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="bg" style="background:${T.page}"><tr><td align="center" style="padding:40px 16px 48px">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${preheader}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+  <table role="presentation" width="560" cellpadding="0" cellspacing="0" class="wrap" style="width:560px;max-width:100%">
+    <tr><td class="pad" style="padding:0 0 36px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      <td><img class="lt" src="{{ logo_url }}" width="24" height="24" alt="" style="width:24px;height:24px"><img class="dk" src="{{ logo_dark_url }}" width="24" height="24" alt="" style="display:none;max-height:0;overflow:hidden;width:24px;height:24px"></td>
+      <td class="ink" style="padding-left:9px;font:600 15px/1 ${FONT};color:${T.ink}">Context Gateway</td></tr></table></td></tr>
+    <tr><td class="pad" style="padding:0 0 8px">${body}</td></tr>
+    <tr><td class="pad" style="padding:36px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="ln" style="border-top:1px solid ${T.line};padding-top:20px">
+      <p class="mu" style="margin:0;font:400 12px/1.6 ${FONT};color:${T.muted}">${reason}</p>
+    </td></tr></table></td></tr>
+  </table></td></tr></table>`;
+}
+
+/* ---------- The messages ---------- */
+const SHARED = { logo_url: LOGO, logo_dark_url: LOGO_DARK, console_url: 'https://console.cxt2.xyz', docs_url: 'https://contextgw.cxt2.xyz/docs', support_email: 'support@cxt2.xyz' };
+const admin = (org) => `You're receiving this because you're an administrator of ${org}.`;
+const billing = `You're receiving this because {{ email }} is the billing contact for {{ tenant_name }}.`;
+
+const TEMPLATES = [
+  { group: 'Account', id: 'welcome', name: 'Welcome', subject: 'Your Context Gateway account is ready', preheader: 'You can sign in to the console now.',
+    reason: `You're receiving this because an account was created for {{ email }}.`,
+    data: { first_name: 'Ada', tenant_name: 'Acme Corp', email: 'ada@acme.example' },
+    body: () => P.h('Your account is ready') + P.p('Hi {{ first_name }}, we created the <b>{{ tenant_name }}</b> account for {{ email }}. You can sign in to the console now.')
+      + P.button('Open the console', '{{ console_url }}') + P.label('To get started') + P.steps(['Create a space and add your documents.', 'Create an access token for your first agent.', 'Invite the people who will work with you.'])
+      + P.small("If you didn't expect this email, reply to it and we'll close the account.") },
+
+  { group: 'Organization', id: 'invite', name: 'Invitation to an organization', subject: '{{ inviter_name }} invited you to {{ org_name }}', preheader: 'The invitation is valid until {{ expires }}.',
+    reason: `You're receiving this because {{ inviter_name }} invited {{ email }}.`,
+    data: { inviter_name: 'Grace Hopper', org_name: 'Acme Europe', role: 'Developer', email: 'linus@acme.example', expires: '29 December 2026', accept_url: 'https://console.cxt2.xyz/invite/9f8e7d6c' },
+    body: () => P.h('Join {{ org_name }}') + P.p('{{ inviter_name }} invited you to join <b>{{ org_name }}</b> on Context Gateway as a {{ role }}. The invitation is valid until {{ expires }}.')
+      + P.button('Accept the invitation', '{{ accept_url }}') + P.small("If you weren't expecting this, you can ignore this email. Nothing happens until you accept.") },
+
+  { group: 'Organization', id: 'invite-accepted', name: 'Invitation accepted', subject: '{{ member_name }} joined {{ org_name }}', preheader: 'They are now a {{ role }}.',
+    reason: `You're receiving this because you invited {{ member_name }}.`,
+    data: { member_name: 'Linus Torvalds', org_name: 'Acme Europe', role: 'Developer', members_url: 'https://console.cxt2.xyz/orgs/acme-eu/members' },
+    body: () => P.h('{{ member_name }} joined {{ org_name }}') + P.p('{{ member_name }} accepted your invitation and joined <b>{{ org_name }}</b> as a {{ role }}.') + P.button('View the members', '{{ members_url }}') },
+
+  { group: 'Organization', id: 'role-changed', name: 'Role changed', subject: 'Your role in {{ org_name }} changed to {{ new_role }}', preheader: '{{ changed_by }} changed it.',
+    reason: `You're receiving this because your role in {{ org_name }} changed.`,
+    data: { org_name: 'Acme Europe', old_role: 'Developer', new_role: 'Admin', changed_by: 'Grace Hopper', can: [{ item: 'Create and delete spaces' }, { item: 'Create and revoke access tokens' }, { item: 'Invite and remove members' }] },
+    body: () => P.h('Your role changed') + P.p('{{ changed_by }} changed your role in <b>{{ org_name }}</b> from {{ old_role }} to <b>{{ new_role }}</b>.') + P.label('With this role you can')
+      + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px">{% for c in can %}<tr><td valign="top" class="mu" style="width:20px;padding:3px 0;font:400 15px/1.6 ${FONT};color:${T.muted}">&ndash;</td><td class="tx" style="padding:3px 0;font:400 15px/1.6 ${FONT};color:${T.text}">{{ c.item }}</td></tr>{% endfor %}</table>`
+      + P.button('Open the console', '{{ console_url }}') },
+
+  { group: 'Organization', id: 'org-suspended', name: 'Organization suspended', subject: '{{ org_name }} has been suspended', preheader: 'Requests are refused until the invoice is paid.',
+    reason: admin('{{ org_name }}'),
+    data: { org_name: 'Acme Europe', reason: 'an unpaid invoice', since: '22 December 2026', billing_url: 'https://console.cxt2.xyz/billing' },
+    body: () => P.h('{{ org_name }} has been suspended') + P.p('We suspended <b>{{ org_name }}</b> on {{ since }} because of {{ reason }}. Requests from the organization are refused until this is resolved.')
+      + P.p('Your spaces, documents and settings are kept.') + P.button('Go to billing', '{{ billing_url }}') + P.small('Once the invoice is paid, the organization is reactivated automatically.') },
+
+  { group: 'Organization', id: 'org-reactivated', name: 'Organization reactivated', subject: '{{ org_name }} is active again', preheader: 'Requests are accepted again.',
+    reason: admin('{{ org_name }}'),
+    data: { org_name: 'Acme Europe' },
+    body: () => P.h('{{ org_name }} is active again') + P.p('Requests to <b>{{ org_name }}</b> are accepted again. Nothing was lost while it was suspended.') + P.button('Open the console', '{{ console_url }}') },
+
+  { group: 'Security', id: 'token-created', name: 'Access token created', subject: 'New access token in {{ org_name }}', preheader: '{{ created_by }} created {{ token_name }}.',
+    reason: admin('{{ org_name }}'),
+    data: { org_name: 'Acme Corp', token_name: 'support-agent', role: 'Developer', created_by: 'ada@acme.example', expires: '29 December 2026', tokens_url: 'https://console.cxt2.xyz/connect' },
+    body: () => P.h('A new access token was created') + P.p('{{ created_by }} created the access token <b>{{ token_name }}</b> in {{ org_name }}.')
+      + P.p('It has the role {{ role }} and expires on {{ expires }}.') + P.note("If you don't recognise this, revoke the token and review recent activity.", 'warn')
+      + P.button('Review the tokens', '{{ tokens_url }}') + P.small('For security, we never send the token itself by email.') },
+
+  { group: 'Billing', id: 'invoice', name: 'Invoice', subject: 'Invoice {{ number }} from Context Gateway', preheader: '{{ amount }} due {{ due }}.',
+    reason: billing,
+    data: { number: 'CG-2026-12-0042', amount: '$419.00', subtotal: '$419.00', tax: '$0.00', issued: '22 December 2026', due: '5 January 2027', period: 'December 2026', tenant_name: 'Acme Corp', email: 'billing@acme.example', pay_url: 'https://invoice.stripe.com/i/acct_demo/test_invoice',
+            lines: [{ description: 'Pro plan', detail: 'December 2026', amount: '$399.00' }, { description: 'Searches above the plan', detail: '1,000,000 in December 2026', amount: '$20.00' }] },
+    body: () => `<p class="mu" style="margin:0 0 4px;font:400 14px/1.5 ${FONT};color:${T.muted}">Invoice {{ number }}</p>` + P.amount('{{ amount }}', 'Due {{ due }}') + P.button('Pay the invoice', '{{ pay_url }}')
+      + P.meta(['Billed to {{ tenant_name }}', 'Issued {{ issued }}', 'For {{ period }}'])
+      + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:30px 0 0">
+          {% for line in lines %}<tr><td style="padding:9px 16px 9px 0"><span class="ink" style="font:400 15px/1.5 ${FONT};color:${T.ink}">{{ line.description }}</span><br><span class="mu" style="font:400 13px/1.5 ${FONT};color:${T.muted}">{{ line.detail }}</span></td>
+            <td class="ink" align="right" valign="top" style="padding:9px 0;font:400 15px/1.5 ${FONT};color:${T.ink};white-space:nowrap">{{ line.amount }}</td></tr>{% endfor %}
+          <tr><td class="ink ln" style="padding:16px 16px 0 0;border-top:1px solid ${T.line};font:600 15px/1.5 ${FONT};color:${T.ink}">Total due</td><td class="ink ln" align="right" style="padding:16px 0 0;border-top:1px solid ${T.line};font:600 15px/1.5 ${FONT};color:${T.ink}">{{ amount }}</td></tr>
+          <tr><td colspan="2" class="mu" style="padding:4px 0 0;font:400 13px/1.5 ${FONT};color:${T.muted}">Tax {{ tax }} included</td></tr></table>`
+      + P.small('Questions about this invoice? Reply to this email.') },
+
+  { group: 'Billing', id: 'invoice-overdue', name: 'Invoice overdue', subject: 'Invoice {{ number }} is overdue', preheader: 'Please pay by {{ suspend_on }}.',
+    reason: billing,
+    data: { number: 'CG-2026-11-0031', amount: '$419.00', days: '7', due: '28 December 2026', suspend_on: '12 January 2027', tenant_name: 'Acme Corp', email: 'billing@acme.example', pay_url: 'https://invoice.stripe.com/i/acct_demo/test_invoice' },
+    body: () => P.h('Invoice {{ number }} is overdue') + P.p('The invoice for <b>{{ amount }}</b> was due on {{ due }}, {{ days }} days ago.')
+      + P.note("If it isn't paid by {{ suspend_on }}, we'll suspend the organizations of {{ tenant_name }}. Your data is kept.", 'warn') + P.button('Pay the invoice', '{{ pay_url }}')
+      + P.small('If you already paid, you can ignore this. It can take a day to show.') },
+
+  { group: 'Billing', id: 'payment-received', name: 'Payment received', subject: 'Receipt for your payment of {{ amount }}', preheader: 'Invoice {{ number }} is paid.',
+    reason: billing,
+    data: { amount: '$419.00', number: 'CG-2026-12-0042', paid: '22 December 2026', method: 'Visa ending 4242', tenant_name: 'Acme Corp', email: 'billing@acme.example', receipt_url: 'https://pay.stripe.com/receipts/demo' },
+    body: () => `<p class="mu" style="margin:0 0 4px;font:400 14px/1.5 ${FONT};color:${T.muted}">Receipt</p>` + P.amount('{{ amount }}', 'Paid {{ paid }}')
+      + P.p('We charged {{ method }} for invoice {{ number }}. Nothing else is due.') + P.button('View the receipt', '{{ receipt_url }}') },
+
+  { group: 'Billing', id: 'payment-failed', name: 'Payment failed', subject: "Your payment didn't go through", preheader: 'Update your payment method to keep {{ tenant_name }} running.',
+    reason: billing,
+    data: { amount: '$419.00', number: 'CG-2026-12-0042', tenant_name: 'Acme Corp', email: 'billing@acme.example', method: 'Visa ending 4242', retry: '27 December 2026', grace_end: '5 January 2027', update_url: 'https://console.cxt2.xyz/billing' },
+    body: () => P.h("Your payment didn't go through") + P.p("We couldn't charge {{ method }} for invoice {{ number }} ({{ amount }}). We'll try again on {{ retry }}.")
+      + P.note('The organizations of {{ tenant_name }} stay active until {{ grace_end }}. After that they are suspended; your data is kept.', 'bad') + P.button('Update the payment method', '{{ update_url }}') },
+
+  { group: 'Billing', id: 'plan-changed', name: 'Plan changed', subject: '{{ tenant_name }} is now on the {{ plan }} plan', preheader: 'Effective {{ effective }}.',
+    reason: admin('{{ tenant_name }}'),
+    data: { tenant_name: 'Acme Corp', plan: 'Pro', old_plan: 'Basic', price: '$399 a month', effective: 'now', plans_url: 'https://console.cxt2.xyz/billing',
+            limits: [{ name: 'Spaces', old: '3', now: '50' }, { name: 'Access tokens', old: '10', now: '200' }, { name: 'Searches per day', old: '2,000', now: '100,000' }, { name: 'Requests per minute', old: '60', now: '600' }] },
+    body: () => P.h('{{ tenant_name }} is now on {{ plan }}') + P.p('The plan changed from {{ old_plan }} to <b>{{ plan }}</b> ({{ price }}), effective {{ effective }}.') + P.label('What changed')
+      + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px">{% for l in limits %}<tr><td valign="top" class="mu" style="width:20px;padding:3px 0;font:400 15px/1.6 ${FONT};color:${T.muted}">&ndash;</td><td class="tx" style="padding:3px 0;font:400 15px/1.6 ${FONT};color:${T.text}">{{ l.name }}: <b class="ink" style="color:${T.ink}">{{ l.now }}</b>, up from {{ l.old }}</td></tr>{% endfor %}</table>`
+      + P.button('View the plan', '{{ plans_url }}') },
+
+  { group: 'Usage', id: 'usage-warning', name: 'Usage warning', subject: "{{ org_name }} has used {{ percent }}% of today's searches", preheader: '{{ used }} of {{ limit }}.',
+    reason: admin('{{ org_name }}'),
+    data: { percent: '80', used: '80,000', limit: '100,000', org_name: 'Acme Corp', plan: 'Pro', resets: '00:00 UTC', plans_url: 'https://console.cxt2.xyz/billing' },
+    body: () => P.h("{{ org_name }} has used {{ percent }}% of today's searches") + P.p('<b>{{ used }}</b> of the {{ limit }} searches included in the {{ plan }} plan have been used today.')
+      + P.bar('percent') + `<p class="mu" style="margin:0 0 6px;font:400 13px/1.5 ${FONT};color:${T.muted}">The count resets at {{ resets }}.</p>` + P.button('View the plans', '{{ plans_url }}') },
+
+  { group: 'Usage', id: 'usage-reached', name: 'Limit reached', subject: "{{ org_name }} reached today's search limit", preheader: 'New searches are refused until {{ resets }}.',
+    reason: admin('{{ org_name }}'),
+    data: { percent: '100', limit: '100,000', org_name: 'Acme Corp', plan: 'Pro', resets: '00:00 UTC', plans_url: 'https://console.cxt2.xyz/billing' },
+    body: () => P.h("{{ org_name }} reached today's search limit") + P.p('All {{ limit }} searches included in the {{ plan }} plan have been used, so new searches are refused until {{ resets }}. Reading and writing documents is not affected.')
+      + P.bar('percent') + P.button('Raise the limit', '{{ plans_url }}') },
+
+  { group: 'Usage', id: 'monthly-summary', name: 'Monthly summary', subject: 'Usage in {{ month }}', preheader: '{{ searches }} searches in {{ month }}.',
+    reason: admin('{{ tenant_name }}'),
+    data: { month: 'December 2026', tenant_name: 'Acme Corp', searches: '1,842,310', requests: '2,406,115', report_url: 'https://console.cxt2.xyz/usage',
+            orgs: [{ name: 'Acme Corp', searches: '1,102,400', percent: '100' }, { name: 'Acme Europe', searches: '563,120', percent: '51' }, { name: 'Acme US', searches: '176,790', percent: '16' }] },
+    body: () => P.h('Usage in {{ month }}') + P.p('{{ tenant_name }} made <b>{{ searches }}</b> searches and {{ requests }} requests in {{ month }}.') + P.label('Searches by organization')
+      + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px">{% for o in orgs %}<tr><td style="padding:8px 0 2px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="ink" style="font:400 14px/1.5 ${FONT};color:${T.ink}">{{ o.name }}</td><td class="mu" align="right" style="font:400 14px/1.5 ${FONT};color:${T.muted}">{{ o.searches }}</td></tr></table>${P.bar('o.percent')}</td></tr>{% endfor %}</table>`
+      + P.button('Open the usage report', '{{ report_url }}') },
+];
+
+/* ---------- A small renderer for the placeholders, loops and conditions the templates use ---------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const get = (data, path) => path.split('.').reduce((v, k) => (v == null ? v : v[k]), data);
+function fill(text, data) {
+  text = text.replace(/\{% for (\w+) in (\w+) %\}([\s\S]*?)\{% endfor %\}/g, (_, item, list, inner) => (data[list] || []).map((x) => fill(inner, { ...data, [item]: x })).join(''));
+  text = text.replace(/\{% if (\w+) %\}([\s\S]*?)\{% endif %\}/g, (_, key, inner) => (data[key] ? fill(inner, data) : ''));
+  return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_, path) => esc(get(data, path)));
+}
+
+// The whole message as a document: the source (with placeholders) or the preview (filled in)
+function page(t, mode, data) {
+  const inner = layout({ preheader: t.preheader, body: t.body(), reason: t.reason });
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>${t.subject}</title><style>${css(mode)}</style></head>
+<body class="bg" style="margin:0;padding:0;background:${T.page}">${inner}</body></html>`;
+  return data ? fill(html, data) : html;
+}
+
+// The plain-text twin of a message, for the multipart mail
+function plain(t, data) {
+  const doc = new DOMParser().parseFromString(page(t, 'auto', data), 'text/html');
+  doc.querySelectorAll('style, head, [style*="display:none"]').forEach((n) => n.remove());
+  doc.querySelectorAll('a').forEach((a) => { const href = a.getAttribute('href'); a.replaceWith(`${a.textContent.trim()} (${href})`); });
+  doc.querySelectorAll('tr').forEach((r) => r.append('\n'));
+  doc.querySelectorAll('td, th').forEach((c) => c.append(' '));
+  doc.querySelectorAll('p, h1, br, div, table').forEach((n) => n.append('\n'));
+  return `${fill(t.subject, data)}\n${'='.repeat(40)}\n\n` + doc.body.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/[ \t]{2,}/g, '  ').trim() + '\n';
+}
+
+/* ---------- The page ---------- */
+const $ = (id) => document.getElementById(id);
+const state = { id: TEMPLATES[0].id, view: 'preview', mode: 'light', width: 'desktop' };
+const current = () => TEMPLATES.find((t) => t.id === state.id);
+const dataOf = (t) => ({ ...SHARED, ...t.data });
+
+function buildNav() {
+  let last = '';
+  $('nav').innerHTML = TEMPLATES.map((t) => {
+    const head = t.group !== last ? `<h6>${t.group}</h6>` : '';
+    last = t.group;
+    return `${head}<button data-id="${t.id}" aria-current="${t.id === state.id}"><i></i>${t.name}</button>`;
+  }).join('');
+}
+
+function render() {
+  const t = current(), d = dataOf(t);
+  buildNav();
+  $('title').textContent = t.name;
+  $('subject').textContent = fill(t.subject, d);
+  $('pre').textContent = fill(t.preheader, d);
+  $('stage').classList.toggle('dark', state.mode === 'dark' && state.view === 'preview');
+  if (state.view === 'preview') {
+    $('stage').innerHTML = `<div class="frame" style="width:${state.width === 'mobile' ? '375px' : '640px'};max-width:100%"><iframe id="preview" title="Email preview"></iframe></div>`;
+    const frame = $('preview');
+    frame.srcdoc = page(t, state.mode, d);
+    frame.onload = () => { frame.style.height = frame.contentDocument.documentElement.scrollHeight + 'px'; };
+  } else {
+    $('stage').innerHTML = `<pre id="source"></pre>`;
+    $('source').textContent = state.view === 'html' ? page(t, 'auto') : plain(t, d);
+  }
+  for (const [id, on] of [['v-preview', state.view === 'preview'], ['v-html', state.view === 'html'], ['v-text', state.view === 'text'],
+    ['m-light', state.mode === 'light'], ['m-dark', state.mode === 'dark'], ['w-desktop', state.width === 'desktop'], ['w-mobile', state.width === 'mobile']]) $(id).setAttribute('aria-pressed', on);
+}
+
+function toast(text) { const e = $('toast'); e.textContent = text; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 1800); }
+const choose = (id) => { if (TEMPLATES.some((t) => t.id === id)) { state.id = id; render(); } };
+
+$('nav').addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) { location.hash = b.dataset.id; } });
+window.addEventListener('hashchange', () => choose(location.hash.slice(1)));
+$('v-preview').onclick = () => { state.view = 'preview'; render(); };
+$('v-html').onclick = () => { state.view = 'html'; render(); };
+$('v-text').onclick = () => { state.view = 'text'; render(); };
+$('m-light').onclick = () => { state.mode = 'light'; render(); };
+$('m-dark').onclick = () => { state.mode = 'dark'; render(); };
+$('w-desktop').onclick = () => { state.width = 'desktop'; render(); };
+$('w-mobile').onclick = () => { state.width = 'mobile'; render(); };
+$('copy').onclick = async () => { await navigator.clipboard.writeText(state.view === 'text' ? plain(current(), dataOf(current())) : page(current(), 'auto')); toast(state.view === 'text' ? 'Text copied' : 'HTML copied'); };
+$('download').onclick = () => {
+  const text = state.view === 'text', a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text ? plain(current(), dataOf(current())) : page(current(), 'auto')], { type: text ? 'text/plain' : 'text/html' }));
+  a.download = `${current().id}.${text ? 'txt' : 'html'}`; a.click(); URL.revokeObjectURL(a.href);
+};
+$('page-theme').onclick = () => { const d = document.documentElement.dataset.theme === 'dark'; document.documentElement.dataset.theme = d ? '' : 'dark'; };
+
+if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';
+choose(location.hash.slice(1) || TEMPLATES[0].id);
+</script>
+</body>
+</html>

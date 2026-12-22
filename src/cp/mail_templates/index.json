@@ -1,0 +1,269 @@
+{
+  "welcome": {
+    "name": "Welcome",
+    "group": "Account",
+    "subject": "Your Context Gateway account is ready",
+    "preheader": "You can sign in to the console now.",
+    "sample": {
+      "first_name": "Ada",
+      "tenant_name": "Acme Corp",
+      "email": "ada@acme.example"
+    }
+  },
+  "invite": {
+    "name": "Invitation to an organization",
+    "group": "Organization",
+    "subject": "{{ inviter_name }} invited you to {{ org_name }}",
+    "preheader": "The invitation is valid until {{ expires }}.",
+    "sample": {
+      "inviter_name": "Grace Hopper",
+      "org_name": "Acme Europe",
+      "role": "Developer",
+      "email": "linus@acme.example",
+      "expires": "29 December 2026",
+      "accept_url": "https://console.cxt2.xyz/invite/9f8e7d6c"
+    }
+  },
+  "invite-accepted": {
+    "name": "Invitation accepted",
+    "group": "Organization",
+    "subject": "{{ member_name }} joined {{ org_name }}",
+    "preheader": "They are now a {{ role }}.",
+    "sample": {
+      "member_name": "Linus Torvalds",
+      "org_name": "Acme Europe",
+      "role": "Developer",
+      "members_url": "https://console.cxt2.xyz/orgs/acme-eu/members"
+    }
+  },
+  "role-changed": {
+    "name": "Role changed",
+    "group": "Organization",
+    "subject": "Your role in {{ org_name }} changed to {{ new_role }}",
+    "preheader": "{{ changed_by }} changed it.",
+    "sample": {
+      "org_name": "Acme Europe",
+      "old_role": "Developer",
+      "new_role": "Admin",
+      "changed_by": "Grace Hopper",
+      "can": [
+        {
+          "item": "Create and delete spaces"
+        },
+        {
+          "item": "Create and revoke access tokens"
+        },
+        {
+          "item": "Invite and remove members"
+        }
+      ]
+    }
+  },
+  "org-suspended": {
+    "name": "Organization suspended",
+    "group": "Organization",
+    "subject": "{{ org_name }} has been suspended",
+    "preheader": "Requests are refused until the invoice is paid.",
+    "sample": {
+      "org_name": "Acme Europe",
+      "reason": "an unpaid invoice",
+      "since": "22 December 2026",
+      "billing_url": "https://console.cxt2.xyz/billing"
+    }
+  },
+  "org-reactivated": {
+    "name": "Organization reactivated",
+    "group": "Organization",
+    "subject": "{{ org_name }} is active again",
+    "preheader": "Requests are accepted again.",
+    "sample": {
+      "org_name": "Acme Europe"
+    }
+  },
+  "token-created": {
+    "name": "Access token created",
+    "group": "Security",
+    "subject": "New access token in {{ org_name }}",
+    "preheader": "{{ created_by }} created {{ token_name }}.",
+    "sample": {
+      "org_name": "Acme Corp",
+      "token_name": "support-agent",
+      "role": "Developer",
+      "created_by": "ada@acme.example",
+      "expires": "29 December 2026",
+      "tokens_url": "https://console.cxt2.xyz/connect"
+    }
+  },
+  "invoice": {
+    "name": "Invoice",
+    "group": "Billing",
+    "subject": "Invoice {{ number }} from Context Gateway",
+    "preheader": "{{ amount }} due {{ due }}.",
+    "sample": {
+      "number": "CG-2026-12-0042",
+      "amount": "$419.00",
+      "subtotal": "$419.00",
+      "tax": "$0.00",
+      "issued": "22 December 2026",
+      "due": "5 January 2027",
+      "period": "December 2026",
+      "tenant_name": "Acme Corp",
+      "email": "billing@acme.example",
+      "pay_url": "https://invoice.stripe.com/i/acct_demo/test_invoice",
+      "lines": [
+        {
+          "description": "Pro plan",
+          "detail": "December 2026",
+          "amount": "$399.00"
+        },
+        {
+          "description": "Searches above the plan",
+          "detail": "1,000,000 in December 2026",
+          "amount": "$20.00"
+        }
+      ]
+    }
+  },
+  "invoice-overdue": {
+    "name": "Invoice overdue",
+    "group": "Billing",
+    "subject": "Invoice {{ number }} is overdue",
+    "preheader": "Please pay by {{ suspend_on }}.",
+    "sample": {
+      "number": "CG-2026-11-0031",
+      "amount": "$419.00",
+      "days": "7",
+      "due": "28 December 2026",
+      "suspend_on": "12 January 2027",
+      "tenant_name": "Acme Corp",
+      "email": "billing@acme.example",
+      "pay_url": "https://invoice.stripe.com/i/acct_demo/test_invoice"
+    }
+  },
+  "payment-received": {
+    "name": "Payment received",
+    "group": "Billing",
+    "subject": "Receipt for your payment of {{ amount }}",
+    "preheader": "Invoice {{ number }} is paid.",
+    "sample": {
+      "amount": "$419.00",
+      "number": "CG-2026-12-0042",
+      "paid": "22 December 2026",
+      "method": "Visa ending 4242",
+      "tenant_name": "Acme Corp",
+      "email": "billing@acme.example",
+      "receipt_url": "https://pay.stripe.com/receipts/demo"
+    }
+  },
+  "payment-failed": {
+    "name": "Payment failed",
+    "group": "Billing",
+    "subject": "Your payment didn't go through",
+    "preheader": "Update your payment method to keep {{ tenant_name }} running.",
+    "sample": {
+      "amount": "$419.00",
+      "number": "CG-2026-12-0042",
+      "tenant_name": "Acme Corp",
+      "email": "billing@acme.example",
+      "method": "Visa ending 4242",
+      "retry": "27 December 2026",
+      "grace_end": "5 January 2027",
+      "update_url": "https://console.cxt2.xyz/billing"
+    }
+  },
+  "plan-changed": {
+    "name": "Plan changed",
+    "group": "Billing",
+    "subject": "{{ tenant_name }} is now on the {{ plan }} plan",
+    "preheader": "Effective {{ effective }}.",
+    "sample": {
+      "tenant_name": "Acme Corp",
+      "plan": "Pro",
+      "old_plan": "Basic",
+      "price": "$399 a month",
+      "effective": "now",
+      "plans_url": "https://console.cxt2.xyz/billing",
+      "limits": [
+        {
+          "name": "Spaces",
+          "old": "3",
+          "now": "50"
+        },
+        {
+          "name": "Access tokens",
+          "old": "10",
+          "now": "200"
+        },
+        {
+          "name": "Searches per day",
+          "old": "2,000",
+          "now": "100,000"
+        },
+        {
+          "name": "Requests per minute",
+          "old": "60",
+          "now": "600"
+        }
+      ]
+    }
+  },
+  "usage-warning": {
+    "name": "Usage warning",
+    "group": "Usage",
+    "subject": "{{ org_name }} has used {{ percent }}% of today's searches",
+    "preheader": "{{ used }} of {{ limit }}.",
+    "sample": {
+      "percent": "80",
+      "used": "80,000",
+      "limit": "100,000",
+      "org_name": "Acme Corp",
+      "plan": "Pro",
+      "resets": "00:00 UTC",
+      "plans_url": "https://console.cxt2.xyz/billing"
+    }
+  },
+  "usage-reached": {
+    "name": "Limit reached",
+    "group": "Usage",
+    "subject": "{{ org_name }} reached today's search limit",
+    "preheader": "New searches are refused until {{ resets }}.",
+    "sample": {
+      "percent": "100",
+      "limit": "100,000",
+      "org_name": "Acme Corp",
+      "plan": "Pro",
+      "resets": "00:00 UTC",
+      "plans_url": "https://console.cxt2.xyz/billing"
+    }
+  },
+  "monthly-summary": {
+    "name": "Monthly summary",
+    "group": "Usage",
+    "subject": "Usage in {{ month }}",
+    "preheader": "{{ searches }} searches in {{ month }}.",
+    "sample": {
+      "month": "December 2026",
+      "tenant_name": "Acme Corp",
+      "searches": "1,842,310",
+      "requests": "2,406,115",
+      "report_url": "https://console.cxt2.xyz/usage",
+      "orgs": [
+        {
+          "name": "Acme Corp",
+          "searches": "1,102,400",
+          "percent": "100"
+        },
+        {
+          "name": "Acme Europe",
+          "searches": "563,120",
+          "percent": "51"
+        },
+        {
+          "name": "Acme US",
+          "searches": "176,790",
+          "percent": "16"
+        }
+      ]
+    }
+  }
+}

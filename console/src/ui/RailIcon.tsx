@@ -2,7 +2,7 @@
 // The rail's and header's icons: Phosphor, in the fill weight, for pages and sections and the theme toggle.
 import type { Icon } from '@phosphor-icons/react';
 import {
-  AppWindow, BookOpen, Brain, Buildings, ChartBar, ChartLineUp, CreditCard, Globe, Stack, Tag, Wallet, ClipboardText, Cpu, Database, Eye, Folders, Gear, HardDrives, Link, LockKey,
+  AppWindow, BookOpen, Brain, Buildings, ChartBar, ChartLineUp, CreditCard, Envelope, Globe, Stack, Tag, Wallet, ClipboardText, Cpu, Database, Eye, Folders, Gear, HardDrives, Link, LockKey,
   MagnifyingGlass, Moon, PlugsConnected, Pulse, Robot, ShieldCheck, SlidersHorizontal, SquaresFour, Storefront, Sun,
   TreeStructure, User, UserCircle, Users,
 } from '@phosphor-icons/react';
@@ -13,7 +13,7 @@ const ART: Record<string, Icon> = {
   guardrails: ShieldCheck, access: UserCircle, audit: ClipboardText, traces: Pulse, quality: ChartLineUp,
   marketplace: Storefront, models: Cpu, settings: Gear, docs: BookOpen, users: Users, apps: AppWindow, mine: User,
   gateways: HardDrives, tenants: Buildings, tenant: Buildings, plans: Tag, plugins: PlugsConnected, billing: CreditCard,
-  usage: ChartBar, 'section-fleet': Globe, 'section-catalog': Stack, 'section-finance': Wallet,
+  mail: Envelope, usage: ChartBar, 'section-fleet': Globe, 'section-catalog': Stack, 'section-finance': Wallet,
   memories: Brain, runtime: SlidersHorizontal, 'section-knowledge': Folders, 'section-agents': Link, 'section-security': LockKey,
   'section-observe': Eye, 'section-system': HardDrives,
 };

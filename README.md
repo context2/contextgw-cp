@@ -41,6 +41,7 @@ In a cluster it is one service of the [SaaS chart](https://github.com/context2/c
 - **Accounts.** The people in ThunderID, tied to the tenant or organization whose handle is their unit.
 - **Usage and billing.** A poller keeps each gateway's daily counts, and a tenant's page shows its invoice; with Stripe set, invoices are made once per tenant and month.
 - **Sign-up.** An optional page that makes a Basic tenant and its first token.
+- **Mail.** Invoices, plan and usage notices, suspensions, token notices and welcome mail go out over SendPulse (SMTP, or its REST API), in 15 plain templates with a plain-text twin. The Mail page previews each one and sends a test.
 - **Audit.** Every change names the operator who made it.
 
 ## Configuration
@@ -59,9 +60,21 @@ In a cluster it is one service of the [SaaS chart](https://github.com/context2/c
 | `CP_SIGNUP_GATEWAY` | A registered gateway id; setting it opens `/signup` |
 | `CP_STRIPE_KEY` | A Stripe secret key; turns invoice creation on |
 | `CP_IDP_URL`, `CP_IDP_CLIENT_ID`, `CP_IDP_CLIENT_SECRET` | ThunderID, for the accounts: a client with the `system` scope |
+| `CP_SMTP_USER`, `CP_SMTP_PASSWORD` | Your SendPulse SMTP login and SMTP password (SendPulse, Settings, SMTP). Mail is off until both are set |
+| `CP_SMTP_HOST`, `CP_SMTP_PORT`, `CP_SMTP_SECURITY` | `smtp-pulse.com`, `587` and `starttls`; use `465` and `ssl`, or `2525`, if your network needs it |
+| `CP_MAIL_FROM`, `CP_MAIL_REPLY_TO` | The sender, an address SendPulse has verified, and where replies go |
+| `CP_MAIL_TRANSPORT` | `smtp` (default) or `api`, to send through SendPulse's REST API |
+| `CP_SENDPULSE_ID`, `CP_SENDPULSE_SECRET` | SendPulse REST API credentials, for the `api` transport and for delivery status |
+| `CP_CONSOLE_URL`, `CP_SUPPORT_EMAIL` | The customers' console and the support address the mail names |
+| `CP_MAIL_LOGO_URL`, `CP_MAIL_LOGO_DARK_URL` | PNG logos for the mail; they default to `/img/mail-logo.png` on `CP_BASE_URL` |
 | `CP_HOST`, `CP_PORT` | Where it listens (default `127.0.0.1:8200`) |
 
 The state is one document, so run a single replica.
+
+## Mail templates
+
+The templates are designed in [emails/index.html](emails/index.html), a gallery you can open in a browser (light, dark, mobile, HTML and text).
+After a change, `node emails/build.mjs` writes the Jinja files the service sends from `src/cp/mail_templates`; CI checks they are current.
 
 ## Docs
 

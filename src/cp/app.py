@@ -1,5 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The control plane's API and its admin console: one place to run every gateway, tenant, organization and plugin."""
+
 import copy
 import os
 import re
@@ -7,7 +8,7 @@ import time
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -22,6 +23,7 @@ from cp.auth import COOKIE, FLOW, Auth
 from cp.catalog import LIMITS, MODELS, PLANS
 from cp.gateway import Gateway, GatewayError
 from cp.idp import IdpError, ThunderID, account
+from cp.mailer import Mailer, MailError, MailSettings
 from cp.store import Store, open_store
 from cp.stripe import Stripe, StripeError
 from cp.vault import Vault
@@ -29,7 +31,7 @@ from cp.vault import Vault
 HANDLE = r"^[a-z0-9][a-z0-9-]{0,39}$"
 STATIC = Path(__file__).parent / "static"
 HOST = "control.cxt2.xyz"
-PUBLIC = ("/api/public/", "/assets/", "/auth/", "/healthz", "/signup", "/favicon.svg")
+PUBLIC = ("/api/public/", "/assets/", "/auth/", "/healthz", "/signup", "/favicon.svg", "/img/")
 SIGNUPS_PER_HOUR = 5
 who: ContextVar[str] = ContextVar("who", default="system")
 
@@ -51,9 +53,16 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         env = os.environ.get
-        return cls(env("CP_ISSUER", HOST), int(env("CP_POLL_SECONDS", "60")), env("CP_SIGNUP_GATEWAY"),
-                   env("CP_STRIPE_KEY"), env("CP_SECRET_KEY"), idp_url=env("CP_IDP_URL"),
-                   idp_client_id=env("CP_IDP_CLIENT_ID"), idp_client_secret=env("CP_IDP_CLIENT_SECRET"))
+        return cls(
+            env("CP_ISSUER", HOST),
+            int(env("CP_POLL_SECONDS", "60")),
+            env("CP_SIGNUP_GATEWAY"),
+            env("CP_STRIPE_KEY"),
+            env("CP_SECRET_KEY"),
+            idp_url=env("CP_IDP_URL"),
+            idp_client_id=env("CP_IDP_CLIENT_ID"),
+            idp_client_secret=env("CP_IDP_CLIENT_SECRET"),
+        )
 
 
 class GatewayBody(BaseModel):
@@ -65,6 +74,9 @@ class GatewayBody(BaseModel):
 
 
 class TenantBody(BaseModel):
+    email: str | None = Field(
+        None, pattern=r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,}$"
+    )  # who the tenant's mail goes to
     tenant_id: str = Field(pattern=HANDLE)
     name: str
     gateway: str
@@ -79,7 +91,15 @@ class OrgBody(BaseModel):
     plan_id: Literal["basic", "pro"] | None = None
 
 
+class MailTest(BaseModel):
+    template: str
+    to: str = Field(pattern=r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,}$")
+
+
 class OrgChange(BaseModel):
+    reason: str | None = Field(
+        None, max_length=120
+    )  # said in the mail to the tenant when the organization is suspended
     status: Literal["active", "suspended"] | None = None
     plan_id: Literal["basic", "pro"] | None = None
     limits: dict[str, int] | None = None
@@ -118,15 +138,22 @@ class PluginChange(BaseModel):
     action: Literal["install", "update", "uninstall"]
 
 
-def build_app(store: Store, auth: Auth | None = None, settings: Settings | None = None, poll: bool = False) -> FastAPI:
+def build_app(
+    store: Store,
+    auth: Auth | None = None,
+    settings: Settings | None = None,
+    poll: bool = False,
+    mailer: Mailer | None = None,
+) -> FastAPI:
     settings = settings or Settings()
     auth = auth or Auth(os.urandom(32).hex(), enabled=False)
     vault, signups = Vault(settings.secret_key), {}
+    mailer = mailer or Mailer(MailSettings(), store=store)
     plans = store.data.setdefault("plans", copy.deepcopy(PLANS))
 
     @asynccontextmanager
     async def lifespan(_):
-        stop = poller.start(store, gateway, settings.poll_seconds) if poll else None
+        stop = poller.start(store, gateway, settings.poll_seconds, after=usage_alerts) if poll else None
         yield
         if stop:
             stop.set()
@@ -149,6 +176,56 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
 
     def audit(action: str, subject: str, detail: str = "") -> None:
         store.audit(action, subject, detail, who.get())
+
+    def money(cents: float) -> str:
+        return f"${cents:,.2f}"
+
+    def day(when: datetime) -> str:
+        return f"{when.day} {when.strftime('%B %Y')}"
+
+    def tell(tenant_id: str, template: str, **data) -> None:
+        """Mail the tenant's contact, if it has one and mail is set up; a mail never stops what caused it."""
+        to = store.data["tenants"].get(tenant_id, {}).get("email")
+        if to and mailer.configured:
+            mailer.queue(template, to, {"tenant_name": store.data["tenants"][tenant_id]["name"], "email": to, **data})
+
+    def usage_alerts() -> None:
+        """One mail when an organization passes 80% of today's searches, and one when it reaches the limit."""
+        today = datetime.now(UTC).strftime("%Y-%m-%d")
+        sent = store.data.setdefault("mail_sent", {})
+        for stale in [k for k in sent if f"|{today}|" not in k]:
+            del sent[stale]
+        for row in list(store.data["usage"].values()):
+            record = store.data["orgs"].get(key_of(row["gateway"], row["org"]))
+            cap = plan_of(record)["limits"].get("searches_per_day") if record else None
+            if row["day"] != today or not cap or record["status"] != "active":
+                continue
+            used = row["counts"].get("searches", 0)
+            percent = min(100, used * 100 // cap)
+            for level, template in ((100, "usage-reached"), (80, "usage-warning")):
+                key = f"{record['gateway']}|{record['org_id']}|{today}|{level}"
+                if percent >= level:
+                    if key not in sent:
+                        sent.update(
+                            {
+                                f"{record['gateway']}|{record['org_id']}|{today}|{lower}": True
+                                for lower in (80, 100)
+                                if lower <= level
+                            }
+                        )
+                        tell(
+                            record["tenant"],
+                            template,
+                            org_name=record["name"],
+                            percent=str(percent),
+                            used=f"{used:,}",
+                            limit=f"{cap:,}",
+                            plan=plans[record["plan_id"]]["name"],
+                            resets="00:00 UTC",
+                            plans_url=f"{mailer.settings.console_url}/billing",
+                        )
+                    break
+        store.save()
 
     @app.exception_handler(GatewayError)
     def gateway_failed(_, e: GatewayError):
@@ -175,13 +252,22 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
     def plan_of(record: dict) -> dict:
         """The plan as the gateway keeps it: the catalog's plan, with this organization's own limits and models."""
         plan = plans[record["plan_id"]]
-        return {"id": record["plan_id"], "limits": {**plan["limits"], **record["limits"]}, "features": plan["features"],
-                "models": {**plan["models"], **record["models"]}}
+        return {
+            "id": record["plan_id"],
+            "limits": {**plan["limits"], **record["limits"]},
+            "features": plan["features"],
+            "models": {**plan["models"], **record["models"]},
+        }
 
     def push(record: dict) -> dict:
         """Send the whole organization: the gateway resets any field a PUT leaves out."""
-        body = {"name": record["name"], "parent": record["parent"], "status": record["status"],
-                "description": record["tenant"], "plan": plan_of(record)}
+        body = {
+            "name": record["name"],
+            "parent": record["parent"],
+            "status": record["status"],
+            "description": record["tenant"],
+            "plan": plan_of(record),
+        }
         try:
             gateway(record["gateway"]).call("PUT", f"/orgs/{record['org_id']}", body)
             record["synced"], record["error"] = True, None
@@ -200,6 +286,8 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
     @app.get("/api/catalog")
     def catalog():
         return {"plans": plans, "models": MODELS, "limits": LIMITS}
+
+    app.state.usage_alerts = usage_alerts
 
     @app.put("/api/plans/{plan_id}")
     def edit_plan(plan_id: Literal["basic", "pro"], body: PlanBody):
@@ -223,17 +311,35 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
         gateways = []
         for gid, g in store.data["gateways"].items():
             state = store.data["health"].get(gid, {"up": False, "connected": False})
-            gateways.append({"gateway_id": gid, **{k: g[k] for k in ("name", "url", "region")}, **state,
-                             "orgs": len(orgs_where(gateway=gid))})
+            gateways.append(
+                {
+                    "gateway_id": gid,
+                    **{k: g[k] for k in ("name", "url", "region")},
+                    **state,
+                    "orgs": len(orgs_where(gateway=gid)),
+                }
+            )
         orgs = [view(r) for r in store.data["orgs"].values()]
-        mrr = sum(plans[r["plan_id"]]["price"] for r in store.data["orgs"].values()
-                  if r["status"] == "active" and r["parent"] is None)
-        return {"gateways": gateways, "tenants": len(store.data["tenants"]), "orgs": len(orgs),
-                "suspended": sum(o["status"] == "suspended" for o in orgs), "mrr": mrr,
-                "unsynced": sum(not o["synced"] for o in orgs), "audit": store.data["audit"][:audit]}
+        mrr = sum(
+            plans[r["plan_id"]]["price"]
+            for r in store.data["orgs"].values()
+            if r["status"] == "active" and r["parent"] is None
+        )
+        return {
+            "gateways": gateways,
+            "tenants": len(store.data["tenants"]),
+            "orgs": len(orgs),
+            "suspended": sum(o["status"] == "suspended" for o in orgs),
+            "mrr": mrr,
+            "unsynced": sum(not o["synced"] for o in orgs),
+            "audit": store.data["audit"][:audit],
+        }
 
-    idp = ThunderID(settings.idp_url, settings.idp_client_id or "", settings.idp_client_secret or "",
-                    settings.idp_client) if settings.idp_url else None
+    idp = (
+        ThunderID(settings.idp_url, settings.idp_client_id or "", settings.idp_client_secret or "", settings.idp_client)
+        if settings.idp_url
+        else None
+    )
 
     @app.get("/api/users")
     def users(tenant: str | None = None):
@@ -253,6 +359,7 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
     @app.get("/api/audit")
     def audit_log(since: str | None = None, until: str | None = None, limit: int = Query(1000, le=5000)):
         """The audit records in a time range, newest first; each carries an id the console opens it by."""
+
         def moment(text: str | None) -> datetime | None:
             return datetime.fromisoformat(text) if text else None
 
@@ -269,8 +376,12 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
 
     @app.get("/api/gateways")
     def gateways():
-        return {"gateways": [{"gateway_id": k, **{f: v[f] for f in ("name", "url", "region")}}
-                             for k, v in store.data["gateways"].items()]}
+        return {
+            "gateways": [
+                {"gateway_id": k, **{f: v[f] for f in ("name", "url", "region")}}
+                for k, v in store.data["gateways"].items()
+            ]
+        }
 
     @app.post("/api/gateways", status_code=201)
     def register_gateway(body: GatewayBody):
@@ -298,17 +409,37 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
         for tid, t in store.data["tenants"].items():
             members = orgs_where(tenant=tid)
             top = org_record(key_of(t["gateway"], tid))
-            rows.append({"tenant_id": tid, **t, "orgs": len(members), "status": top["status"],
-                         "plan_name": plans[top["plan_id"]]["name"], "synced": all(o["synced"] for o in members)})
+            rows.append(
+                {
+                    "tenant_id": tid,
+                    **t,
+                    "orgs": len(members),
+                    "status": top["status"],
+                    "plan_name": plans[top["plan_id"]]["name"],
+                    "synced": all(o["synced"] for o in members),
+                }
+            )
         return {"tenants": rows}
 
     def make_tenant(tenant_id: str, name: str, gateway_id: str, plan_id: str, email: str | None = None) -> dict:
         gateway(gateway_id)
-        if tenant_id in store.data["tenants"] or any(r["org_id"] == tenant_id for r in store.data["orgs"].values()
-                                                     if r["gateway"] == gateway_id):
+        if tenant_id in store.data["tenants"] or any(
+            r["org_id"] == tenant_id for r in store.data["orgs"].values() if r["gateway"] == gateway_id
+        ):
             raise HTTPException(409, f"'{tenant_id}' is taken")
-        record = {"gateway": gateway_id, "org_id": tenant_id, "tenant": tenant_id, "name": name, "parent": None,
-                  "status": "active", "plan_id": plan_id, "limits": {}, "models": {}, "synced": False, "error": None}
+        record = {
+            "gateway": gateway_id,
+            "org_id": tenant_id,
+            "tenant": tenant_id,
+            "name": name,
+            "parent": None,
+            "status": "active",
+            "plan_id": plan_id,
+            "limits": {},
+            "models": {},
+            "synced": False,
+            "error": None,
+        }
         store.data["tenants"][tenant_id] = {"name": name, "gateway": gateway_id, **({"email": email} if email else {})}
         store.data["orgs"][key_of(gateway_id, tenant_id)] = record
         push(record)
@@ -317,7 +448,7 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
 
     @app.post("/api/tenants", status_code=201)
     def create_tenant(body: TenantBody):
-        return make_tenant(body.tenant_id, body.name, body.gateway, body.plan_id)
+        return make_tenant(body.tenant_id, body.name, body.gateway, body.plan_id, body.email)
 
     def live_of(record: dict) -> dict:
         try:
@@ -338,9 +469,19 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
         parent = org_record(key_of(tenant["gateway"], body.parent or body.tenant))
         if (key := key_of(tenant["gateway"], body.org_id)) in store.data["orgs"]:
             raise HTTPException(409, f"organization '{body.org_id}' exists")
-        record = {"gateway": tenant["gateway"], "org_id": body.org_id, "tenant": body.tenant, "name": body.name,
-                  "parent": parent["org_id"], "status": "active", "plan_id": body.plan_id or parent["plan_id"],
-                  "limits": {}, "models": dict(parent["models"]), "synced": False, "error": None}
+        record = {
+            "gateway": tenant["gateway"],
+            "org_id": body.org_id,
+            "tenant": body.tenant,
+            "name": body.name,
+            "parent": parent["org_id"],
+            "status": "active",
+            "plan_id": body.plan_id or parent["plan_id"],
+            "limits": {},
+            "models": dict(parent["models"]),
+            "synced": False,
+            "error": None,
+        }
         store.data["orgs"][key] = record
         push(record)
         audit("org.create", body.org_id, f"under {parent['org_id']}")
@@ -357,6 +498,16 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
         record = org_record(key)
         out = gateway(record["gateway"]).call("POST", f"/orgs/{record['org_id']}/tokens", body.model_dump())
         audit("org.token", record["org_id"], f"{body.role} {body.subject}")
+        tell(
+            record["tenant"],
+            "token-created",
+            org_name=record["name"],
+            token_name=body.subject,
+            role=body.role.capitalize(),
+            created_by=who.get(),
+            expires=day(datetime.now(UTC) + timedelta(seconds=out.get("expires_in", 0))),
+            tokens_url=f"{mailer.settings.console_url}/connect",
+        )
         return out
 
     @app.delete("/api/orgs/{key}")
@@ -376,21 +527,56 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
     def change_org(key: str, body: OrgChange):
         record = org_record(key)
         changes = body.model_dump(exclude_none=True)
+        reason = changes.pop("reason", None)
+        before = {"status": record["status"], "plan_id": record["plan_id"]}
         if "limits" in changes:
             record["limits"] = {**record["limits"], **changes.pop("limits")}
         record.update(changes)
         push(record)
         audit("org.update", record["org_id"], ", ".join(body.model_dump(exclude_none=True)))
+        if record["synced"]:
+            if record["status"] != before["status"]:
+                if record["status"] == "suspended":
+                    tell(
+                        record["tenant"],
+                        "org-suspended",
+                        org_name=record["name"],
+                        reason=reason or "a problem with your account",
+                        since=day(datetime.now(UTC)),
+                        billing_url=f"{mailer.settings.console_url}/billing",
+                    )
+                else:
+                    tell(record["tenant"], "org-reactivated", org_name=record["name"])
+            if record["plan_id"] != before["plan_id"] and record["parent"] is None:
+                old, new = plans[before["plan_id"]], plans[record["plan_id"]]
+                names = {k: k.replace("_", " ").capitalize() for k in {*old["limits"], *new["limits"]}}
+                tell(
+                    record["tenant"],
+                    "plan-changed",
+                    plan=new["name"],
+                    old_plan=old["name"],
+                    price=f"${new['price']} a month",
+                    effective="now",
+                    plans_url=f"{mailer.settings.console_url}/billing",
+                    limits=[
+                        {"name": names[k], "old": f"{old['limits'].get(k, 0):,}", "now": f"{new['limits'].get(k, 0):,}"}
+                        for k in new["limits"]
+                        if old["limits"].get(k) != new["limits"][k]
+                    ],
+                )
         return view(record)
 
     @app.post("/api/models/upgrade")
     def upgrade(body: Upgrade):
         if body.to not in MODELS[body.kind]:
             raise HTTPException(400, f"{body.to} is not a {body.kind} in the catalog")
-        scoped = {"org": lambda r: key_of(r["gateway"], r["org_id"]) == body.target,
-                  "tenant": lambda r: r["tenant"] == body.target,
-                  "plan": lambda r: r["plan_id"] == body.target, "gateway": lambda r: r["gateway"] == body.target,
-                  "all": lambda r: True}[body.scope]
+        scoped = {
+            "org": lambda r: key_of(r["gateway"], r["org_id"]) == body.target,
+            "tenant": lambda r: r["tenant"] == body.target,
+            "plan": lambda r: r["plan_id"] == body.target,
+            "gateway": lambda r: r["gateway"] == body.target,
+            "all": lambda r: True,
+        }[body.scope]
         hit = [r for r in store.data["orgs"].values() if scoped(r)]
         if not hit:
             raise HTTPException(404, "no organization matches that scope")
@@ -437,8 +623,10 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
 
     @app.get("/api/usage")
     def usage():
-        rows = [{"gateway": r["gateway"], "org": r["org"], "day": r["day"], "counts": r["counts"]}
-                for r in store.data["usage"].values()]
+        rows = [
+            {"gateway": r["gateway"], "org": r["org"], "day": r["day"], "counts": r["counts"]}
+            for r in store.data["usage"].values()
+        ]
         return {"usage": sorted(rows, key=lambda r: (r["day"], r["gateway"], r["org"]), reverse=True)}
 
     def month_usage(month: str) -> dict[str, dict]:
@@ -468,12 +656,25 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
             top = org_record(key_of(t["gateway"], tid))
             _, lines = invoice_lines(tid, month)
             sent = store.data["invoices"].get(f"{tid}|{month}")
-            rows.append({"tenant_id": tid, "name": t["name"], "plan": plans[top["plan_id"]]["name"],
-                         "status": top["status"], "base": plans[top["plan_id"]]["price"], "usage": used.get(tid, {}),
-                         "total": sum(cents for _, cents in lines) / 100, "invoice": sent,
-                         "lines": [{"description": text, "amount": cents / 100} for text, cents in lines]})
-        return {"month": month, "invoices": rows, "stripe": bool(settings.stripe_key),
-                "total": sum(r["total"] for r in rows if r["status"] == "active")}
+            rows.append(
+                {
+                    "tenant_id": tid,
+                    "name": t["name"],
+                    "plan": plans[top["plan_id"]]["name"],
+                    "status": top["status"],
+                    "base": plans[top["plan_id"]]["price"],
+                    "usage": used.get(tid, {}),
+                    "total": sum(cents for _, cents in lines) / 100,
+                    "invoice": sent,
+                    "lines": [{"description": text, "amount": cents / 100} for text, cents in lines],
+                }
+            )
+        return {
+            "month": month,
+            "invoices": rows,
+            "stripe": bool(settings.stripe_key),
+            "total": sum(r["total"] for r in rows if r["status"] == "active"),
+        }
 
     @app.post("/api/billing/{tenant_id}/invoice", status_code=201)
     def invoice(tenant_id: str, month: str | None = None):
@@ -484,18 +685,33 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
             raise HTTPException(503, "Stripe is not configured: set CP_STRIPE_KEY")
         if tenant_id not in store.data["tenants"]:
             raise HTTPException(404, f"tenant '{tenant_id}' not found")
-        if (held := store.data["invoices"].get(f"{tenant_id}|{month}")):
+        if held := store.data["invoices"].get(f"{tenant_id}|{month}"):
             raise HTTPException(409, f"{month} is already invoiced: {held['id']}")
         tenant, lines = invoice_lines(tenant_id, month)
         try:
             made = Stripe(settings.stripe_key, settings.stripe_client).invoice(
-                tenant_id, tenant["name"], tenant.get("email"), month, lines, tenant.get("stripe_customer"))
+                tenant_id, tenant["name"], tenant.get("email"), month, lines, tenant.get("stripe_customer")
+            )
         except StripeError as e:
             raise HTTPException(502, f"Stripe refused the invoice: {e}") from None
         tenant["stripe_customer"] = made["customer"]
         store.data["invoices"][f"{tenant_id}|{month}"] = made
         store.save()
         audit("billing.invoice", tenant_id, f"{month} {made['id']}")
+        total = sum(cents for _, cents in lines) / 100
+        tell(
+            tenant_id,
+            "invoice",
+            number=made["id"],
+            amount=money(total),
+            subtotal=money(total),
+            tax=money(0),
+            issued=day(datetime.now(UTC)),
+            due=day(datetime.now(UTC) + timedelta(days=14)),
+            period=datetime.strptime(month, "%Y-%m").strftime("%B %Y"),
+            pay_url=made.get("url") or mailer.settings.console_url,
+            lines=[{"description": text, "detail": month, "amount": money(cents / 100)} for text, cents in lines],
+        )
         return made
 
     @app.post("/api/public/signup", status_code=201)
@@ -511,11 +727,74 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
         created = make_tenant(body.tenant_id, body.name, settings.signup_gateway, "basic", body.email)
         if not created["synced"]:
             raise HTTPException(502, "the gateway could not create the account yet: try again later")
-        out = gateway(settings.signup_gateway).call("POST", f"/orgs/{body.tenant_id}/tokens",
-                                                   {"subject": body.email, "role": "admin"})
+        out = gateway(settings.signup_gateway).call(
+            "POST", f"/orgs/{body.tenant_id}/tokens", {"subject": body.email, "role": "admin"}
+        )
         audit("signup.token", body.tenant_id, body.email)
-        return {"tenant_id": body.tenant_id, "token": out["token"], "gateway": store.data["gateways"][
-            settings.signup_gateway]["url"]}
+        tell(body.tenant_id, "welcome", first_name=body.email.split("@")[0].replace(".", " ").title().split()[0])
+        return {
+            "tenant_id": body.tenant_id,
+            "token": out["token"],
+            "gateway": store.data["gateways"][settings.signup_gateway]["url"],
+        }
+
+    @app.get("/api/mail")
+    def mail_status():
+        log = store.data.get("mail", [])
+        return {
+            "configured": mailer.configured,
+            "transport": mailer.settings.transport,
+            "sender": mailer.settings.sender,
+            "host": mailer.settings.host if mailer.settings.transport == "smtp" else "api.sendpulse.com",
+            "api": mailer.client is not None,
+            "sent": sum(m["state"] == "sent" for m in log),
+            "failed": sum(m["state"] == "failed" for m in log),
+            "templates": [
+                {"id": k, "name": v["name"], "group": v["group"], "subject": mailer.sample_subject(k)}
+                for k, v in mailer.index.items()
+            ],
+        }
+
+    @app.get("/api/mail/templates/{template}")
+    def mail_template(template: str):
+        try:
+            sample = mailer.sample(template)
+            shown = mailer.render(template, sample)
+        except MailError as e:
+            raise HTTPException(404, str(e)) from None
+        return {
+            "id": template,
+            **{f: mailer.index[template][f] for f in ("name", "group")},
+            "subject": shown.subject,
+            "html": shown.html,
+            "text": shown.text,
+        }
+
+    @app.post("/api/mail/test")
+    def mail_test(body: MailTest):
+        """Send a template, filled with its sample, to one address."""
+        if body.template not in mailer.index:
+            raise HTTPException(404, f"no mail template '{body.template}'")
+        entry = mailer.send(body.template, body.to, mailer.sample(body.template))
+        audit("mail.test", body.template, f"to {body.to}: {entry['state']}")
+        if entry["state"] == "failed":
+            raise HTTPException(502, entry["error"])
+        return entry
+
+    @app.get("/api/mail/log")
+    def mail_log():
+        return {"mail": store.data.get("mail", [])}
+
+    @app.get("/api/mail/log/{entry_id}")
+    def mail_delivery(entry_id: str):
+        """The log entry, with what SendPulse says happened to it when its REST API is set up."""
+        entry = next((m for m in store.data.get("mail", []) if m["id"] == entry_id), None)
+        if entry is None:
+            raise HTTPException(404, "no such message")
+        try:
+            return {**entry, "delivery": mailer.delivery(entry["provider_id"]) if entry["provider_id"] else None}
+        except MailError as e:
+            raise HTTPException(502, str(e)) from None
 
     @app.get("/api/me")
     def me(request: Request):
@@ -538,8 +817,9 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
     def callback(request: Request, code: str, state: str):
         session = auth.finish(code, state, request.cookies.get(FLOW, ""))
         out = RedirectResponse("/")
-        out.set_cookie(COOKIE, session, max_age=8 * 3600, httponly=True, samesite="lax",
-                       secure=auth.base_url.startswith("https"))
+        out.set_cookie(
+            COOKIE, session, max_age=8 * 3600, httponly=True, samesite="lax", secure=auth.base_url.startswith("https")
+        )
         out.delete_cookie(FLOW)
         return out
 
@@ -569,10 +849,17 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
 
 def main() -> None:
     import uvicorn
+
     store = open_store(os.environ.get("CP_DSN"), Path(os.environ.get("CP_DATA", "data/cp.json")))
-    app = build_app(store, Auth.from_env(), Settings.from_env(), poll=True)
-    uvicorn.run(app, host=os.environ.get("CP_HOST", "127.0.0.1"), port=int(os.environ.get("CP_PORT", "8200")),
-                proxy_headers=True)
+    app = build_app(
+        store, Auth.from_env(), Settings.from_env(), poll=True, mailer=Mailer(MailSettings.from_env(), store=store)
+    )
+    uvicorn.run(
+        app,
+        host=os.environ.get("CP_HOST", "127.0.0.1"),
+        port=int(os.environ.get("CP_PORT", "8200")),
+        proxy_headers=True,
+    )
 
 
 if __name__ == "__main__":
