@@ -11,8 +11,8 @@ it takes its orders through the signed `/cx/v1/control` API of the gateway (cont
   first admin token; delete. Every push sends the whole organization.
 - **Plans.** Edit a plan's price, limits, features and models; the change is pushed to every organization on it.
 - **Models.** Roll an embedder or reranker out to one organization, a tenant, a plan, a gateway or everything.
-- **Plugins.** Install, update and remove plugins per gateway. Until the gateway has a modules API the wanted state is
-  kept as `pending`.
+- **Plugins.** Each gateway's own module list; install, update and remove through its modules API. For a gateway that
+  predates that API the wanted change is kept as `pending`.
 - **Usage and billing.** A background poller pulls daily counts from every gateway into history. The billing page shows
   each tenant's month; with Stripe configured an invoice is created once per tenant and month.
 - **Sign-up.** Optional self-serve page at `/signup`: a Basic tenant and its first admin token.

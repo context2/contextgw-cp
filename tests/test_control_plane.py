@@ -113,17 +113,33 @@ def test_a_failed_push_is_shown_and_does_not_lose_the_organization(registered, f
     assert out["synced"] is False and out["error"]
 
 
+def test_plugins_are_the_gateways_own_list_and_changes_use_its_api(registered, fake):
+    listed = registered.get("/api/plugins").json()["gateways"]["eu-1"]
+    assert listed["extras"][0]["name"] == "presidio" and listed["install_enabled"] is True
+    reply = registered.post("/api/gateways/eu-1/plugins", json={"name": "presidio", "version": "1.0.0",
+                                                                "action": "install"})
+    assert reply.json()["state"] == "applied"
+    assert fake.module_calls == [("install", {"extra": "presidio", "version": "1.0.0"})]
+    registered.post("/api/gateways/eu-1/plugins", json={"name": "presidio", "action": "uninstall"})
+    assert fake.module_calls[-1] == ("uninstall", {"extra": "presidio"})
+
+
 def test_a_plugin_waits_when_the_gateway_has_no_modules_api(registered, fake):
     fake.modules = False
-    reply = registered.post("/api/gateways/eu-1/plugins", json={"name": "guardrail-pii", "version": "0.4.0",
-                                                                "action": "install"})
+    reply = registered.post("/api/gateways/eu-1/plugins", json={"name": "presidio", "action": "install"})
     assert reply.json()["state"] == "pending"
+    page = registered.get("/api/plugins").json()["gateways"]["eu-1"]
+    assert "error" in page and page["wanted"]["presidio"]["action"] == "install"
     fake.modules = True
-    reply = registered.post("/api/gateways/eu-1/plugins", json={"name": "guardrail-pii", "version": "0.4.0",
-                                                                "action": "update"})
-    assert reply.json()["state"] == "applied"
-    assert registered.post("/api/gateways/eu-1/plugins", json={"name": "guardrail-pii", "version": "9",
-                                                               "action": "install"}).status_code == 400
+    assert registered.post("/api/gateways/eu-1/plugins", json={"name": "presidio", "action": "install"}) \
+        .json()["state"] == "applied"
+    assert registered.get("/api/plugins").json()["gateways"]["eu-1"]["wanted"] == {}
+
+
+def test_a_gateway_refusal_of_a_module_is_shown_not_hidden(registered, fake):
+    fake.refuse = "no module 'nope'"
+    reply = registered.post("/api/gateways/eu-1/plugins", json={"name": "nope", "action": "install"})
+    assert reply.status_code == 404 and "no module" in reply.json()["detail"]
 
 
 def test_a_token_is_minted_inside_an_organization(registered):
@@ -132,12 +148,13 @@ def test_a_token_is_minted_inside_an_organization(registered):
     assert out["token"] == "token-for-acme"
 
 
-def test_deleting_a_parent_with_children_is_refused(registered):
+def test_deleting_a_parent_with_children_is_refused(registered, fake):
     tenant(registered)
     registered.post("/api/orgs", json={"org_id": "acme-eu", "name": "Acme EU", "tenant": "acme"})
     assert registered.delete("/api/orgs/eu-1:acme").status_code == 400
     assert registered.delete("/api/orgs/eu-1:acme-eu").status_code == 200
     assert registered.delete("/api/orgs/eu-1:acme").status_code == 200
+    assert fake.purges == [("acme-eu", True), ("acme", True)]
     assert registered.get("/api/tenants").json()["tenants"] == []
 
 

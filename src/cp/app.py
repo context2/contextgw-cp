@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from cp import poller
 from cp.auth import COOKIE, FLOW, Auth
-from cp.catalog import LIMITS, MODELS, PLANS, PLUGINS
+from cp.catalog import LIMITS, MODELS, PLANS
 from cp.gateway import Gateway, GatewayError
 from cp.store import Store, open_store
 from cp.stripe import Stripe, StripeError
@@ -108,7 +108,7 @@ class Upgrade(BaseModel):
 
 class PluginChange(BaseModel):
     name: str
-    version: str
+    version: str | None = Field(None, pattern=r"^\d+\.\d+\.\d+$")  # none means the newest that fits
     action: Literal["install", "update", "uninstall"]
 
 
@@ -193,7 +193,7 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
 
     @app.get("/api/catalog")
     def catalog():
-        return {"plans": plans, "models": MODELS, "plugins": PLUGINS, "limits": LIMITS}
+        return {"plans": plans, "models": MODELS, "limits": LIMITS}
 
     @app.put("/api/plans/{plan_id}")
     def edit_plan(plan_id: Literal["basic", "pro"], body: PlanBody):
@@ -322,7 +322,7 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
         record = org_record(key)
         if orgs_where(parent=record["org_id"], gateway=record["gateway"]):
             raise HTTPException(400, "delete this organization's children first")
-        gateway(record["gateway"]).call("DELETE", f"/orgs/{record['org_id']}")
+        gateway(record["gateway"]).call("DELETE", f"/orgs/{record['org_id']}", query={"purge": "true"})
         del store.data["orgs"][key]
         if record["parent"] is None:
             store.data["tenants"].pop(record["org_id"], None)
@@ -360,27 +360,32 @@ def build_app(store: Store, auth: Auth | None = None, settings: Settings | None 
 
     @app.get("/api/plugins")
     def plugins():
-        return {"gateways": {gid: store.data["plugins"].get(gid, {}) for gid in store.data["gateways"]}}
+        """Each gateway's own module list, so the console shows what that gateway can really install."""
+        out = {}
+        for gid in store.data["gateways"]:
+            try:
+                listed = gateway(gid).call("GET", "/modules")
+                out[gid] = {"extras": listed["extras"], "install_enabled": listed["install_enabled"],
+                            "wanted": store.data["plugins"].get(gid, {})}
+            except (GatewayError, HTTPException) as e:
+                out[gid] = {"error": getattr(e, "detail", str(e)), "wanted": store.data["plugins"].get(gid, {})}
+        return {"gateways": out}
 
     @app.post("/api/gateways/{gateway_id}/plugins")
     def change_plugin(gateway_id: str, body: PluginChange):
-        entry = PLUGINS.get(body.name)
-        if entry is None or body.version not in entry["versions"]:
-            raise HTTPException(400, f"{body.name} {body.version} is not in the catalog")
+        payload = {"extra": body.name, **({"version": body.version} if body.version else {})}
+        wanted = store.data["plugins"].setdefault(gateway_id, {})
         state = "applied"
         try:
-            gateway(gateway_id).call("POST", f"/modules/{body.action}", {"name": body.name, "version": body.version})
+            gateway(gateway_id).call("POST", f"/modules/{body.action}", payload)
+            wanted.pop(body.name, None)
         except GatewayError as e:
-            if e.status not in (404, 405):
+            if (e.status, e.detail) not in ((404, "Not Found"), (405, "Method Not Allowed")):
                 raise
-            state = "pending"  # the gateway has no modules API yet (contextgw#184): kept as the wanted state
-        held = store.data["plugins"].setdefault(gateway_id, {})
-        if body.action == "uninstall":
-            held.pop(body.name, None)
-        else:
-            held[body.name] = {"version": body.version, "state": state, "kind": entry["kind"]}
+            state = "pending"  # this gateway predates the modules API: the wanted state waits here
+            wanted[body.name] = {"action": body.action, "version": body.version}
         store.save()
-        audit(f"plugin.{body.action}", gateway_id, f"{body.name} {body.version} ({state})")
+        audit(f"plugin.{body.action}", gateway_id, f"{body.name} {body.version or ''} ({state})".replace("  ", " "))
         return {"name": body.name, "state": state}
 
     @app.get("/api/usage")
