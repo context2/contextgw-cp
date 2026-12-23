@@ -22,7 +22,6 @@ const FACETS = {
   area: { label: 'Area', values: (r: Record) => [area(r)] },
   actor: { label: 'Who', values: (r: Record) => [r.actor] },
   action: { label: 'Action', values: (r: Record) => [r.action] },
-  subject: { label: 'On', values: (r: Record) => [r.subject] },
 };
 type Facet = keyof typeof FACETS;
 
@@ -30,7 +29,7 @@ export default function AuditLog() {
   const [range, setRange] = useState('1440');
   const [anchor, setAnchor] = useState(() => new Date());
   const [zone, setZone] = useState<'utc' | 'local'>('local');
-  const [filters, setFilters] = useState<{ [F in Facet]: string[] }>({ area: [], actor: [], action: [], subject: [] });
+  const [filters, setFilters] = useState<{ [F in Facet]: string[] }>({ area: [], actor: [], action: [] });
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [slot, setSlot] = useState<[number, number] | null>(null);  // the bar picked on the chart
   const toggle = (r: Record) => setOpen((now) => {
@@ -80,7 +79,6 @@ export default function AuditLog() {
     { key: 'when', title: 'Time', sortable: true, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{time(r.at)}</span> },
     { key: 'actor', title: 'Who', render: (r) => <Group gap={8} wrap="nowrap"><Orb name={r.actor} size={22} /><Text size="sm">{r.actor}</Text></Group> },
     { key: 'action', title: 'Action', render: (r) => <span className="mono">{r.action}</span> },
-    { key: 'subject', title: 'On', render: (r) => <Text size="sm">{r.subject}</Text> },
     { key: 'detail', title: 'Detail', render: (r) => <Text size="sm" c="dimmed" truncate maw={260}>{r.detail || '—'}</Text> },
     { key: 'actions', title: <span className="sr-only">Actions</span>, width: 72, align: 'right', render: (r) => (
       <RowMenu label={`${r.action} on ${r.subject}`} actions={[
@@ -99,7 +97,7 @@ export default function AuditLog() {
         </Group>
       )}>
       <ListShell state={{ loading: records.loading && !records.data, error: records.error, count: Math.max(all.length, 1), filtered: list.filtered.length }}
-        search={list.search} onSearch={list.setSearch} placeholder="Search who, action, subject"
+        search={list.search} onSearch={list.setSearch} placeholder="Search who, action, detail"
         empty={{ art: 'audit', title: 'No events yet', description: 'Every change here is recorded.',
           action: <Button variant="default" onClick={() => { setRange('all'); setAnchor(new Date()); setSlot(null); }}>Show all time</Button> }}
         toolbar={(

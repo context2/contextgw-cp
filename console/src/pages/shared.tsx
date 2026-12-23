@@ -44,7 +44,6 @@ export function AuditTable({ rows, searchable }: { rows: Audit[]; searchable?: b
     { key: 'at', title: 'When', sortable: true, render: (a) => <TimeAgo iso={a.at} /> },
     { key: 'actor', title: 'Who', render: (a) => <span className="mono">{a.actor}</span> },
     { key: 'action', title: 'Action', render: (a) => <span className="mono">{a.action}</span> },
-    { key: 'subject', title: 'On', render: (a) => a.subject },
     { key: 'detail', title: 'Detail', render: (a) => <Text size="sm" c="dimmed">{a.detail}</Text> },
   ];
   void searchable;
