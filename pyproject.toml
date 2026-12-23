@@ -1,6 +1,6 @@
 [project]
 name = "contextgw-cp"
-version = "0.5.3"
+version = "0.5.4"
 description = "The central SaaS control plane for Context Gateway deployments"
 requires-python = ">=3.11"
 dependencies = ["fastapi>=0.115", "uvicorn>=0.30", "httpx>=0.27", "pyjwt>=2.9", "pydantic>=2.7", "cryptography>=43", "psycopg[binary]>=3.2", "jinja2>=3.1"]
