@@ -58,3 +58,59 @@ def test_no_ui_string_says_workspace():
     hits = [f"{p.relative_to(ROOT)}" for p in SOURCES
             if re.search(r"""(["'`>])[^"'`<]*\bworkspaces?\b""", p.read_text(), re.IGNORECASE)]
     assert hits == []
+
+
+PORTAL = sorted((ROOT / "portal").rglob("*.tsx"))
+BACKEND = [ROOT.parent.parent / "src/cp" / name for name in ("portal.py", "billing.py")]
+MAIL = ROOT.parent.parent / "emails/index.html"
+DESCRIPTION = re.compile(r"""\b(?:description|info)(?:=|:\s*)(?P<q>["'])(?P<text>.*?)(?P=q)""")
+JSX_TEXT = re.compile(r"(?<![=-])>(?P<text>[^<>{}=;()]*[A-Za-z][^<>{}=;()]*)<")
+SHOWN = re.compile(r"""(?P<q>["'`])(?P<text>[A-Z][^"'`\n]*)(?P=q)""")
+DETAIL = re.compile(r"""HTTPException\(\d+, f?"(?P<text>[^"]+)"|^(?:NOT_FOUND|OWNER_ONLY) = "(?P<const>[^"]+)\"""",
+                    re.MULTILINE)
+JARGON = re.compile(
+    r"\b(tenants?|principals?|scopes?|entitlements?|prorat\w*|idempoten\w*|webhooks?|org keys?|adapters?|gateways?"
+    r"|values\.yaml|embedders?|rerankers?|models?|providers?|modules?|librar(?:y|ies)|thunderid|jev"
+    r"|subscription objects?)\b",
+    re.IGNORECASE,
+)
+
+
+def portal_strings() -> list[tuple[str, str]]:
+    """Every sentence a customer reads on the portal pages: JSX text and quoted text that starts with a capital."""
+    found = []
+    for path in PORTAL:
+        text = path.read_text()
+        found += [(f"{path.relative_to(ROOT)}:{text.count(chr(10), 0, m.start()) + 1}", m.group("text"))
+                  for pattern in (JSX_TEXT, SHOWN) for m in pattern.finditer(text)]
+    return found
+
+
+def test_the_checker_finds_the_portal_strings():
+    assert len(portal_strings()) >= 40
+
+
+def test_portal_descriptions_are_at_most_eight_words():
+    long = [(f"{p.relative_to(ROOT)}", m.group("text")) for p in PORTAL for m in DESCRIPTION.finditer(p.read_text())
+            if len(m.group("text").split()) > 8]
+    assert long == []
+
+
+def test_portal_strings_carry_no_jargon():
+    assert [(where, text) for where, text in portal_strings() if JARGON.search(text)] == []
+
+
+def test_customer_errors_carry_no_jargon():
+    found = [(p.name, m.group("text") or m.group("const")) for p in BACKEND for m in DETAIL.finditer(p.read_text())]
+    assert len(found) >= 15
+    operator = ("Stripe refused", "no priced usage", "is already on an invoice")
+    assert [(n, t) for n, t in found if JARGON.search(t) and not t.startswith(operator)] == []
+
+
+def test_customer_mails_carry_no_jargon():
+    text = MAIL.read_text()
+    messages = text[text.index("const TEMPLATES"):text.index("/* ---------- The page")]
+    words = re.findall(r"""(?:subject|preheader|name): '([^']*)'|P\.\w+\((?:"([^"]*)"|'([^']*)')""", messages)
+    shown = [next(w for w in group if w) for group in words if any(group)]
+    assert len(shown) >= 30
+    assert [s for s in shown if JARGON.search(s.replace("Context Gateway", ""))] == []

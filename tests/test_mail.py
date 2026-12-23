@@ -289,7 +289,7 @@ def test_a_plan_change_mails_what_changed(mcp, mailer, recorder):
     mcp.patch("/api/orgs/eu-1:acme", json={"plan_id": "pro"})
     mailer.drain()
     assert recorder.subjects() == ["Acme is now on the Pro plan"]
-    assert "Spaces: <b" in recorder.html() and "up from 3" in recorder.html() and "$399 a month" in recorder.html()
+    assert "Spaces: <b" in recorder.html() and "was 3" in recorder.html() and "$399 a month" in recorder.html()
 
 
 def test_a_minted_token_is_announced_but_never_sent(mcp, mailer, recorder):

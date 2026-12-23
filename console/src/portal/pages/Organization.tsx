@@ -8,7 +8,7 @@ import { BillingStatus, InvoiceTable, OpenConsole, Relation, count, date, price,
 import type { Member, OrgCard, OrgDetail } from '../types';
 
 const GAUGES: [string, string, string][] = [
-  ['spaces', 'Spaces', 'spaces'], ['documents', 'Documents', 'documents'], ['tokens', 'Tokens', 'tokens'],
+  ['spaces', 'Spaces', 'spaces'], ['documents', 'Documents', 'documents'], ['tokens', 'Access tokens', 'tokens'],
   ['searches', 'Searches today', 'searches_per_day'], ['context_tokens', 'Context tokens today', 'context_tokens_per_day'],
 ];
 
@@ -68,17 +68,17 @@ export default function Organization({ id }: { id?: string }) {
       <Summary items={[
         { label: 'Plan', info: 'The plan this organization is on.', value: data.plan.name },
         { label: 'Renews', info: 'When the next payment is due.', value: data.billing.cancel_at ? `Ends ${date(data.billing.cancel_at)}` : date(data.billing.renews_at) },
-        { label: 'Status', info: 'How its subscription stands.', value: <BillingStatus org={data} /> },
-        { label: 'Members', info: 'People who belong to it.', value: data.members.length || 1 },
+        { label: 'Status', info: 'Whether payments are up to date.', value: <BillingStatus org={data} /> },
+        { label: 'Members', info: 'People in this organization.', value: data.members.length || 1 },
       ]} />
-      <Section title="Usage" description="Today, against this plan's limits."><Gauges org={data} /></Section>
+      <Section title="Usage" description="What you use, against plan limits."><Gauges org={data} /></Section>
       <Section title="Plan" description={`${data.plan.name} · ${price(data.plan.price, data.plan.currency)}`}
         actions={owner && account.billing.enabled && <Button onClick={() => go('plans', `?org=${data.key}`)}>Change plan</Button>}>
         <Text size="sm" c="dimmed">
-          {owner ? (data.offered ? 'Upgrades apply now; downgrades at renewal.' : 'This plan is no longer offered.') : 'Billing is managed by the owner.'}
+          {owner ? (data.offered ? 'Upgrades start now. Downgrades start at renewal.' : 'This plan is no longer offered.') : 'Only the owner can change the plan.'}
         </Text>
       </Section>
-      <Section title="Members" description="Read only here." actions={<OpenConsole org={data.org_id} />}>
+      <Section title="Members" description="Add or remove people in the console." actions={<OpenConsole org={data.org_id} />}>
         {data.members.length === 0
           ? <EmptyBlock art="users" title="Just you here" description="Invite people from the console." action={<OpenConsole org={data.org_id} variant="filled" />} />
           : <DataTable label="Members" columns={members} rows={data.members} rowKey={(m) => `${m.email}|${m.role}`} />}

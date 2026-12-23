@@ -15,9 +15,9 @@ export default function Billing() {
     <Button onClick={() => void notify(openBilling(), 'Opening billing')}>Manage billing</Button>
   );
   return (
-    <Page title="Billing" description="Payment method, invoices and cancellations." actions={manage}>
+    <Page title="Billing" description="Your card, invoices and cancellations." actions={manage}>
       <TestBanner />
-      {!owner && <Alert variant="light" title="Billing is managed by the owner.">Ask them about invoices.</Alert>}
+      {!owner && <Alert variant="light" title="Only the owner handles billing.">Ask them about invoices.</Alert>}
       {owner && (
         <Section title="Invoices">
           {error ? <ErrorBlock error={error} /> : loading || !data ? <Loading compact /> : data.invoices.length === 0

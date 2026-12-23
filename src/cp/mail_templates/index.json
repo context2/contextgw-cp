@@ -149,7 +149,7 @@
       "amount": "$419.00",
       "number": "CG-2026-12-0042",
       "paid": "22 December 2026",
-      "method": "Visa ending 4242",
+      "method": "your card",
       "tenant_name": "Acme Corp",
       "email": "billing@acme.example",
       "receipt_url": "https://pay.stripe.com/receipts/demo"
@@ -159,15 +159,14 @@
     "name": "Payment failed",
     "group": "Billing",
     "subject": "Your payment didn't go through",
-    "preheader": "Update your payment method to keep {{ tenant_name }} running.",
+    "preheader": "Update your card to keep your plan.",
     "sample": {
       "amount": "$419.00",
       "number": "CG-2026-12-0042",
       "tenant_name": "Acme Corp",
       "email": "billing@acme.example",
-      "method": "Visa ending 4242",
+      "method": "your card",
       "retry": "27 December 2026",
-      "grace_end": "5 January 2027",
       "update_url": "https://console.cxt2.xyz/billing"
     }
   },
@@ -175,7 +174,7 @@
     "name": "Plan changed",
     "group": "Billing",
     "subject": "{{ tenant_name }} is now on the {{ plan }} plan",
-    "preheader": "Effective {{ effective }}.",
+    "preheader": "The change starts {{ effective }}.",
     "sample": {
       "tenant_name": "Acme Corp",
       "plan": "Pro",
@@ -195,12 +194,12 @@
           "now": "200"
         },
         {
-          "name": "Searches per day",
+          "name": "Searches a day",
           "old": "2,000",
           "now": "100,000"
         },
         {
-          "name": "Requests per minute",
+          "name": "Requests a minute",
           "old": "60",
           "now": "600"
         }

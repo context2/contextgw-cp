@@ -142,7 +142,7 @@ const TEMPLATES = [
     reason: `You're receiving this because an account was created for {{ email }}.`,
     data: { first_name: 'Ada', tenant_name: 'Acme Corp', email: 'ada@acme.example' },
     body: () => P.h('Your account is ready') + P.p('Hi {{ first_name }}, we created the <b>{{ tenant_name }}</b> account for {{ email }}. You can sign in to the console now.')
-      + P.button('Open the console', '{{ console_url }}') + P.label('To get started') + P.steps(['Create a space and add your documents.', 'Create an access token for your first agent.', 'Invite the people who will work with you.'])
+      + P.button('Open the console', '{{ console_url }}') + P.label('To get started') + P.steps(['Create a space and add your documents.', 'Create an access token for your app.', 'Invite the people who will work with you.'])
       + P.small("If you didn't expect this email, reply to it and we'll close the account.") },
 
   { group: 'Organization', id: 'invite', name: 'Invitation to an organization', subject: '{{ inviter_name }} invited you to {{ org_name }}', preheader: 'The invitation is valid until {{ expires }}.',
@@ -203,22 +203,22 @@ const TEMPLATES = [
 
   { group: 'Billing', id: 'payment-received', name: 'Payment received', subject: 'Receipt for your payment of {{ amount }}', preheader: 'Invoice {{ number }} is paid.',
     reason: billing,
-    data: { amount: '$419.00', number: 'CG-2026-12-0042', paid: '22 December 2026', method: 'Visa ending 4242', tenant_name: 'Acme Corp', email: 'billing@acme.example', receipt_url: 'https://pay.stripe.com/receipts/demo' },
+    data: { amount: '$419.00', number: 'CG-2026-12-0042', paid: '22 December 2026', method: 'your card', tenant_name: 'Acme Corp', email: 'billing@acme.example', receipt_url: 'https://pay.stripe.com/receipts/demo' },
     body: () => `<p class="mu" style="margin:0 0 4px;font:400 14px/1.5 ${FONT};color:${T.muted}">Receipt</p>` + P.amount('{{ amount }}', 'Paid {{ paid }}')
       + P.p('We charged {{ method }} for invoice {{ number }}. Nothing else is due.') + P.button('View the receipt', '{{ receipt_url }}') },
 
-  { group: 'Billing', id: 'payment-failed', name: 'Payment failed', subject: "Your payment didn't go through", preheader: 'Update your payment method to keep {{ tenant_name }} running.',
+  { group: 'Billing', id: 'payment-failed', name: 'Payment failed', subject: "Your payment didn't go through", preheader: 'Update your card to keep your plan.',
     reason: billing,
-    data: { amount: '$419.00', number: 'CG-2026-12-0042', tenant_name: 'Acme Corp', email: 'billing@acme.example', method: 'Visa ending 4242', retry: '27 December 2026', grace_end: '5 January 2027', update_url: 'https://console.cxt2.xyz/billing' },
-    body: () => P.h("Your payment didn't go through") + P.p("We couldn't charge {{ method }} for invoice {{ number }} ({{ amount }}). We'll try again on {{ retry }}.")
-      + P.note('The organizations of {{ tenant_name }} stay active until {{ grace_end }}. After that they are suspended; your data is kept.', 'bad') + P.button('Update the payment method', '{{ update_url }}') },
+    data: { amount: '$419.00', number: 'CG-2026-12-0042', tenant_name: 'Acme Corp', email: 'billing@acme.example', method: 'your card', retry: '27 December 2026', update_url: 'https://console.cxt2.xyz/billing' },
+    body: () => P.h("Your payment didn't go through") + P.p("We couldn't charge {{ method }} for invoice {{ number }} ({{ amount }}).")
+      + P.note("{% if retry %}We'll try again on {{ retry }}. Your plan stays the same until then.{% else %}We won't try again, so your organizations are back on the Free plan. Your data is kept.{% endif %}", 'bad') + P.button('Update your card', '{{ update_url }}') },
 
-  { group: 'Billing', id: 'plan-changed', name: 'Plan changed', subject: '{{ tenant_name }} is now on the {{ plan }} plan', preheader: 'Effective {{ effective }}.',
+  { group: 'Billing', id: 'plan-changed', name: 'Plan changed', subject: '{{ tenant_name }} is now on the {{ plan }} plan', preheader: 'The change starts {{ effective }}.',
     reason: admin('{{ tenant_name }}'),
     data: { tenant_name: 'Acme Corp', plan: 'Pro', old_plan: 'Basic', price: '$399 a month', effective: 'now', plans_url: 'https://console.cxt2.xyz/billing',
-            limits: [{ name: 'Spaces', old: '3', now: '50' }, { name: 'Access tokens', old: '10', now: '200' }, { name: 'Searches per day', old: '2,000', now: '100,000' }, { name: 'Requests per minute', old: '60', now: '600' }] },
-    body: () => P.h('{{ tenant_name }} is now on {{ plan }}') + P.p('The plan changed from {{ old_plan }} to <b>{{ plan }}</b> ({{ price }}), effective {{ effective }}.') + P.label('What changed')
-      + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px">{% for l in limits %}<tr><td valign="top" class="mu" style="width:20px;padding:3px 0;font:400 15px/1.6 ${FONT};color:${T.muted}">&ndash;</td><td class="tx" style="padding:3px 0;font:400 15px/1.6 ${FONT};color:${T.text}">{{ l.name }}: <b class="ink" style="color:${T.ink}">{{ l.now }}</b>, up from {{ l.old }}</td></tr>{% endfor %}</table>`
+            limits: [{ name: 'Spaces', old: '3', now: '50' }, { name: 'Access tokens', old: '10', now: '200' }, { name: 'Searches a day', old: '2,000', now: '100,000' }, { name: 'Requests a minute', old: '60', now: '600' }] },
+    body: () => P.h('{{ tenant_name }} is now on {{ plan }}') + P.p('You moved from {{ old_plan }} to <b>{{ plan }}</b> ({{ price }}). The change starts {{ effective }}.') + P.label('What changed')
+      + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px">{% for l in limits %}<tr><td valign="top" class="mu" style="width:20px;padding:3px 0;font:400 15px/1.6 ${FONT};color:${T.muted}">&ndash;</td><td class="tx" style="padding:3px 0;font:400 15px/1.6 ${FONT};color:${T.text}">{{ l.name }}: <b class="ink" style="color:${T.ink}">{{ l.now }}</b>, was {{ l.old }}</td></tr>{% endfor %}</table>`
       + P.button('View the plan', '{{ plans_url }}') },
 
   { group: 'Usage', id: 'usage-warning', name: 'Usage warning', subject: "{{ org_name }} has used {{ percent }}% of today's searches", preheader: '{{ used }} of {{ limit }}.',

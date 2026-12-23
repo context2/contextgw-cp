@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from cp.auth import COOKIE
+from cp.catalog import LIMIT_NAMES
 from cp.core import Core
 from cp.gateway import GatewayError
 from cp.idp import IdpError
@@ -24,9 +25,7 @@ SCOPE_SECONDS = 30
 REFRESH_SECONDS = 5  # a person's gateways are asked again at most this often, even when a page asks for fresh
 RETURNS_PER_MINUTE = 10  # checkout returns a person may check with Stripe in a minute
 SESSION_ID = re.compile(r"^cs_(test|live)_[A-Za-z0-9]{10,}$")
-LABELS = {"orgs": "Organizations", "spaces": "Spaces", "tokens": "Tokens", "documents": "Documents",
-          "searches_per_day": "Searches a day", "requests_per_minute": "Requests a minute",
-          "context_tokens_per_day": "Context tokens a day", "intelligence_calls_per_day": "Intelligence calls a day"}
+LABELS = LIMIT_NAMES
 FEATURES = {"intelligence": "Intelligence", "memory": "Memory"}
 USAGE = ("requests", "searches", "reads", "writes", "context_tokens", "intelligence_calls")
 NOT_FOUND = "organization not found"
@@ -276,7 +275,7 @@ def mount(app: FastAPI, core: Core) -> None:
         with guard:
             recent = [t for t in returns.get(user["uid"], []) if now - t < 60]
             if len(recent) >= RETURNS_PER_MINUTE:
-                raise HTTPException(429, "too many checks: wait a minute")
+                raise HTTPException(429, "too many tries: wait a minute and try again")
             returns[user["uid"]] = [*recent, now]
         billing().returned(org, session_id)
         return card(org, how)
@@ -301,17 +300,17 @@ def mount(app: FastAPI, core: Core) -> None:
         found = scope(user, fresh=True)
         home = next(iter(found["homes"]), None)
         if not home or body.confirm != home:
-            raise HTTPException(400, "type your tenant handle to confirm")
+            raise HTTPException(400, "type your account ID to confirm")
         tenant = store.data["tenants"][home]
         owner = tenant.get("owner") or {}
         owns = bool(user.get("iss")) and owner.get("sub") == user["uid"] and owner.get("iss") == user.get("iss")
         mine = [k for k in owned(found) if store.data["orgs"][k]["tenant"] == home] if owns else []
         if any(billing().live(store.data["orgs"][k]) for k in mine):
-            raise HTTPException(409, "cancel your subscriptions first")
+            raise HTTPException(409, "cancel your paid plans first")
         gid = tenant["gateway"]
         if gid in store.data["gateways"]:
             if not people_on(gid):
-                raise HTTPException(409, "this account cannot be deleted here yet: write to support")
+                raise HTTPException(409, "this account cannot be deleted here yet: email support")
             try:
                 core.gateway(gid).call("DELETE", f"/people/{found['uid']}", query={"purge": "true"})
             except GatewayError as e:
@@ -323,7 +322,7 @@ def mount(app: FastAPI, core: Core) -> None:
                                headers={"Authorization": f"Bearer {core.idp.token()}"})
             except IdpError as e:
                 if e.upstream != 404:
-                    raise HTTPException(502, "the identity provider did not delete the account: try again") from None
+                    raise HTTPException(502, "your sign-in could not be deleted: try again") from None
         if owns:  # only the tenant's own owner closes it; anyone else leaves with their own data only
             with store.lock:
                 tenant["status"] = "deleted"

@@ -24,20 +24,20 @@ export default function Profile() {
     }
   };
   return (
-    <Page title="Profile" description="Your sign-in and your account.">
+    <Page title="Profile" description="Your name, email and account.">
       <Section title="You" actions={(
         <Button variant="default" component="a" href={`${account.console_url}/gate/recovery?app=console`} rightSection={<ExternalLink size={14} />}>
           Change password
         </Button>
       )}>
-        <Facts items={[['Name', account.person.name || '—'], ['Email', account.person.email || '—'], ['Signed in with', 'ThunderID']]} />
+        <Facts items={[['Name', account.person.name || '—'], ['Email', account.person.email || '—']]} />
       </Section>
       {tenant && (
         <Section title="Delete account" description="This removes every organization you own.">
           <div id="delete">
             <Text size="sm" mb="sm">Cancel paid plans first. Type <b className="mono">{tenant}</b> to confirm.</Text>
             <Group align="flex-end">
-              <TextInput aria-label="Tenant handle" value={typed} onChange={(e) => setTyped(e.currentTarget.value)} w={260} error={error || undefined} />
+              <TextInput aria-label="Account ID" value={typed} onChange={(e) => setTyped(e.currentTarget.value)} w={260} error={error || undefined} />
               <Button color="red" disabled={typed !== tenant} loading={busy} onClick={() => void remove()}>Delete account</Button>
             </Group>
           </div>

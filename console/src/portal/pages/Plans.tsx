@@ -10,7 +10,7 @@ import type { CustomerPlan, OrgCard } from '../types';
 
 const LIVE = ['active', 'trialing', 'past_due'];
 const ROWS: [string, string][] = [
-  ['orgs', 'Organizations'], ['spaces', 'Spaces'], ['tokens', 'Tokens'], ['documents', 'Documents'],
+  ['orgs', 'Organizations'], ['spaces', 'Spaces'], ['tokens', 'Access tokens'], ['documents', 'Documents'],
   ['searches_per_day', 'Searches a day'], ['requests_per_minute', 'Requests a minute'],
 ];
 
@@ -20,7 +20,7 @@ function action(org: OrgCard | undefined, plan: CustomerPlan) {
   const subscribed = LIVE.includes(org.billing.status);
   if (!subscribed && plan.price === 0) return { label: 'Downgrade', disabled: true };
   const up = plan.price > org.plan.price;
-  const when = org.billing.renews_at ? `Takes effect on ${date(org.billing.renews_at)}` : 'Takes effect at renewal';
+  const when = org.billing.renews_at ? `Starts on ${date(org.billing.renews_at)}` : 'Starts at renewal';
   return { label: up ? 'Upgrade' : 'Downgrade', hint: up || !subscribed ? undefined : when, path: subscribed ? 'change' : 'checkout' };
 }
 
@@ -37,7 +37,7 @@ export default function Plans() {
   const pick = async (plan: CustomerPlan, path: string) => {
     setBusy(plan.id);
     const out = await notify(api<{ url: string }>(`/account/orgs/${encodeURIComponent(org!.key)}/${path}`, 'POST',
-      { plan_id: plan.id, nonce: crypto.randomUUID() }), 'Opening Stripe');
+      { plan_id: plan.id, nonce: crypto.randomUUID() }), 'Opening checkout');
     if (out) window.location.assign(out.url);
     else setBusy('');
   };
@@ -49,8 +49,8 @@ export default function Plans() {
           data={owned.map((o) => ({ value: o.key, label: `${o.name} · ${o.plan.name}` }))} />
       )}>
       <TestBanner />
-      {owned.length === 0 && <Alert variant="light" title="Billing is managed by the owner.">You can compare plans here.</Alert>}
-      {retired && <Alert variant="light" title="Not offered">{org!.plan.name} is no longer offered; you keep it.</Alert>}
+      {owned.length === 0 && <Alert variant="light" title="Only the owner can change plans.">You can still compare them here.</Alert>}
+      {retired && <Alert variant="light" title="Not offered">{org!.plan.name} is no longer sold. You can keep it.</Alert>}
       <SimpleGrid cols={{ base: 1, md: Math.min(3, data.plans.length) }} spacing="lg">
         {data.plans.map((plan) => {
           const cta = account.billing.enabled ? action(org, plan) : null;

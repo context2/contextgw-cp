@@ -24,7 +24,16 @@ from pydantic import BaseModel, Field
 from cp import access, poller
 from cp.auth import COOKIE, FLOW, Auth, verified_email
 from cp.billing import mount as mount_billing
-from cp.catalog import ADAPTER1_LIMITS, DEFAULT_PLAN, FIELDS, INTELLIGENCE_FEATURES, LIMITS, MODELS, PLANS
+from cp.catalog import (
+    ADAPTER1_LIMITS,
+    DEFAULT_PLAN,
+    FIELDS,
+    INTELLIGENCE_FEATURES,
+    LIMIT_NAMES,
+    LIMITS,
+    MODELS,
+    PLANS,
+)
 from cp.core import Core
 from cp.gateway import Gateway, GatewayError
 from cp.idp import IdpError, ThunderID, account, agent
@@ -1020,13 +1029,14 @@ def build_app(
                     tell(record["tenant"], "org-reactivated", org_name=record["name"])
             if record["plan_id"] != before["plan_id"] and record["parent"] is None:
                 old, new = plans[before["plan_id"]], plans[record["plan_id"]]
-                names = {k: k.replace("_", " ").capitalize() for k in {*old["limits"], *new["limits"]}}
+                keys = {*old["limits"], *new["limits"]}
+                names = {k: LIMIT_NAMES.get(k, k.replace("_", " ").capitalize()) for k in keys}
                 tell(
                     record["tenant"],
                     "plan-changed",
                     plan=new["name"],
                     old_plan=old["name"],
-                    price=f"${new['price']} a month",
+                    price=f"${new['price']} a month" if new["price"] else "free",
                     effective="now",
                     plans_url=f"{mailer.settings.console_url}/billing",
                     limits=[

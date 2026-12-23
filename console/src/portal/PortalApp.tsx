@@ -133,7 +133,7 @@ export default function PortalApp() {
                 <Suspense fallback={<div className="page" aria-busy="true"><Loading /></div>}>
                   {ready || route.page === 'profile' ? <Current key={`${route.page}/${route.id ?? ''}`} id={route.id} /> : (
                     <div className="page">
-                      <EmptyBlock art="orgs" title="Finish setting up" description="Sign in to the console once." action={<OpenConsole variant="filled" />} />
+                      <EmptyBlock art="orgs" title="Almost ready" description="Open the console to finish." action={<OpenConsole variant="filled" />} />
                     </div>
                   )}
                 </Suspense>

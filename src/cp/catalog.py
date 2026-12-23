@@ -31,6 +31,11 @@ FIELDS = ("enabled", "public", "order", "description", "highlights", "currency")
 LIMITS = ("orgs", "spaces", "tokens", "documents", "requests_per_minute", "searches_per_day", "context_tokens_per_day",
           "intelligence_calls_per_day")
 ADAPTER1_LIMITS = LIMITS[1:]  # what a gateway knows when its manifest lists no limits; it predates `orgs`
+# What a customer reads for each limit, on the pages and in the mails
+LIMIT_NAMES = {"orgs": "Organizations", "spaces": "Spaces", "tokens": "Access tokens", "documents": "Documents",
+               "searches_per_day": "Searches a day", "requests_per_minute": "Requests a minute",
+               "context_tokens_per_day": "Context tokens a day",
+               "intelligence_calls_per_day": "Intelligence calls a day"}
 DEFAULT_PLAN = "free"  # the plan a sign-up or an adopted tenant starts on
 
 MODELS = {

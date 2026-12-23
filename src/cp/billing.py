@@ -25,7 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from cp.catalog import DEFAULT_PLAN
+from cp.catalog import DEFAULT_PLAN, LIMIT_NAMES
 from cp.core import Core
 from cp.stripe import STRIPE_VERSION, SignatureError, Stripe, StripeError, mode_of, verify
 
@@ -118,7 +118,7 @@ class Billing:
 
     def stripe(self) -> Stripe:
         if not self.key:
-            raise HTTPException(503, "billing is not set up")
+            raise HTTPException(503, "payments are not available yet")
         return Stripe(self.key, self.core.settings.stripe_client)
 
     def state(self) -> dict:
@@ -299,7 +299,7 @@ class Billing:
     def price_of(self, pid: str) -> str:
         price = self.state()["plans"].get(pid, {}).get("price")
         if not price:
-            raise HTTPException(409, "run billing sync")
+            raise HTTPException(409, "this plan cannot be bought yet: try again later")
         return price
 
     def checkout(self, key: str, pid: str, nonce: str | None = None) -> dict:
@@ -307,9 +307,9 @@ class Billing:
         if pid not in self.plans or not self.offered(pid):
             raise HTTPException(400, "this plan is not offered")
         if self.plans[pid]["price"] <= 0:
-            raise HTTPException(400, "the free plan needs no checkout")
+            raise HTTPException(400, "the Free plan needs no payment")
         if self.live(record):
-            raise HTTPException(409, "this organization has a subscription: change its plan instead")
+            raise HTTPException(409, "this organization already pays for a plan: change it instead")
         s = self.stripe()
         price = self.price_of(pid)
         held = self.store.data["checkouts"].get(key)
@@ -338,9 +338,9 @@ class Billing:
         """A billing portal page that confirms the new plan, or the cancellation when the plan is free."""
         record = self.store.data["orgs"][key]
         if not self.live(record):
-            raise HTTPException(409, "this organization has no subscription: subscribe first")
+            raise HTTPException(409, "this organization has no paid plan yet: pick one first")
         if pid == record["plan_id"]:
-            raise HTTPException(409, "this organization is on that plan")
+            raise HTTPException(409, "this organization is already on that plan")
         s, sub_id = self.stripe(), record["billing"]["subscription"]
         held = self.store.data["subscriptions"].get(sub_id) or {}
         if pid == DEFAULT_PLAN:
@@ -364,7 +364,7 @@ class Billing:
     def portal(self, tid: str, return_to: str) -> dict:
         customer = self.customer_of(tid) or self.store.data["tenants"].get(tid, {}).get("stripe_customer")
         if not customer:
-            raise HTTPException(409, "there is no billing account yet: subscribe first")
+            raise HTTPException(409, "there is nothing to bill yet: pick a paid plan first")
         params = {"customer": customer, "return_url": f"{self.base_url}{return_to}"}
         if self.state()["portal_config"]:
             params["configuration"] = self.state()["portal_config"]
@@ -456,7 +456,7 @@ class Billing:
             later.append(lambda: self.push(record))
         self.core.audit(f"billing.{shown}", key, f"{record['plan_id']} ({sub['id']})")
         if record["plan_id"] != before[0]:
-            self.plan_mail(record, before[0], "now" if status in LIVE else "at the end of the billing period")
+            self.plan_mail(record, before[0], "now" if status in LIVE else "at your next renewal")
         return shown
 
     def push(self, record: dict) -> None:
@@ -470,9 +470,9 @@ class Billing:
 
     def plan_mail(self, record: dict, old_id: str, effective: str) -> None:
         old, new = self.plans.get(old_id) or self.plans[DEFAULT_PLAN], self.plans[record["plan_id"]]
-        names = {k: k.replace("_", " ").capitalize() for k in {*old["limits"], *new["limits"]}}
+        names = {k: LIMIT_NAMES.get(k, k.replace("_", " ").capitalize()) for k in {*old["limits"], *new["limits"]}}
         self.core.tell(record["tenant"], "plan-changed", plan=new["name"], old_plan=old["name"],
-                       price=f"${new['price']} a month", effective=effective,
+                       price=f"${new['price']} a month" if new["price"] else "free", effective=effective,
                        plans_url=f"{self.base_url}/account/plans?org={record['gateway']}:{record['org_id']}",
                        limits=[{"name": names[k], "old": f"{old['limits'].get(k, 0):,}",
                                 "now": f"{new['limits'].get(k, 0):,}"}
@@ -522,14 +522,13 @@ class Billing:
                 self.core.tell(record["tenant"], "payment-received",
                                amount=money(obj.get("amount_paid") or 0, obj.get("currency") or "usd"),
                                number=obj.get("number") or obj["id"], paid=day(unix(obj.get("created"))),
-                               method="Card on file", receipt_url=obj.get("hosted_invoice_url") or self.base_url)
+                               method="your card", receipt_url=obj.get("hosted_invoice_url") or self.base_url)
             else:
                 retry = unix(obj.get("next_payment_attempt"))
                 self.core.tell(record["tenant"], "payment-failed",
                                amount=money(obj.get("amount_due") or 0, obj.get("currency") or "usd"),
-                               number=obj.get("number") or obj["id"], method="Card on file",
-                               retry=day(retry) if retry else "no further retries",
-                               grace_end=day(retry) if retry else "today",
+                               number=obj.get("number") or obj["id"], method="your card",
+                               retry=day(retry) if retry else "",
                                update_url=f"{self.base_url}/account/billing")
             return result
         return "ignored"
