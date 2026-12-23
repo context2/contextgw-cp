@@ -1520,9 +1520,9 @@ def build_app(
     return app
 
 
-def check_bind(auth: Auth, host: str) -> None:
-    """CP_AUTH=off makes everyone an admin: refuse it on any address other than loopback."""
-    if auth.enabled:
+def check_bind(auth: Auth, host: str, allow_open: bool = False) -> None:
+    """CP_AUTH=off makes everyone an admin: refuse it on any address other than loopback, unless allowed."""
+    if auth.enabled or allow_open:
         return
     try:
         loopback = host == "localhost" or ipaddress.ip_address(host.strip("[]")).is_loopback
@@ -1536,7 +1536,7 @@ def main() -> None:
     import uvicorn
 
     auth, host = Auth.from_env(), os.environ.get("CP_HOST", "127.0.0.1")
-    check_bind(auth, host)
+    check_bind(auth, host, os.environ.get("CP_AUTH_OFF_ANYWHERE") == "1")
     store = open_store(os.environ.get("CP_DSN"), Path(os.environ.get("CP_DATA", "data/cp.json")))
     app = build_app(store, auth, Settings.from_env(), poll=True, mailer=Mailer(MailSettings.from_env(), store=store))
     uvicorn.run(

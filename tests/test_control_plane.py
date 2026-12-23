@@ -538,6 +538,7 @@ def test_auth_off_binds_only_to_loopback():
         with pytest.raises(SystemExit):
             check_bind(off, host)
     check_bind(Auth("s" * 40, "https://idp.test", "cp", "x"), "0.0.0.0")
+    check_bind(off, "0.0.0.0", allow_open=True)
 
 
 def test_the_users_token_names_its_resource_server_when_set():
