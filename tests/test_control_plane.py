@@ -7,7 +7,6 @@ import httpx
 import jwt
 import pytest
 from cryptography.fernet import Fernet
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from cp import poller
@@ -352,10 +351,10 @@ def person(n, ou, **extra):
             "attributes": {"email": f"u{n}@example.com", "username": f"user{n}"}, **extra}
 
 
-def with_idp(store, settings, thunder):
+def with_idp(store, settings, thunder, auth=None):
     settings.idp_url, settings.idp_client_id, settings.idp_client_secret = "http://idp.test", "cp", "secret"
     settings.idp_client = TestClient(thunder.app)
-    return TestClient(build_app(store, settings=settings))
+    return TestClient(build_app(store, auth, settings))
 
 
 def test_accounts_are_tied_to_the_tenant_and_organization_whose_handle_is_their_unit(store, settings, thunder):
@@ -413,33 +412,132 @@ def test_the_service_publishes_no_api_docs(cp):
 
 
 class SignsIn(Auth):
-    """An Auth whose identity provider has already said who is signing in, and in no group."""
+    """An Auth whose identity provider has already verified the ID token: `claims` is who signs in, in no group."""
 
-    who = "first@example.com"
+    claims = {"iss": "https://idp.test", "sub": "s-first", "email": "first@example.com", "email_verified": True}
 
-    def finish(self, code, state, flow, fallback=None):
-        role = fallback(self.who) if self.first_admin and fallback else None
-        if role is None:
-            raise HTTPException(403, "not in a group")
-        return self.issue(self.who, role)
+    def verify(self, code, state, flow):
+        return dict(self.claims)
 
 
-def test_the_first_person_to_sign_in_owns_the_console_and_keeps_it(store, settings):
-    auth = SignsIn(secret="s" * 40, issuer="https://idp.test", client_id="cp", client_secret="x", first_admin=True)
+def signs_in(**options) -> SignsIn:
+    return SignsIn(secret="s" * 40, issuer="https://idp.test", client_id="cp", client_secret="x", **options)
+
+
+def role(cp) -> str:
+    reply = cp.get("/auth/callback?code=c&state=s", follow_redirects=False)
+    if reply.status_code != 307:
+        return str(reply.status_code)
+    return jwt.decode(reply.cookies[COOKIE], "s" * 40, algorithms=["HS256"])["role"]
+
+
+def test_the_first_person_to_sign_in_owns_the_console_and_keeps_it_without_the_portal(store, settings):
+    auth = signs_in(first_admin=True, portal=False)
     with TestClient(build_app(store, auth, settings)) as cp:
-        assert cp.get("/auth/callback?code=c&state=s", follow_redirects=False).status_code == 307
-        assert store.data["owner"] == "first@example.com"
-        auth.who = "second@example.com"
-        assert cp.get("/auth/callback?code=c&state=s").status_code == 403
-        auth.who = "first@example.com"
-        assert cp.get("/auth/callback?code=c&state=s", follow_redirects=False).status_code == 307
+        assert role(cp) == "admin"
+        assert store.data["owner"]["sub"] == "s-first" and store.data["owner"]["iss"] == "https://idp.test"
+        auth.claims = {**SignsIn.claims, "sub": "s-second", "email": "second@example.com"}
+        assert role(cp) == "403"
+        auth.claims = {**SignsIn.claims, "sub": "s-other"}  # the same email on another subject is someone else
+        assert role(cp) == "403"
+        auth.claims = SignsIn.claims
+        assert role(cp) == "admin"
 
 
 def test_without_first_admin_nobody_outside_a_group_gets_in(store, settings):
-    auth = SignsIn(secret="s" * 40, issuer="https://idp.test", client_id="cp", client_secret="x")
-    with TestClient(build_app(store, auth, settings)) as cp:
-        assert cp.get("/auth/callback?code=c&state=s").status_code == 403
+    with TestClient(build_app(store, signs_in(portal=False), settings)) as cp:
+        assert role(cp) == "403"
         assert "owner" not in store.data
+
+
+def test_with_the_portal_open_the_first_admin_must_be_the_one_named(store, settings):
+    auth = signs_in(first_admin=True)
+    with TestClient(build_app(store, auth, settings)) as cp:
+        assert role(cp) == "customer" and "owner" not in store.data  # unnamed: nobody claims the console
+
+
+def test_the_named_first_admin_needs_a_verified_email_and_no_customer_before_them(store, settings):
+    auth = signs_in(first_admin=True, first_admin_id="first@example.com")
+    with TestClient(build_app(store, auth, settings)) as cp:
+        auth.claims = {**SignsIn.claims, "email_verified": False}
+        assert role(cp) == "customer" and "owner" not in store.data
+        auth.claims = {**SignsIn.claims, "email_verified": "true"}
+        assert role(cp) == "customer" and "owner" not in store.data
+        assert store.data.get("customer_seen")  # a customer signed in: the fallback is closed
+        auth.claims = SignsIn.claims
+        assert role(cp) == "customer" and "owner" not in store.data
+
+
+def test_the_named_first_admin_claims_an_empty_console(store, settings):
+    auth = signs_in(first_admin=True, first_admin_id="First@Example.com")
+    with TestClient(build_app(store, auth, settings)) as cp:
+        assert role(cp) == "admin"
+        assert store.data["owner"] == {"iss": "https://idp.test", "sub": "s-first", "email": "first@example.com",
+                                       "since": store.data["owner"]["since"]}
+        auth.claims = {**SignsIn.claims, "sub": "s-mallory", "email": "mallory@example.com"}
+        assert role(cp) == "customer"
+
+
+def test_the_first_admin_may_be_named_by_subject(store, settings):
+    auth = signs_in(first_admin=True, first_admin_id="s-first")
+    auth.claims = {"iss": "https://idp.test", "sub": "s-first"}
+    with TestClient(build_app(store, auth, settings)) as cp:
+        assert role(cp) == "admin" and store.data["owner"]["sub"] == "s-first"
+
+
+def test_a_tenant_closes_the_first_admin_fallback(store, settings):
+    store.data["tenants"]["t1"] = {"name": "t1", "gateway": "eu-1"}
+    auth = signs_in(first_admin=True, first_admin_id="first@example.com")
+    with TestClient(build_app(store, auth, settings)) as cp:
+        assert role(cp) == "customer" and "owner" not in store.data
+
+
+def test_a_group_admin_needs_no_fallback(store, settings):
+    auth = signs_in()
+    auth.claims = {**SignsIn.claims, "groups": ["cp-admin"], "email_verified": False}
+    with TestClient(build_app(store, auth, settings)) as cp:
+        assert role(cp) == "admin"
+
+
+def test_an_owner_kept_by_email_is_upgraded_on_a_verified_sign_in(store, settings):
+    store.data["owner"] = "admin@example.com"
+    auth = signs_in()  # CP_FIRST_ADMIN may already be off: the existing owner is never locked out
+    with TestClient(build_app(store, auth, settings)) as cp:
+        auth.claims = {"iss": "https://idp.test", "sub": "s-mallory", "email": "admin@example.com"}
+        assert role(cp) == "customer" and store.data["owner"] == "admin@example.com"  # unverified: no upgrade
+        auth.claims = {"iss": "https://idp.test", "sub": "s-admin", "email": "Admin@example.com",
+                       "email_verified": True}
+        assert role(cp) == "admin"
+        assert store.data["owner"]["sub"] == "s-admin" and store.data["owner"]["iss"] == "https://idp.test"
+        auth.claims = {"iss": "https://idp.test", "sub": "s-mallory", "email": "admin@example.com",
+                       "email_verified": True}
+        assert role(cp) == "customer"  # after the upgrade the email alone no longer counts
+        assert any(a["action"] == "owner.upgrade" for a in store.data["audit"])
+
+
+def test_an_owner_kept_by_email_is_upgraded_when_the_identity_provider_has_that_email(store, settings, thunder):
+    store.data["owner"] = "admin@example.com"
+    thunder.users = [{"id": "s-admin", "attributes": {"email": "admin@example.com"}}]
+    auth = signs_in()
+    auth.claims = {"iss": "https://idp.test", "sub": "s-admin"}  # no email claim at all
+    with with_idp(store, settings, thunder, auth) as cp:
+        assert role(cp) == "admin" and store.data["owner"]["sub"] == "s-admin"
+    store.data["owner"] = "admin@example.com"
+    auth.claims = {"iss": "https://idp.test", "sub": "s-mallory"}
+    with with_idp(store, settings, thunder, auth) as cp:
+        assert role(cp) == "customer" and store.data["owner"] == "admin@example.com"
+
+
+def test_auth_off_binds_only_to_loopback():
+    from cp.app import check_bind
+
+    off = Auth("s" * 40, enabled=False)
+    for host in ("127.0.0.1", "::1", "localhost", "127.0.0.2"):
+        check_bind(off, host)
+    for host in ("0.0.0.0", "10.0.0.1", "::", "cp.example.com"):
+        with pytest.raises(SystemExit):
+            check_bind(off, host)
+    check_bind(Auth("s" * 40, "https://idp.test", "cp", "x"), "0.0.0.0")
 
 
 def test_the_users_token_names_its_resource_server_when_set():

@@ -232,6 +232,16 @@ class FakeThunderID:
             page = self.users[offset:offset + limit]
             return {"totalResults": len(self.users), "startIndex": offset + 1, "count": len(page), "users": page}
 
+        @self.app.get("/users/{user_id}")
+        def one(user_id: str, authorization: str | None = Header(None)):
+            self.calls.append(("user", user_id))
+            if not (authorization or "").startswith("Bearer access-"):
+                raise HTTPException(401, "no token")
+            found = next((u for u in self.users if u["id"] == user_id), None)
+            if found is None:
+                raise HTTPException(404, "no such user")
+            return found
+
         @self.app.get("/agents")
         def agents(limit: int = 30, offset: int = 0, include: str | None = None, includeAll: str | None = None,
                    authorization: str | None = Header(None)):

@@ -29,6 +29,7 @@ class Auth:
     admin_group: str = "cp-admin"
     viewer_group: str = "cp-viewer"
     first_admin: bool = False
+    first_admin_id: str | None = None  # the verified email or subject that may claim an unowned console
     enabled: bool = True
     portal: bool = True  # someone in neither group signs in as a customer, else is refused
     client: httpx.Client | None = None
@@ -47,7 +48,8 @@ class Auth:
         return cls(env("CP_SESSION_SECRET"), env("CP_OIDC_ISSUER").rstrip("/"), env("CP_OIDC_CLIENT_ID"),
                    env("CP_OIDC_CLIENT_SECRET"), env("CP_BASE_URL", "http://127.0.0.1:8200").rstrip("/"),
                    env("CP_ADMIN_GROUP", "cp-admin"), env("CP_VIEWER_GROUP", "cp-viewer"),
-                   env("CP_FIRST_ADMIN", "").lower() in ("1", "true", "yes"), portal=env("CP_PORTAL") != "off")
+                   env("CP_FIRST_ADMIN", "").lower() in ("1", "true", "yes"),
+                   (env("CP_FIRST_ADMIN_EMAIL") or "").strip() or None, portal=env("CP_PORTAL") != "off")
 
     # Sessions
 
@@ -97,10 +99,11 @@ class Auth:
         return url, flow
 
     def finish(self, code: str, state: str, flow: str, fallback=None) -> str:
-        """Check the callback against its flow cookie, verify the ID token and return a session.
+        """Check the callback against its flow cookie, verify the ID token and return a session."""
+        return self.session(self.verify(code, state, flow), fallback)
 
-        `fallback(who)` names a role for someone in neither group (the first person to sign in, with first_admin).
-        """
+    def verify(self, code: str, state: str, flow: str) -> dict:
+        """The ID token's claims, once the flow cookie, the code exchange, the signature and the nonce all check."""
         try:
             saved = jwt.decode(flow, self.secret, algorithms=["HS256"])
         except jwt.PyJWTError:
@@ -121,14 +124,25 @@ class Auth:
             raise HTTPException(401, f"invalid ID token: {e}") from None
         if not secrets.compare_digest(str(claims.get("nonce", "")), saved["nonce"]):
             raise HTTPException(401, "the ID token nonce does not match")
-        who, role = claims.get("email") or claims["sub"], self.role_of(claims)
-        if role is None and self.first_admin and fallback:
-            role = fallback(who)
+        return claims
+
+    def session(self, claims: dict, fallback=None) -> str:
+        """A session for verified claims: groups first, then `fallback(claims)` (the console owner), then customer."""
+        role = self.role_of(claims)
+        if role is None and fallback:
+            role = fallback(claims)
         if role is None and self.portal:
             role = "customer"
+        who = verified_email(claims) or str(claims["sub"])
         if role is None:
             raise HTTPException(403, f"{who} is not in {self.admin_group} or {self.viewer_group}")
         return self.issue(who, role, **person(claims))
+
+
+def verified_email(claims: dict) -> str | None:
+    """The email of the ID token only when the identity provider says it is verified."""
+    email = claims.get("email")
+    return email if email and claims.get("email_verified") is True else None
 
 
 def person(claims: dict) -> dict:

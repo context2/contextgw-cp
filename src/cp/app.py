@@ -2,6 +2,7 @@
 """The control plane's API and its admin console: one place to run every gateway, tenant, organization and plugin."""
 
 import copy
+import ipaddress
 import os
 import re
 import secrets
@@ -21,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from cp import access, poller
-from cp.auth import COOKIE, FLOW, Auth
+from cp.auth import COOKIE, FLOW, Auth, verified_email
 from cp.billing import mount as mount_billing
 from cp.catalog import ADAPTER1_LIMITS, DEFAULT_PLAN, FIELDS, INTELLIGENCE_FEATURES, LIMITS, MODELS, PLANS
 from cp.core import Core
@@ -1424,16 +1425,60 @@ def build_app(
         out.set_cookie(FLOW, flow, max_age=600, httponly=True, samesite="lax", secure=auth.base_url.startswith("https"))
         return out
 
-    @app.get("/auth/callback")
-    def callback(request: Request, code: str, state: str):
-        def owner(who: str) -> str | None:
-            """The first person to sign in, when no group has been set up yet, owns the console; it is kept for them."""
-            if store.data.setdefault("owner", who) != who:
-                return None
+    def idp_email(sub: str) -> str | None:
+        """The email the identity provider's admin API holds for this subject, if it can say."""
+        if idp is None or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", sub):
+            return None
+        try:
+            return ((idp.get(f"/users/{sub}").get("attributes") or {}).get("email") or "").strip().lower() or None
+        except (IdpError, ValueError, AttributeError):
+            return None
+
+    def customer_seen() -> None:
+        """Someone signed in as a customer: from now on the first-admin fallback is closed for good."""
+        if auth.portal and not store.data.get("customer_seen"):
+            store.data["customer_seen"] = datetime.now(UTC).isoformat(timespec="seconds")
             store.save()
+
+    def console_owner(claims: dict) -> str | None:
+        """Admin for the console owner (kept as issuer and subject), None for anyone else.
+
+        Fresh install: the first admin is someone in CP_ADMIN_GROUP, or, with CP_FIRST_ADMIN on, the person whose
+        verified email or subject equals CP_FIRST_ADMIN_EMAIL, while no owner, tenant or customer sign-in exists yet
+        (with CP_PORTAL=off and no CP_FIRST_ADMIN_EMAIL, the first person to sign in, as before).
+        """
+        iss, sub, email = claims.get("iss"), str(claims["sub"]), (verified_email(claims) or "").lower()
+        now, held = datetime.now(UTC).isoformat(timespec="seconds"), store.data.get("owner")
+        asked = idp_email(sub) if isinstance(held, str) and held and email != held.strip().lower() else None
+        with store.lock:  # the identity provider is asked above, never while the store is locked
+            held = store.data.get("owner")
+            if isinstance(held, dict):  # the owner keeps admin even after CP_FIRST_ADMIN is turned off
+                if held.get("iss") == iss and held.get("sub") == sub:
+                    return "admin"
+                return customer_seen()
+            if isinstance(held, str) and held:  # an owner kept by email (older releases): upgraded at next sign-in
+                legacy = held.strip().lower()
+                if (email and email == legacy) or asked == legacy:
+                    store.data["owner"] = {"iss": iss, "sub": sub, "email": held, "since": now}
+                    store.save()
+                    store.audit("owner.upgrade", sub, "the console owner is now kept by issuer and subject", held)
+                    return "admin"
+                return customer_seen()
+            if not auth.first_admin or store.data.get("customer_seen") or store.data["tenants"]:
+                return customer_seen()
+            wanted = auth.first_admin_id or ""
+            if wanted and wanted.lower() != email and wanted != sub:
+                return customer_seen()
+            if not wanted and auth.portal:  # with the portal open, an unnamed first admin would be anyone
+                return customer_seen()
+            store.data["owner"] = {"iss": iss, "sub": sub, "email": email or None, "since": now}
+            store.save()
+            store.audit("owner.claim", sub, "the first admin of this console", email or sub)
             return "admin"
 
-        session = auth.finish(code, state, request.cookies.get(FLOW, ""), owner)
+    @app.get("/auth/callback")
+    def callback(request: Request, code: str, state: str):
+        session = auth.finish(code, state, request.cookies.get(FLOW, ""), console_owner)
         out = RedirectResponse("/")
         out.set_cookie(
             COOKIE, session, max_age=8 * 3600, httponly=True, samesite="lax", secure=auth.base_url.startswith("https")
@@ -1465,16 +1510,28 @@ def build_app(
     return app
 
 
+def check_bind(auth: Auth, host: str) -> None:
+    """CP_AUTH=off makes everyone an admin: refuse it on any address other than loopback."""
+    if auth.enabled:
+        return
+    try:
+        loopback = host == "localhost" or ipaddress.ip_address(host.strip("[]")).is_loopback
+    except ValueError:
+        loopback = False
+    if not loopback:
+        raise SystemExit(f"CP_AUTH=off only binds to a loopback address, not {host}: set CP_HOST=127.0.0.1")
+
+
 def main() -> None:
     import uvicorn
 
+    auth, host = Auth.from_env(), os.environ.get("CP_HOST", "127.0.0.1")
+    check_bind(auth, host)
     store = open_store(os.environ.get("CP_DSN"), Path(os.environ.get("CP_DATA", "data/cp.json")))
-    app = build_app(
-        store, Auth.from_env(), Settings.from_env(), poll=True, mailer=Mailer(MailSettings.from_env(), store=store)
-    )
+    app = build_app(store, auth, Settings.from_env(), poll=True, mailer=Mailer(MailSettings.from_env(), store=store))
     uvicorn.run(
         app,
-        host=os.environ.get("CP_HOST", "127.0.0.1"),
+        host=host,
         port=int(os.environ.get("CP_PORT", "8200")),
         proxy_headers=True,
     )

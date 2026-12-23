@@ -52,7 +52,8 @@ In a cluster it is one service of the [SaaS chart](https://github.com/context2/c
 | `CP_SESSION_SECRET` | 32 or more characters; signs the session cookie |
 | `CP_BASE_URL` | The console's public address; the callback is `/auth/callback` |
 | `CP_ADMIN_GROUP`, `CP_VIEWER_GROUP` | The group or role claims that make an operator an admin or a viewer (`cp-admin`, `cp-viewer`) |
-| `CP_AUTH=off` | Turns sign-in off, for local development only |
+| `CP_FIRST_ADMIN`, `CP_FIRST_ADMIN_EMAIL` | With `CP_FIRST_ADMIN=true`, the person whose verified email or subject is `CP_FIRST_ADMIN_EMAIL` becomes the console's admin on an empty install (no owner, tenant or customer sign-in yet); the owner is kept by issuer and subject |
+| `CP_AUTH=off` | Turns sign-in off, for local development only; refused unless `CP_HOST` is a loopback address |
 | `CP_DSN` | PostgreSQL address; unset keeps one JSON file at `CP_DATA` (default `data/cp.json`) |
 | `CP_SECRET_KEY` | A Fernet key that encrypts the gateways' secrets at rest |
 | `CP_ISSUER` | The `iss` of the tokens signed for gateways; a gateway's `control.issuer` must match it (default `control.cxt2.xyz`) |
