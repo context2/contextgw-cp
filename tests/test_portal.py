@@ -129,3 +129,60 @@ def test_delete_account_idempotent(world):
     assert world.store.data["tenants"][ADA_TOP]["status"] == "deleted"
     assert world.store.data["orgs"][f"main:{ADA_TOP}"]["status"] == "deleted"
     assert world.client().get("/api/account").json()["tenant"]["status"] == "setting_up"
+
+
+MALLORY = {"sub": "mallory-sub", "email": "mallory@example.com", "name": "Mallory"}
+
+
+def test_deleting_an_account_closes_only_a_tenant_the_caller_owns(world):
+    uid = gateway_uid(IDP, MALLORY["sub"])
+    world.gw.people[uid] = {"uid": uid, "home": BOB_TOP, "invites": [], "memberships": [
+        {"org_id": "b-research", "tenant": BOB_TOP, "relation": "member", "role": "developer"}]}
+    mallory = world.client(who=MALLORY)
+    assert mallory.get("/api/account").json()["tenant"]["tenant_id"] == BOB_TOP
+    reply = mallory.request("DELETE", "/api/account", json={"confirm": BOB_TOP})
+    assert reply.status_code == 200 and world.gw.deleted == [uid]  # her own data and memberships only
+    assert world.store.data["tenants"][BOB_TOP].get("status") != "deleted"
+    assert world.store.data["orgs"][f"main:{BOB_TOP}"]["status"] == "active"
+    assert world.store.data["orgs"]["main:b-research"]["status"] == "active"
+
+
+def test_the_scope_is_cached_and_refreshed_at_most_every_few_seconds(world):
+    ada = world.client()
+    for _ in range(5):
+        assert ada.get("/api/account").status_code == 200
+    ada.get("/api/account/orgs/main:a-dev")
+    assert world.gw.people_calls == 1
+    ada.request("DELETE", "/api/account", json={"confirm": "wrong"})  # asks for fresh, within the refresh floor
+    assert world.gw.people_calls == 1
+
+
+def test_concurrent_pages_ask_the_gateways_once(world):
+    from concurrent.futures import ThreadPoolExecutor
+
+    ada = world.client()
+    with ThreadPoolExecutor(8) as pool:
+        codes = list(pool.map(lambda _: ada.get("/api/account").status_code, range(8)))
+    assert codes == [200] * 8 and world.gw.people_calls == 1
+
+
+def test_member_emails_are_masked_for_anyone_but_the_owner(world):
+    world.gw.tenants = [{"org_id": BOB_TOP, "members": [
+        {"name": "Bob Baker", "email": "bob@example.com", "relation": "owner", "role": "admin", "org": BOB_TOP},
+        {"name": "Ada Lovelace", "email": "ada@example.com", "relation": "member", "role": "developer",
+         "org": "b-research"}]}]
+    seen = world.client().get("/api/account/orgs/main:b-research").json()["members"]
+    assert {m["email"] for m in seen} == {"b•••@example.com", "a•••@example.com"}
+    seen = world.client(who=BOB).get("/api/account/orgs/main:b-research").json()["members"]
+    assert {m["email"] for m in seen} == {"bob@example.com", "ada@example.com"}
+
+
+def test_a_checkout_return_checks_the_session_id_and_is_rate_limited(world):
+    ada = world.client()
+    before = len(world.stripe.calls)
+    for bad in ("../customers/cus_1", "cs_test_short", "cs_prod_a1B2c3D4e5f6", "pi_a1B2c3D4e5f6g7"):
+        assert ada.get(f"/api/account/checkout/{bad}", params={"org": "main:a-dev"}).status_code == 404
+    assert len(world.stripe.calls) == before  # nothing reached Stripe
+    codes = [ada.get("/api/account/checkout/cs_test_a1B2c3D4e5xx", params={"org": "main:a-dev"}).status_code
+             for _ in range(12)]
+    assert codes[:10] == [404] * 10 and codes[10:] == [429, 429]

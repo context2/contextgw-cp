@@ -91,7 +91,7 @@ class FakeStripe:
         if m := re.fullmatch(r"/customers/(\w+)", path):
             return ok(self.customers[m.group(1)]) if m.group(1) in self.customers else missing
         if path == "/checkout/sessions":
-            sid = self.new("cs_test")
+            sid = f"cs_test_a1B2c3D4e5{next(self.counter)}"  # Stripe's shape: the portal checks it
             self.sessions[sid] = {"id": sid, "url": f"https://checkout.stripe.test/{sid}", "params": p,
                                   "client_reference_id": p.get("client_reference_id"), "metadata": self.meta(p),
                                   "subscription": None, "status": "open"}

@@ -25,7 +25,7 @@ class PeopleGateway(FakeGateway):
         super().__init__()
         self.people: dict[str, dict] = {}
         self.deleted: list[str] = []
-        self.people_fail = False
+        self.people_fail, self.people_calls = False, 0
         self.adapter, self.connected = 2, True
 
         def check(authorization):
@@ -35,6 +35,7 @@ class PeopleGateway(FakeGateway):
         @self.app.get("/cx/v1/control/people/{uid}")
         def person(uid: str, authorization: str | None = Header(None)):
             check(authorization)
+            self.people_calls += 1
             if self.people_fail:
                 raise HTTPException(500, "people are broken")
             if uid not in self.people:

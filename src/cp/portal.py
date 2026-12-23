@@ -6,6 +6,8 @@ organization answers 404, so the portal never tells whether it exists. Every rep
 short list, so model, provider and Stripe details never reach a customer.
 """
 import hashlib
+import re
+import threading
 import time
 from datetime import UTC, datetime
 
@@ -19,6 +21,9 @@ from cp.gateway import GatewayError
 from cp.idp import IdpError
 
 SCOPE_SECONDS = 30
+REFRESH_SECONDS = 5  # a person's gateways are asked again at most this often, even when a page asks for fresh
+RETURNS_PER_MINUTE = 10  # checkout returns a person may check with Stripe in a minute
+SESSION_ID = re.compile(r"^cs_(test|live)_[A-Za-z0-9]{10,}$")
 LABELS = {"orgs": "Organizations", "spaces": "Spaces", "tokens": "Tokens", "documents": "Documents",
           "searches_per_day": "Searches a day", "requests_per_minute": "Requests a minute",
           "context_tokens_per_day": "Context tokens a day", "intelligence_calls_per_day": "Intelligence calls a day"}
@@ -57,6 +62,9 @@ def mount(app: FastAPI, core: Core) -> None:
     """Add the portal's routes to the app."""
     store, plans = core.store, core.plans
     cache: dict[str, tuple[float, dict]] = {}
+    locks: dict[str, threading.Lock] = {}
+    guard = threading.Lock()
+    returns: dict[str, list[float]] = {}
 
     def person(request: Request) -> dict:
         user = getattr(request.state, "user", None) or {}
@@ -69,10 +77,20 @@ def mount(app: FastAPI, core: Core) -> None:
         return bool(known.get("people")) or known.get("adapter", 1) >= 3
 
     def scope(user: dict, fresh: bool = False) -> dict:
-        """The organizations this person may see, with how they belong to each; kept for 30 seconds."""
-        held = cache.get(user["uid"])
-        if held and not fresh and time.monotonic() - held[0] < SCOPE_SECONDS:
-            return held[1]
+        """The organizations this person may see, with how they belong to each; kept for 30 seconds.
+
+        Calls for one person wait for each other, so concurrent pages ask the gateways once.
+        """
+        with guard:
+            lock = locks.setdefault(user["uid"], threading.Lock())
+        with lock:
+            held = cache.get(user["uid"])
+            age = time.monotonic() - held[0] if held else None
+            if age is not None and (age < REFRESH_SECONDS or (not fresh and age < SCOPE_SECONDS)):
+                return held[1]
+            return look(user)
+
+    def look(user: dict) -> dict:
         orgs: dict[str, dict] = {}
         homes: list[str] = []
         invitations = 0
@@ -177,8 +195,8 @@ def mount(app: FastAPI, core: Core) -> None:
             "features": [{"key": k, "label": label, "on": bool(features.get(k))} for k, label in FEATURES.items()],
         }
 
-    def members_of(record: dict) -> list[dict]:
-        """The organization's people as its gateway lists them, read only; none from an older gateway."""
+    def members_of(record: dict, how: dict) -> list[dict]:
+        """The organization's people as its gateway lists them, read only; emails masked except for the owner."""
         if not people_on(record["gateway"]):
             return []
         try:
@@ -186,7 +204,8 @@ def mount(app: FastAPI, core: Core) -> None:
         except (GatewayError, HTTPException, ValueError):
             return []
         row = next((r for r in rows if r.get("org_id") == record["tenant"]), None) or {}
-        return [{k: m.get(k) for k in ("name", "email", "role", "relation", "joined_at")}
+        shown = (lambda e: e) if how["relation"] == "owner" else masked
+        return [{**{k: m.get(k) for k in ("name", "role", "relation", "joined_at")}, "email": shown(m.get("email"))}
                 for m in row.get("members") or [] if m.get("org") == record["org_id"] or m.get("relation") == "owner"]
 
     def invoices_for(keys: set[str]) -> list[dict]:
@@ -207,7 +226,7 @@ def mount(app: FastAPI, core: Core) -> None:
     @app.get("/api/account")
     def account(request: Request):
         user = person(request)
-        found = scope(user, fresh=True)
+        found = scope(user)
         home = next(iter(found["homes"]), None)
         cards = sorted((card(k, how) for k, how in found["orgs"].items()),
                        key=lambda c: (c["relation"] != "owner", not c["main"], c["name"].lower()))
@@ -234,7 +253,7 @@ def mount(app: FastAPI, core: Core) -> None:
         out |= {"usage": {"today": today, "month": month_used(record), "gauges": now.get("gauges", {})},
                 "limits": [{"key": k, "label": label, "value": limits[k]} for k, label in LABELS.items()
                            if k in limits],
-                "members": members_of(record),
+                "members": members_of(record, how),
                 "invoices": invoices_for({key}) if how["relation"] == "owner" else []}
         return out
 
@@ -250,7 +269,15 @@ def mount(app: FastAPI, core: Core) -> None:
 
     @app.get("/api/account/checkout/{session_id}")
     def account_returned(request: Request, session_id: str, org: str):
-        _, _, how = allowed(request, org, owner=True)
+        if not SESSION_ID.match(session_id):
+            raise HTTPException(404, "that checkout was not found")
+        user, _, how = allowed(request, org, owner=True)
+        now = time.monotonic()
+        with guard:
+            recent = [t for t in returns.get(user["uid"], []) if now - t < 60]
+            if len(recent) >= RETURNS_PER_MINUTE:
+                raise HTTPException(429, "too many checks: wait a minute")
+            returns[user["uid"]] = [*recent, now]
         billing().returned(org, session_id)
         return card(org, how)
 
@@ -275,10 +302,13 @@ def mount(app: FastAPI, core: Core) -> None:
         home = next(iter(found["homes"]), None)
         if not home or body.confirm != home:
             raise HTTPException(400, "type your tenant handle to confirm")
-        mine = [k for k in owned(found) if store.data["orgs"][k]["tenant"] == home]
+        tenant = store.data["tenants"][home]
+        owner = tenant.get("owner") or {}
+        owns = bool(user.get("iss")) and owner.get("sub") == user["uid"] and owner.get("iss") == user.get("iss")
+        mine = [k for k in owned(found) if store.data["orgs"][k]["tenant"] == home] if owns else []
         if any(billing().live(store.data["orgs"][k]) for k in mine):
             raise HTTPException(409, "cancel your subscriptions first")
-        gid = store.data["tenants"][home]["gateway"]
+        gid = tenant["gateway"]
         if gid in store.data["gateways"]:
             if not people_on(gid):
                 raise HTTPException(409, "this account cannot be deleted here yet: write to support")
@@ -294,11 +324,12 @@ def mount(app: FastAPI, core: Core) -> None:
             except IdpError as e:
                 if e.upstream != 404:
                     raise HTTPException(502, "the identity provider did not delete the account: try again") from None
-        with store.lock:
-            store.data["tenants"][home]["status"] = "deleted"
-            for k in mine:
-                store.data["orgs"][k]["status"], store.data["orgs"][k]["synced"] = "deleted", True
-            store.save()
+        if owns:  # only the tenant's own owner closes it; anyone else leaves with their own data only
+            with store.lock:
+                tenant["status"] = "deleted"
+                for k in mine:
+                    store.data["orgs"][k]["status"], store.data["orgs"][k]["synced"] = "deleted", True
+                store.save()
         core.audit("account.delete", home, user.get("email") or user["uid"])
         cache.pop(user["uid"], None)
         out = JSONResponse({"deleted": True})
