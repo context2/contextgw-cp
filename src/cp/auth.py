@@ -80,7 +80,8 @@ class Auth:
 
     def start(self) -> tuple[str, str]:
         """The provider's login address and the signed flow cookie that the callback checks."""
-        state, nonce, verifier = (secrets.token_urlsafe(24) for _ in range(3))
+        state, nonce = (secrets.token_urlsafe(24) for _ in range(2))
+        verifier = secrets.token_urlsafe(48)  # RFC 7636: 43 to 128 characters; this is 64
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         url = self.meta()["authorization_endpoint"] + "?" + urlencode({
             "response_type": "code", "client_id": self.client_id, "redirect_uri": f"{self.base_url}/auth/callback",

@@ -468,3 +468,17 @@ def test_the_lower_case_table_of_an_older_release_is_kept_under_upper_case_names
         assert conn.execute(tables).fetchone()[0] == 0
         found = "SELECT column_name FROM information_schema.columns WHERE table_name = 'CP_STATE'"
         assert {r[0] for r in conn.execute(found)} == {"ID", "DOC", "UPDATED_AT"}
+
+
+def test_the_pkce_verifier_is_long_enough_and_matches_its_challenge():
+    import base64
+    import hashlib
+    from urllib.parse import parse_qs, urlsplit
+
+    auth = Auth("s" * 40, "https://idp.test", "cp", "x", base_url="https://c.test")
+    auth._meta = {"authorization_endpoint": "https://idp.test/authorize"}
+    url, flow = auth.start()
+    verifier = jwt.decode(flow, "s" * 40, algorithms=["HS256"])["verifier"]
+    assert 43 <= len(verifier) <= 128
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    assert parse_qs(urlsplit(url).query)["code_challenge"] == [challenge]
