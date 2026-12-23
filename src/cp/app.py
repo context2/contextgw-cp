@@ -50,6 +50,7 @@ class Settings:
     idp_client_secret: str | None = None
     idp_resource: str | None = None  # the resource server the management token is for (ThunderID asks for one)
     idp_client: httpx.Client | None = None
+    gateway_seed: dict | None = None  # a gateway to register at start: id, name, url, secret, region
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -64,7 +65,15 @@ class Settings:
             idp_client_id=env("CP_IDP_CLIENT_ID"),
             idp_client_secret=env("CP_IDP_CLIENT_SECRET"),
             idp_resource=env("CP_IDP_RESOURCE"),
+            gateway_seed=seed_from_env(env),
         )
+
+
+def seed_from_env(env) -> dict | None:
+    """The gateway this deployment runs beside, when CP_GATEWAY_ID, _URL and _SECRET are all set."""
+    seed = {k: env(f"CP_GATEWAY_{k.upper()}") for k in ("id", "name", "url", "secret", "region")}
+    return {**seed, "name": seed["name"] or seed["id"], "region": seed["region"] or ""} if all(
+        seed[k] for k in ("id", "url", "secret")) else None
 
 
 class GatewayBody(BaseModel):
@@ -152,6 +161,18 @@ def build_app(
     vault, signups = Vault(settings.secret_key), {}
     mailer = mailer or Mailer(MailSettings(), store=store)
     plans = store.data.setdefault("plans", copy.deepcopy(PLANS))
+
+    seed = settings.gateway_seed
+    if seed and seed["id"] not in store.data["gateways"]:  # registered once; the poller connects it
+        store.data["gateways"][seed["id"]] = {
+            "name": seed["name"],
+            "url": seed["url"],
+            "region": seed["region"],
+            "secret": vault.seal(seed["secret"]),
+            "connect": {"name": settings.issuer, "console_url": f"https://{settings.issuer}"},
+        }
+        store.audit("gateway.register", seed["id"], seed["url"], "system")
+        store.save()
 
     @asynccontextmanager
     async def lifespan(_):

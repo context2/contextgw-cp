@@ -6,6 +6,7 @@ from pathlib import Path
 import httpx
 import jwt
 import pytest
+from cryptography.fernet import Fernet
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
@@ -482,3 +483,26 @@ def test_the_pkce_verifier_is_long_enough_and_matches_its_challenge():
     assert 43 <= len(verifier) <= 128
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     assert parse_qs(urlsplit(url).query)["code_challenge"] == [challenge]
+
+
+def test_a_seeded_gateway_is_registered_once_and_joins_by_itself(fake, store, settings):
+    settings.secret_key = Fernet.generate_key().decode()
+    settings.gateway_seed = {"id": "eu-1", "name": "EU", "url": "http://gateway.test", "secret": SECRET, "region": "eu"}
+    with TestClient(build_app(store, settings=settings)):
+        record = dict(store.data["gateways"]["eu-1"])
+    assert record["name"] == "EU" and record["secret"] != SECRET
+    assert record["connect"]["console_url"].startswith("https://")
+    with TestClient(build_app(store, settings=settings)):
+        assert store.data["gateways"]["eu-1"] == record and len(store.data["gateways"]) == 1
+    assert fake.connected is False
+    poller.poll_once(store, lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client))
+    assert fake.connected is True and store.data["health"]["eu-1"]["connected"] is True
+
+
+def test_the_seed_comes_from_the_environment_and_needs_its_id_url_and_secret():
+    from cp.app import seed_from_env
+
+    full = {"CP_GATEWAY_ID": "eu-1", "CP_GATEWAY_URL": "http://gw:8080", "CP_GATEWAY_SECRET": "s" * 32}
+    want = {"id": "eu-1", "name": "eu-1", "url": "http://gw:8080", "secret": "s" * 32, "region": ""}
+    assert seed_from_env(full.get) == want
+    assert seed_from_env({k: v for k, v in full.items() if k != "CP_GATEWAY_SECRET"}.get) is None
