@@ -7,7 +7,7 @@ import { StatusBadge } from '../ui/status';
 import { money, num, statusOf } from './shared';
 
 interface Row {
-  tenant_id: string; name: string; plan: string; status: string; base: number; usage: Record<string, number>; total: number;
+  tenant_id: string; name: string; org_key: string; org_name: string; status: string; usage: Record<string, number>; total: number;
   email: string | null; origin: string; orgs: number;
   invoice: { id: string; status: string; url: string | null } | null; lines: { description: string; amount: number }[];
 }
@@ -34,8 +34,8 @@ function Tenant({ id }: { id: string }) {
       {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : !row ? <ErrorBlock error={`There is no tenant called ${id}.`} /> : (
         <>
           <Summary perRow={3} items={[
-            { label: 'Plan', info: 'The tenant’s plan.', value: row.plan },
-            { label: 'Status', info: 'A suspended tenant is not invoiced.', value: statusOf(row.status) },
+            { label: 'Organization', info: 'The main organization this invoice is for.', value: row.org_name },
+            { label: 'Status', info: 'A suspended organization is not invoiced.', value: statusOf(row.status) },
             { label: 'Organizations', info: 'Its organizations; their usage is billed here.', value: row.orgs },
             { label: 'Contact', info: 'Where the invoice goes.', value: row.email ?? 'No billing contact' },
             { label: 'Total', info: 'Plan price plus priced usage for the month.', value: money(row.total) },

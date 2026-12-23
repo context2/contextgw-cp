@@ -6,7 +6,7 @@ import { Plus } from '../icons';
 import { type Column, DataTable, EmptyBlock, ErrorBlock, FormGrid, ListShell, Page, Section, notify, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
-import { short, statusOf } from './shared';
+import { orgOptions, short, statusOf } from './shared';
 
 // The empty state both tabs show while no organization exists
 function NoOrgs() {
@@ -42,9 +42,9 @@ function Organizations({ orgs }: { orgs: Org[] }) {
 }
 
 type Kind = 'embedder' | 'reranker';
-type Scope = 'all' | 'plan' | 'tenant' | 'gateway' | 'org';
+type Scope = 'all' | 'plan' | 'gateway' | 'org';
 const SCOPES: { value: Scope; label: string }[] = [{ value: 'all', label: 'Everything' }, { value: 'plan', label: 'A plan' },
-  { value: 'tenant', label: 'A tenant' }, { value: 'gateway', label: 'A gateway' }, { value: 'org', label: 'One organization' }];
+  { value: 'gateway', label: 'A gateway' }, { value: 'org', label: 'One organization' }];
 
 function Rollout({ kind, title, catalog, orgs, onDone }: { kind: Kind; title: string; catalog: Catalog; orgs: Org[]; onDone: () => void }) {
   const [to, setTo] = useState<string | null>(catalog.models[kind][0] ?? null);
@@ -52,9 +52,8 @@ function Rollout({ kind, title, catalog, orgs, onDone }: { kind: Kind; title: st
   const [target, setTarget] = useState<string | null>(null);
   const targets = useMemo(() => ({
     all: [], plan: Object.entries(catalog.plans).map(([value, p]) => ({ value, label: p.name })),
-    tenant: [...new Set(orgs.map((o) => o.tenant))].map((value) => ({ value, label: value })),
     gateway: [...new Set(orgs.map((o) => o.gateway))].map((value) => ({ value, label: value })),
-    org: orgs.map((o) => ({ value: `${o.gateway}:${o.org_id}`, label: `${o.name} (${o.gateway})` })),
+    org: orgOptions(orgs),
   }[scope]), [scope, catalog, orgs]);
   const counts = useMemo(() => {
     const m = new Map<string, number>();

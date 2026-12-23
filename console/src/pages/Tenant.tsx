@@ -9,7 +9,7 @@ import { Gauge, money, num, statusOf } from './shared';
 import { Accounts } from './Users';
 
 interface Bill {
-  tenant_id: string; plan: string; total: number; lines: { description: string; amount: number }[];
+  tenant_id: string; total: number; lines: { description: string; amount: number }[];
   invoice: { id: string; status: string; url: string | null } | null;
 }
 
@@ -54,10 +54,10 @@ export default function Tenant({ id }: { id?: string }) {
           <Summary items={[
             { label: 'Plans', info: 'Each organization has its own plan.', value: tenant?.plans || '—' },
             { label: 'Status', info: 'A suspended organization refuses every call.', value: top ? statusOf(top.status) : '—' },
-            { label: 'Organizations', info: 'The tenant’s organizations, including itself, against its plan’s limit.',
+            { label: 'Organizations', info: 'Its organizations, against the main organization’s limit.',
               value: <Gauge used={rows.length} cap={tenant?.orgs_cap} of /> },
             { label: 'This month', info: 'Searches this month, its organizations included.', value: num(tenant?.usage_month.searches) },
-            { label: 'Monthly price', info: 'What the plan adds to the month’s invoice.', value: !bill ? '—' : bill.total ? money(bill.total) : money(0) },
+            { label: 'Monthly price', info: 'The main organization’s invoice this month.', value: bill ? money(bill.total) : '—' },
             { label: 'Agents', info: 'Agents tied to this tenant, from both sources.', value: agentCount },
           ]} perRow={3} />
           <Section title="Organizations"><DataTable label="Organizations" columns={columns} rows={rows} listing={list} rowKey={(o) => key(o)} onRowClick={(o) => go('organization', `${id}/${o.org_id}`)} /></Section>

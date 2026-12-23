@@ -40,7 +40,7 @@ function Create() {
         <Section split title="Placement and plan" description="Where it runs, and its plan.">
           <FormGrid>
             <Select label="Gateway" data={gatewayIds} value={gateway} onChange={(v) => setDraft({ ...draft, gateway: v })} />
-            <Select label="Plan" data={plans} value={draft.plan_id} onChange={(v) => v && setDraft({ ...draft, plan_id: v })} />
+            <Select label="Main organization plan" data={plans} value={draft.plan_id} onChange={(v) => v && setDraft({ ...draft, plan_id: v })} />
           </FormGrid>
         </Section>
       </div>
@@ -57,7 +57,7 @@ export default function Tenants({ id }: { id?: string }) {
   const view = useApi<{ tenants: TenantRow[]; incomplete: number }>('/tenants');
   const rows = view.data?.tenants ?? [];
   const list = useListing(rows, {
-    search: (t) => [t.name, t.tenant_id, t.gateway, t.email, t.plan_name],
+    search: (t) => [t.name, t.tenant_id, t.gateway, t.email, t.plans],
     sorts: { name: (t) => t.name.toLowerCase(), orgs: (t) => t.orgs, month: (t) => t.usage_month.searches ?? 0 }, sort: ['name', 'asc'],
   });
   const columns: Column<TenantRow>[] = [
@@ -65,7 +65,7 @@ export default function Tenants({ id }: { id?: string }) {
     { key: 'owner', title: 'Owner', render: (t) => t.email ?? <span style={{ opacity: 0.6 }}>No contact</span> },
     { key: 'source', title: 'Source', render: (t) => (t.origin === 'gateway' ? 'Signed up' : 'Created here') },
     { key: 'gateway', title: 'Gateway', render: (t) => t.gateway },
-    { key: 'plans', title: 'Plans', render: (t) => <span style={{ whiteSpace: 'nowrap' }}>{t.plans || t.plan_name}</span> },
+    { key: 'plans', title: 'Plans', render: (t) => <span style={{ whiteSpace: 'nowrap' }}>{t.plans || '—'}</span> },
     { key: 'orgs', title: 'Organizations', sortable: true, render: (t) => <Gauge used={t.orgs} cap={t.orgs_cap} of /> },
     { key: 'month', title: 'This month', sortable: true, align: 'right', render: (t) => <span className="tabular">{num(t.usage_month.searches)}</span> },
     { key: 'status', title: 'Status', render: (t) => statusOf(t.status) },

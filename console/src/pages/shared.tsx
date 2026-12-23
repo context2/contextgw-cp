@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Text } from '@mantine/core';
-import type { Audit } from '../api';
+import type { Audit, Org } from '../api';
 import { type Column, DataTable, TimeAgo, useListing } from '../ui';
 import { StatusBadge } from '../ui/status';
 
@@ -9,6 +9,16 @@ export const money = (n: number) => `$${n.toLocaleString(undefined, { maximumFra
 export const short = (model?: string) => (model ?? '').split('/').pop() ?? '';
 export const label = (key: string) => (key === 'orgs' ? 'organizations' : key.replaceAll('_', ' '));
 export const HANDLE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+// Organizations to pick from, named 'Name (handle)' and grouped under their main organization; never a tenant
+export const orgOptions = (orgs: Org[]) => {
+  const owner = (o: Org) => orgs.find((x) => x.tenant === o.tenant && !x.parent)?.name ?? o.name;
+  const groups = new Map<string, { value: string; label: string }[]>();
+  orgs.forEach((o) => {
+    const item = { value: `${o.gateway}:${o.org_id}`, label: `${o.name} (${o.org_id})` };
+    groups.set(owner(o), [...(groups.get(owner(o)) ?? []), item]);
+  });
+  return [...groups].map(([group, items]) => ({ group, items }));
+};
 
 export const statusOf = (status: string) => (
   <StatusBadge tone={status === 'active' ? 'success' : 'warning'} upper>{status}</StatusBadge>

@@ -87,8 +87,8 @@ export interface Org {
 }
 export interface TenantRow {
   tenant_id: string; name: string; gateway: string; email?: string; origin: 'gateway' | 'control'; created_at?: string | null;
-  owner?: { sub?: string; name?: string | null }; orgs: number; orgs_cap: number | null; status: string; plan_id: string;
-  plan_name: string; plans: string; synced: boolean; usage_month: Record<string, number>;
+  owner?: { sub?: string; name?: string | null }; orgs: number; orgs_cap: number | null; status: string; main_org: string;
+  plans: string; synced: boolean; usage_month: Record<string, number>;
 }
 export interface Agent {
   key: string; id: string; name: string; sources: ('identity' | 'gateway')[]; tenant: string | null; org: string | null;

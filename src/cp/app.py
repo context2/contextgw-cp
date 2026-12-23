@@ -867,8 +867,7 @@ def build_app(
                     "orgs": len(members),
                     "orgs_cap": org_cap(top),
                     "status": top["status"],
-                    "plan_id": top["plan_id"],
-                    "plan_name": plans[top["plan_id"]]["name"],
+                    "main_org": key_of(t["gateway"], tid),
                     "plans": plan_mix(members),
                     "synced": all(o["synced"] for o in members),
                     "usage_month": used.get(tid, {}),
@@ -877,12 +876,12 @@ def build_app(
         return {"tenants": rows, "incomplete": incomplete}
 
     def plan_mix(records: list[dict]) -> str:
-        """How many organizations are on each plan, cheapest first, as in "Basic 2 · Ultimate 1"."""
+        """How many organizations are on each plan, cheapest first, as in "Basic 2, Ultimate 1"."""
         count: dict[str, int] = {}
         for r in records:
             count[r["plan_id"]] = count.get(r["plan_id"], 0) + 1
         ranked = sorted(count, key=lambda p: (plans[p].get("order", 9), p))
-        return " · ".join(f"{plans[p]['name']} {count[p]}" for p in ranked)
+        return ", ".join(f"{plans[p]['name']} {count[p]}" for p in ranked)
 
     def make_tenant(tenant_id: str, name: str, gateway_id: str, plan_id: str, email: str | None = None) -> dict:
         gateway(gateway_id)
@@ -1196,11 +1195,10 @@ def build_app(
                     "name": t["name"],
                     "email": t.get("email"),
                     "origin": t.get("origin", "control"),
-                    "plan_id": top["plan_id"],
+                    "org_key": key_of(t["gateway"], tid),
+                    "org_name": top["name"],
                     "orgs": len(orgs_where(tenant=tid)),
-                    "plan": plans[top["plan_id"]]["name"],
                     "status": top["status"],
-                    "base": plans[top["plan_id"]]["price"],
                     "usage": used.get(tid, {}),
                     "total": sum(cents for _, cents in lines) / 100,
                     "invoice": sent,
@@ -1229,8 +1227,20 @@ def build_app(
             "total": sum(r["total"] for r in rows if r["status"] == "active"),
         }
 
-    @app.post("/api/billing/{tenant_id}/invoice", status_code=201)
-    def invoice(tenant_id: str, month: str | None = None):
+    @app.post("/api/billing/{tenant_id}/invoice")
+    def tenant_invoice(tenant_id: str):
+        raise HTTPException(404, "invoices belong to an organization: POST /api/orgs/{key}/invoice")
+
+    @app.api_route("/api/tenants/{tenant_id}", methods=["PUT", "PATCH"])
+    def tenant_change(tenant_id: str):
+        raise HTTPException(409, "a tenant has no plan: change one of its organizations")
+
+    @app.post("/api/orgs/{key}/invoice", status_code=201)
+    def invoice(key: str, month: str | None = None):
+        record = org_record(key)
+        if record["parent"] is not None:
+            raise HTTPException(409, "a sub-organization is billed on its main organization's invoice")
+        tenant_id = record["tenant"]
         month = month or datetime.now(UTC).strftime("%Y-%m")
         if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", month):
             raise HTTPException(400, "month is YYYY-MM")

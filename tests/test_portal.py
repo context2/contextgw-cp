@@ -29,6 +29,14 @@ def test_ada_sees_her_tenant_and_her_membership_only(world):
     assert account["billing"] == {"enabled": True, "test_mode": True}
 
 
+def test_the_switcher_lists_organizations_each_with_its_own_plan(world):
+    account = world.client().get("/api/account").json()
+    assert "plan" not in account["tenant"]  # a tenant owns organizations; it has no plan
+    main = next(o for o in account["orgs"] if o["main"])
+    assert main["key"] == f"main:{ADA_TOP}" and main["name"] != ADA_TOP and main["plan"]["name"]
+    assert all(o["key"].startswith("main:") and o["org_id"] and o["plan"]["id"] for o in account["orgs"])
+
+
 def test_another_tenants_org_is_404(world):
     ada = world.client()
     assert ada.get(f"/api/account/orgs/main:{BOB_TOP}").status_code == 404

@@ -52,8 +52,9 @@ def test_a_tenant_made_at_sign_in_is_adopted_with_its_children_and_only_plan_and
     fake.tenants = [row()]
     poll(store, settings, app)
     tenants = app.get("/api/tenants").json()["tenants"]
-    assert [(t["tenant_id"], t["origin"], t["plan_name"], t["email"], t["orgs"], t["orgs_cap"]) for t in tenants] \
-        == [(TOP, "gateway", "Basic", "ada@example.com", 2, 3)]
+    assert [(t["tenant_id"], t["origin"], t["plans"], t["email"], t["orgs"], t["orgs_cap"]) for t in tenants] \
+        == [(TOP, "gateway", "Basic 2", "ada@example.com", 2, 3)]
+    assert not {"plan", "plan_id", "plan_name"} & set(tenants[0])  # only organizations have plans
     assert {o for o, _ in fake.puts} == {TOP, "ada-research"}
     assert all(set(body) == {"status", "plan"} for _, body in fake.puts)
     assert fake.orgs[TOP]["plan"]["id"] == "free" and fake.orgs[TOP]["plan"]["limits"]["orgs"] == 3
@@ -127,8 +128,10 @@ def test_an_adopted_tenant_is_billed_with_its_children_and_a_free_one_is_zero(ap
         store.data["usage"][f"eu-1|{org}|{month}-01"] = {"gateway": "eu-1", "org": org, "day": f"{month}-01",
                                                          "counts": {"searches": 1000}}
     billed = app.get("/api/billing").json()["invoices"]
-    assert [(r["tenant_id"], r["plan"], r["total"], r["usage"]["searches"], r["origin"], r["orgs"]) for r in billed] \
-        == [(TOP, "Basic", 0, 2000, "gateway", 2)]
+    assert [(r["tenant_id"], r["org_key"], r["total"], r["usage"]["searches"], r["origin"], r["orgs"])
+            for r in billed] \
+        == [(TOP, f"eu-1:{TOP}", 0, 2000, "gateway", 2)]
+    assert not {"plan", "plan_id", "base"} & set(billed[0])
     app.patch(f"/api/orgs/eu-1:{TOP}", json={"plan_id": "pro"})
     pro = app.get("/api/billing").json()["invoices"][0]
     assert pro["total"] == 399 + 0.4 and pro["email"] == "ada@example.com"
@@ -141,8 +144,9 @@ def test_a_free_tenant_is_not_invoiced(store, fake, settings):
     with TestClient(build_app(store, settings=settings)) as cp:
         cp.post("/api/gateways", json=GATEWAY)
         cp.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1", "plan_id": "free"})
-        reply = cp.post("/api/billing/acme/invoice")
+        reply = cp.post("/api/orgs/eu-1:acme/invoice")
         assert reply.status_code == 400 and "free" in reply.json()["detail"]
+        assert cp.post("/api/billing/acme/invoice").status_code == 404  # a tenant is not invoiced, its organization is
 
 
 def test_an_organization_past_the_plan_limit_is_refused(app):
@@ -153,6 +157,15 @@ def test_an_organization_past_the_plan_limit_is_refused(app):
     assert third.status_code == 409 and third.json()["detail"] == "the Basic plan allows 3 organizations"
     listed = app.get("/api/tenants").json()["tenants"][0]
     assert (listed["orgs"], listed["orgs_cap"]) == (3, 3)
+
+
+def test_a_plan_changes_on_an_organization_never_on_a_tenant(app):
+    app.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1", "plan_id": "free"})
+    refused = app.patch("/api/tenants/acme", json={"plan_id": "pro"})
+    assert refused.status_code == 409 and "no plan" in refused.json()["detail"]
+    assert app.get("/api/orgs/eu-1:acme").json()["plan_id"] == "free"
+    assert app.patch("/api/orgs/eu-1:acme", json={"plan_id": "pro"}).json()["plan_id"] == "pro"
+    assert app.get("/api/tenants").json()["tenants"][0]["plans"] == "Ultimate 1"
 
 
 def test_a_signed_up_handle_cannot_be_taken_here(app):
@@ -210,7 +223,7 @@ def test_new_child_is_free(app, fake, store, settings):
     child = app.get("/api/orgs/eu-1:ada-research").json()
     assert child["plan_id"] == "free" and child["plan"]["limits"]["spaces"] == 1
     assert fake.orgs["ada-research"]["plan"]["id"] == "free"
-    assert app.get("/api/tenants").json()["tenants"][0]["plans"] == "Basic 1 · Ultimate 1"
+    assert app.get("/api/tenants").json()["tenants"][0]["plans"] == "Basic 1, Ultimate 1"
 
 
 def test_invite_mail_once(app, fake, store, settings, recorder):
