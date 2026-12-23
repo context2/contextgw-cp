@@ -9,7 +9,7 @@ import { StatusBadge } from '../ui/status';
 
 interface Account {
   id: string; name: string; email: string | null; username: string | null; type: string | null; ou: string | null; org: string | null;
-  tenant: string | null; status: string; reason: string | null; last_login: string | null; read_only: boolean;
+  tenant: string | null; status: string; reason: string | null; last_login: string | null; read_only: boolean; owner?: boolean;
 }
 interface Data { configured: boolean; users: Account[] }
 
@@ -36,7 +36,8 @@ export function Accounts({ tenant }: { tenant?: string }) {
       <Group gap={10} wrap="nowrap"><Orb name={u.name} size={26} /><div><Text size="sm" fw={500}>{u.name}</Text>
         <Text size="xs" c="dimmed">{u.email ?? u.username ?? u.id}</Text></div></Group>) },
     { key: 'tenant', title: 'Tenant', render: (u) => (u.tenant
-      ? <a href={`/tenant/${u.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', u.tenant!); }}>{u.tenant}</a>
+      ? <><a href={`/tenant/${u.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', u.tenant!); }}>{u.tenant}</a>
+        {u.owner && <Text size="xs" c="dimmed">Owner</Text>}</>
       : <Text size="sm" c="dimmed">Not in a tenant</Text>) },
     { key: 'org', title: 'Organization', render: (u) => (u.org ? <span className="mono">{u.org}</span> : <span className="mono" style={{ opacity: 0.6 }}>{u.ou ?? '—'}</span>) },
     { key: 'type', title: 'Type', render: (u) => u.type ?? '—' },
@@ -55,7 +56,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
       {!tenant && (
         <Summary perRow={3} items={[
           { label: 'Accounts', info: 'Every account in the identity provider.', value: view.data.users.length },
-          { label: 'In a tenant', info: 'Accounts whose organization unit is a tenant or organization here.', value: view.data.users.filter((u) => u.tenant).length },
+          { label: 'In a tenant', info: 'Accounts that own a tenant, or whose unit is one of its organizations.', value: view.data.users.filter((u) => u.tenant).length },
           { label: 'Locked or suspended', info: 'Accounts that cannot sign in.', value: view.data.users.filter((u) => u.status !== 'ACTIVE').length },
         ]} />
       )}

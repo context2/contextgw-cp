@@ -8,6 +8,7 @@ import { money, num, statusOf } from './shared';
 
 interface Row {
   tenant_id: string; name: string; plan: string; status: string; base: number; usage: Record<string, number>; total: number;
+  email: string | null; origin: string; orgs: number;
   invoice: { id: string; status: string; url: string | null } | null; lines: { description: string; amount: number }[];
 }
 interface Data { month: string; invoices: Row[]; stripe: boolean; total: number }
@@ -35,7 +36,9 @@ function Tenant({ id }: { id: string }) {
           <Summary perRow={3} items={[
             { label: 'Plan', info: 'The tenant’s plan.', value: row.plan },
             { label: 'Status', info: 'A suspended tenant is not invoiced.', value: statusOf(row.status) },
-            { label: 'Total', info: 'Plan price plus priced usage for the month.', value: money(row.total) },
+            { label: 'Organizations', info: 'Its organizations; their usage is billed here.', value: row.orgs },
+            { label: 'Contact', info: 'Where the invoice goes.', value: row.email ?? 'No billing contact' },
+            { label: 'Total', info: 'Plan price plus priced usage for the month.', value: row.total ? money(row.total) : `${money(0)}, Free` },
           ]} />
           <Section title="Invoice lines"><DataTable label="Invoice lines" columns={lines} rows={row.lines} rowKey={(l) => l.description} /></Section>
           <Section title="Usage"><DataTable label="Usage" columns={counts} rows={usage.map(([key, label]) => ({ key, label, n: row.usage[key] ?? 0 }))} rowKey={(u) => u.key} /></Section>
@@ -59,11 +62,13 @@ export default function Billing({ id }: { id?: string }) {
   if (id) return <Tenant id={id} />;
   const columns: Column<Row>[] = [
     { key: 'name', title: 'Tenant', sortable: true, render: (r) => (<><Text size="sm" fw={500}>{r.name}</Text><Text size="xs" c="dimmed" className="mono">{r.tenant_id}</Text></>) },
+    { key: 'contact', title: 'Contact', render: (r) => r.email ?? <Text size="sm" c="dimmed">No billing contact</Text> },
     { key: 'plan', title: 'Plan', render: (r) => r.plan },
+    { key: 'orgs', title: 'Organizations', align: 'right', render: (r) => <span className="tabular">{r.orgs}</span> },
     { key: 'status', title: 'Status', render: (r) => statusOf(r.status) },
     { key: 'base', title: 'Plan price', align: 'right', render: (r) => <span className="tabular">{money(r.base)}</span> },
     { key: 'searches', title: 'Searches', align: 'right', render: (r) => <span className="tabular">{num(r.usage.searches)}</span> },
-    { key: 'total', title: 'Total', sortable: true, align: 'right', render: (r) => <b className="tabular">{money(r.total)}</b> },
+    { key: 'total', title: 'Total', sortable: true, align: 'right', render: (r) => <b className="tabular">{r.total || r.base ? money(r.total) : 'Free'}</b> },
     { key: 'invoice', title: 'Invoice', render: invoiced },
   ];
   return (

@@ -1,14 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Button, Group, Select, TextInput } from '@mantine/core';
 import { useState } from 'react';
-import { type Catalog, type Overview, api, useApi } from '../api';
+import { type Catalog, type Overview, type TenantRow, api, useApi } from '../api';
 import { Plus } from '../icons';
 import { type Column, DataTable, ErrorBlock, FormGrid, ListShell, Page, Section, notify, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
-import { HANDLE, statusOf } from './shared';
-
-interface TenantRow { tenant_id: string; name: string; gateway: string; orgs: number; status: string; plan_name: string; synced: boolean }
+import { Gauge, HANDLE, num, statusOf } from './shared';
 
 function Create() {
   const go = useGo();
@@ -56,14 +54,20 @@ function Create() {
 
 export default function Tenants({ id }: { id?: string }) {
   const go = useGo();
-  const view = useApi<{ tenants: TenantRow[] }>('/tenants');
+  const view = useApi<{ tenants: TenantRow[]; incomplete: number }>('/tenants');
   const rows = view.data?.tenants ?? [];
-  const list = useListing(rows, { search: (t) => [t.name, t.tenant_id, t.gateway], sorts: { name: (t) => t.name.toLowerCase(), orgs: (t) => t.orgs }, sort: ['name', 'asc'] });
+  const list = useListing(rows, {
+    search: (t) => [t.name, t.tenant_id, t.gateway, t.email, t.plan_name],
+    sorts: { name: (t) => t.name.toLowerCase(), orgs: (t) => t.orgs, month: (t) => t.usage_month.searches ?? 0 }, sort: ['name', 'asc'],
+  });
   const columns: Column<TenantRow>[] = [
     { key: 'name', title: 'Tenant', sortable: true, render: (t) => (<><b>{t.name}</b><div className="mono" style={{ opacity: 0.7 }}>{t.tenant_id}</div></>) },
+    { key: 'owner', title: 'Owner', render: (t) => t.email ?? <span style={{ opacity: 0.6 }}>No contact</span> },
+    { key: 'source', title: 'Source', render: (t) => (t.origin === 'gateway' ? 'Signed up' : 'Created here') },
     { key: 'gateway', title: 'Gateway', render: (t) => t.gateway },
     { key: 'plan', title: 'Plan', render: (t) => t.plan_name },
-    { key: 'orgs', title: 'Organizations', sortable: true, align: 'right', render: (t) => <span className="tabular">{t.orgs}</span> },
+    { key: 'orgs', title: 'Organizations', sortable: true, render: (t) => <Gauge used={t.orgs} cap={t.orgs_cap} of /> },
+    { key: 'month', title: 'This month', sortable: true, align: 'right', render: (t) => <span className="tabular">{num(t.usage_month.searches)}</span> },
     { key: 'status', title: 'Status', render: (t) => statusOf(t.status) },
     { key: 'sync', title: 'Sync', render: (t) => <StatusBadge tone={t.synced ? 'success' : 'danger'}>{t.synced ? 'Synced' : 'Error'}</StatusBadge> },
   ];

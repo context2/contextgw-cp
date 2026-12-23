@@ -7,7 +7,7 @@ import { StatusBadge } from '../ui/status';
 export const num = (n?: number | null) => (n ?? 0).toLocaleString();
 export const money = (n: number) => `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 export const short = (model?: string) => (model ?? '').split('/').pop() ?? '';
-export const label = (key: string) => key.replaceAll('_', ' ');
+export const label = (key: string) => (key === 'orgs' ? 'organizations' : key.replaceAll('_', ' '));
 export const HANDLE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 export const statusOf = (status: string) => (
@@ -15,13 +15,13 @@ export const statusOf = (status: string) => (
 );
 
 // A count against its limit as a bar and a figure; no limit shows the figure alone
-export function Gauge({ used, cap }: { used?: number; cap?: number }) {
-  if (cap === undefined) return <span className="tabular">{num(used)}</span>;
+export function Gauge({ used, cap, of }: { used?: number; cap?: number | null; of?: boolean }) {
+  if (cap === undefined || cap === null) return <span className="tabular">{num(used)}</span>;
   const full = (used ?? 0) >= cap;
   return (
     <span className="gauge">
       <span className="bar"><i style={{ width: `${Math.min(100, cap ? ((used ?? 0) * 100) / cap : 100)}%` }} data-full={full || undefined} /></span>
-      <span className="tabular"><Text size="xs" component="span">{num(used)} / {num(cap)}</Text></span>
+      <span className="tabular"><Text size="xs" component="span">{num(used)}{of ? ' of ' : ' / '}{num(cap)}</Text></span>
     </span>
   );
 }

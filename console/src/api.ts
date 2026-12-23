@@ -63,6 +63,7 @@ export interface Gateway {
 export interface Audit { at: string; actor: string; action: string; subject: string; detail: string }
 export interface Overview {
   gateways: Gateway[]; tenants: number; orgs: number; suspended: number; mrr: number; unsynced: number; audit: Audit[];
+  tenants_unbilled: number; adopted: number;
 }
 export interface Plan {
   name: string; price: number; searches_per_1k_cents: number; limits: Record<string, number>;
@@ -72,8 +73,19 @@ export interface Catalog { plans: Record<string, Plan>; models: Record<string, s
 export interface Org {
   gateway: string; org_id: string; tenant: string; name: string; parent: string | null; status: 'active' | 'suspended';
   plan_id: string; plan_name: string; plan: { limits: Record<string, number>; models: Record<string, string> };
-  synced: boolean; error: string | null;
+  synced: boolean; error: string | null; origin?: 'gateway' | 'control';
 }
+export interface TenantRow {
+  tenant_id: string; name: string; gateway: string; email?: string; origin: 'gateway' | 'control'; created_at?: string | null;
+  owner?: { sub?: string; name?: string | null }; orgs: number; orgs_cap: number | null; status: string; plan_id: string;
+  plan_name: string; synced: boolean; usage_month: Record<string, number>;
+}
+export interface Agent {
+  id: string; name: string; type: string | null; kind: string | null; client_id: string | null; status: string;
+  owner_id: string | null; ou: string | null; last_login: string | null; tenant: string | null; org: string | null;
+  gateway: string | null; seen: { gateways: string[]; orgs: string[]; last_seen: string | null } | null;
+}
+export interface Agents { configured: boolean; allowed: boolean; detail?: string; agents: Agent[]; types: unknown[] }
 export interface OrgDetail extends Org {
   live: { gauges?: Record<string, number>; today?: Record<string, number>; error?: string }; children: string[];
 }

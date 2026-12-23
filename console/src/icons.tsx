@@ -4,6 +4,7 @@ import type { IconBaseProps, IconType } from 'react-icons';
 import {
   PiBell,
   PiBellSlashDuotone,
+  PiBuildingsDuotone,
   PiCheckBold,
   PiChecks,
   PiExclamationMarkBold,
@@ -132,7 +133,7 @@ export const EMPTY_ICON: Record<string, ReturnType<typeof icon>> = {
   agents: icon(PiRobotDuotone), audit: icon(PiClipboardTextDuotone), connectors: icon(PiPlugsConnectedDuotone),
   documents: icon(PiFilesDuotone), files: icon(PiFolderOpenDuotone), graph: icon(PiGraphDuotone),
   guardrails: icon(PiShieldCheckDuotone), marketplace: icon(PiStorefrontDuotone), modules: icon(PiPuzzlePieceDuotone),
-  noMatches: icon(PiMagnifyingGlassDuotone), search: icon(PiMagnifyingGlassDuotone), spaces: icon(PiStackDuotone),
+  noMatches: icon(PiMagnifyingGlassDuotone), orgs: icon(PiBuildingsDuotone), search: icon(PiMagnifyingGlassDuotone), spaces: icon(PiStackDuotone),
   traces: icon(PiPulseDuotone), uploadsOff: icon(PiCloudSlashDuotone), users: icon(PiUsersDuotone),
   versions: icon(PiGitBranchDuotone),
 };

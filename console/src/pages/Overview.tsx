@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Button, Text } from '@mantine/core';
-import { type Gateway, type Overview as Data, api, useApi } from '../api';
+import { type Agents, type Gateway, type Overview as Data, api, useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, Page, Section, Summary, notify } from '../ui';
 import { Loading } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
@@ -28,7 +28,9 @@ export function GatewayTable({ rows, onChange }: { rows: Gateway[]; onChange: ()
 
 export default function Overview() {
   const view = useApi<Data>('/overview');
+  const agents = useApi<Agents>('/agents');
   const d = view.data;
+  const a = agents.data;
   return (
     <Page title="Overview" description="Every gateway, tenant and organization.">
       {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading compact /> : (
@@ -36,11 +38,13 @@ export default function Overview() {
           <Summary items={[
             { label: 'Gateways', info: 'Deployments this control plane signs calls to.', value: d.gateways.length },
             { label: 'Tenants', info: 'Customers, each with organizations under it.', value: d.tenants },
+            { label: 'Signed up', info: 'Tenants made by people who signed in to a gateway.', value: d.adopted },
             { label: 'Organizations', info: 'Every organization on every gateway.', value: d.orgs },
-            { label: 'MRR', info: 'Monthly recurring revenue: the price of each active tenant’s plan.', value: money(d.mrr) },
+            { label: 'MRR', info: 'The price of each active tenant’s plan; a signed-up tenant counts once invoiced.', value: money(d.mrr) },
             { label: 'Suspended', info: 'Organizations that refuse every call.', value: d.suspended },
             { label: 'Out of sync', info: 'Organizations whose last push to a gateway failed.', value: d.unsynced },
-          ]} perRow={3} />
+            { label: 'Agents', info: 'Agents in ThunderID, when it allows listing them.', value: a?.configured && a.allowed ? a.agents.length : '—' },
+          ]} perRow={4} />
           <Section title="Gateways"><GatewayTable rows={d.gateways} onChange={view.reload} /></Section>
           <Section title="Recent activity"><AuditTable rows={d.audit} /></Section>
         </>
