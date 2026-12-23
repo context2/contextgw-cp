@@ -127,3 +127,97 @@ def test_a_push_failure_is_not_a_webhook_failure(world):
     world.gw.adapter = 1  # this gateway now refuses the plan
     reply = send(world, world.stripe.event("checkout.session.completed", session))
     assert reply.status_code == 200 and record(world)["plan_id"] == "pro" and record(world)["synced"] is False
+
+
+def free_of_the_lock(world) -> bool:
+    """Whether another thread can take the store's lock right now."""
+    import threading
+
+    got = []
+
+    def attempt():
+        got.append(world.store.lock.acquire(timeout=1))  # a mail log write holds it for a moment only
+        if got[0]:
+            world.store.lock.release()
+
+    t = threading.Thread(target=attempt)
+    t.start()
+    t.join()
+    return got[0]
+
+
+def test_stripe_and_the_gateway_are_called_outside_the_lock(world, monkeypatch):
+    billing, seen = world.app.state.billing, []
+    fetch, push = billing.fetch, billing.core.push
+    monkeypatch.setattr(billing, "fetch", lambda sub_id: (seen.append(("fetch", free_of_the_lock(world))),
+                                                          fetch(sub_id))[1])
+    monkeypatch.setattr(billing.core, "push", lambda r: (seen.append(("push", free_of_the_lock(world))), push(r))[1])
+    session, sub = subscribed(world)
+    assert send(world, world.stripe.event("checkout.session.completed", session)).json()["result"] == "active"
+    world.client().get(f"/api/account/checkout/{session['id']}", params={"org": "main:a-dev"})
+    assert seen and all(free for _, free in seen), seen
+    assert {k for k, _ in seen} == {"fetch", "push"}
+
+
+def test_a_failure_inside_the_handler_rolls_back_and_asks_for_a_retry(world, monkeypatch, caplog):
+    session, sub = subscribed(world)
+    billing = world.app.state.billing
+    monkeypatch.setattr(billing, "plan_mail", lambda *a: (_ for _ in ()).throw(RuntimeError("mail template")))
+    event = world.stripe.event("checkout.session.completed", session)
+    reply = send(world, event)
+    assert reply.status_code == 500
+    assert record(world)["plan_id"] == "free" and not record(world).get("billing")
+    assert event["id"] not in world.store.data["stripe_events"]
+    assert event["id"] in caplog.text and SIGNING not in caplog.text
+    monkeypatch.undo()
+    assert send(world, event).json()["result"] == "active"  # Stripe's retry applies it whole
+
+
+def test_an_oversized_webhook_is_refused_unread(world):
+    hook = world.client("admin", header=False)
+    reply = hook.post(HOOK, content=b"{}", headers={"Content-Length": str(2 << 20), "Stripe-Signature": "x"})
+    assert reply.status_code == 413
+
+    def chunks():
+        for _ in range(20):
+            yield b"x" * 65536
+
+    assert hook.post(HOOK, content=chunks(), headers={"Stripe-Signature": "x"}).status_code == 413
+    assert hook.post(HOOK, content=b"{}", headers={"Content-Length": "abc"}).status_code in (400, 413)
+
+
+def test_a_malformed_session_id_never_reaches_stripe(world):
+    from fastapi import HTTPException
+
+    billing, before = world.app.state.billing, len(world.stripe.calls)
+    for bad in ("cs_test_1", "../../v1/customers", "cs_test_abc/../x", "cs_live_" + "a" * 5):
+        with pytest.raises(HTTPException) as e:
+            billing.returned("main:a-dev", bad)
+        assert e.value.status_code == 404
+    assert len(world.stripe.calls) == before
+
+
+def test_billing_writes_happen_under_the_lock(world, monkeypatch):
+    import inspect
+
+    store, unlocked = world.store, []
+    save = store.save
+
+    def watched():
+        caller = inspect.stack()[1].function
+        if caller in ("customer", "checkout", "overage") and not store.lock._is_owned():
+            unlocked.append(caller)
+        save()
+
+    monkeypatch.setattr(store, "save", watched)
+    session, sub = subscribed(world)
+    send(world, world.stripe.event("checkout.session.completed", session))
+    from datetime import UTC, datetime
+
+    month, day = datetime.now(UTC).strftime("%Y-%m"), datetime.now(UTC).strftime("%Y-%m-%d")
+    store.data["usage"][f"main|a-dev|{day}"] = {"gateway": "main", "org": "a-dev", "day": day,
+                                                "counts": {"searches": 100000}}
+    store.data["plans"]["pro"]["searches_per_1k_cents"] = 10
+    world.app.state.billing.plans["pro"]["searches_per_1k_cents"] = 10
+    assert world.client("admin").post("/api/billing/orgs/main:a-dev/overage", json={"month": month}).status_code == 201
+    assert unlocked == []

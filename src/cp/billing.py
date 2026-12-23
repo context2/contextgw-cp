@@ -6,10 +6,12 @@ Stripe ids are kept per mode, so a test key and a live key never mix. A webhook 
 the subscription is read again from Stripe and its current state is applied, whatever order events arrive in.
 """
 import base64
+import copy
 import hashlib
 import json
 import logging
 import os
+import re
 import threading
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -35,6 +37,9 @@ EVENTS_KEPT, EVENT_DAYS = 5000, 30
 CHECKOUT_HOURS = 23  # an open checkout this young is offered again instead of a new one
 HEAL_HOURS = 24  # the old signing secret still counts this long after the endpoint is made anew
 INVOICES_KEPT = 5000
+WEBHOOK_BYTES = 1 << 20  # a Stripe event is a few kilobytes: anything over 1 MB is refused unread
+SESSION_ID = re.compile(r"^cs_(test|live)_[A-Za-z0-9]{10,}$")
+ROLLBACK = ("orgs", "subscriptions", "checkouts", "billing_invoices", "tenants")  # what a webhook may change
 log = logging.getLogger("cp")
 
 
@@ -285,9 +290,10 @@ class Billing:
             "email": tenant.get("email"), "name": owner.get("name") or tenant.get("name"),
             "metadata": {"tenant": tid, "gateway": tenant.get("gateway"), "cp": self.issuer}},
             f"customer-{self.issuer}-{tid}-{self.mode}")
-        ids[self.mode] = made["id"]
-        tenant.setdefault("stripe_customer", made["id"])  # manual invoices go to the same customer
-        self.store.save()
+        with self.store.lock:
+            ids[self.mode] = made["id"]
+            tenant.setdefault("stripe_customer", made["id"])  # manual invoices go to the same customer
+            self.store.save()
         return made["id"]
 
     def price_of(self, pid: str) -> str:
@@ -321,9 +327,10 @@ class Billing:
             "automatic_tax": {"enabled": False}, "billing_address_collection": "auto",
             "allow_promotion_codes": False},
             f"checkout-{key}-{pid}-{nonce or uuid.uuid4().hex}")
-        self.store.data["checkouts"][key] = {"id": made["id"], "url": made["url"], "plan": pid, "mode": self.mode,
-                                             "created": stamp(), "state": "open"}
-        self.store.save()
+        with self.store.lock:
+            self.store.data["checkouts"][key] = {"id": made["id"], "url": made["url"], "plan": pid,
+                                                 "mode": self.mode, "created": stamp(), "state": "open"}
+            self.store.save()
         self.core.audit("billing.checkout", key, pid)
         return {"url": made["url"]}
 
@@ -365,30 +372,45 @@ class Billing:
 
     def returned(self, key: str, session_id: str) -> None:
         """The page Checkout returns to applies the subscription itself, before the webhook may have come."""
+        if not SESSION_ID.match(session_id):
+            raise HTTPException(404, "that checkout was not found")
         try:
             session = self.stripe().get(f"/checkout/sessions/{session_id}")
+            if session.get("client_reference_id") != key or (session.get("metadata") or {}).get("cp") != self.issuer:
+                raise HTTPException(404, "that checkout was not found")
+            sub_id = ref(session.get("subscription"))
+            sub = self.fetch(sub_id) if sub_id and key in self.store.data["orgs"] else None
         except StripeError as e:
             raise HTTPException(404 if e.status == 404 else 502, "that checkout was not found") from None
-        if session.get("client_reference_id") != key or (session.get("metadata") or {}).get("cp") != self.issuer:
-            raise HTTPException(404, "that checkout was not found")
-        with self.store.lock:
-            self.completed(session)
+        later: list = []
+        with self.store.lock:  # Stripe is asked above and the gateway after: the lock only covers the change
+            self.completed(session, sub, later)
+            self.store.save()
+        self.run(later)
 
     # What Stripe tells us
 
     def fetch(self, sub_id: str) -> dict:
         return self.stripe().get(f"/subscriptions/{sub_id}")
 
-    def completed(self, session: dict) -> str:
+    def completed(self, session: dict, sub: dict | None = None, later: list | None = None) -> str:
         key, sub_id = session.get("client_reference_id"), ref(session.get("subscription"))
         if key in self.store.data["checkouts"]:
             self.store.data["checkouts"][key]["state"] = "complete"
         if not sub_id or key not in self.store.data["orgs"]:
             return "ignored"
         self.store.data["subscriptions"].setdefault(sub_id, {})["org_key"] = key
-        return self.apply(self.fetch(sub_id))
+        return self.apply(sub if sub is not None else self.fetch(sub_id), later=later)
 
-    def apply(self, sub: dict, ended: str | None = None) -> str:
+    def run(self, later: list) -> None:
+        """The gateway pushes an applied change left for after the store's lock is released."""
+        for job in later:
+            try:
+                job()
+            except Exception:
+                log.exception("a push after a billing change failed; the next poll retries it")
+
+    def apply(self, sub: dict, ended: str | None = None, later: list | None = None) -> str:
         """Set the organization's plan and billing from the subscription as Stripe has it now."""
         meta = sub.get("metadata") or {}
         if meta.get("cp") != self.issuer:
@@ -428,7 +450,10 @@ class Billing:
         record["billing"] = billing
         if (record["plan_id"], billing) == before:
             return "unchanged"
-        self.push(record)
+        if later is None:
+            self.push(record)
+        else:
+            later.append(lambda: self.push(record))
         self.core.audit(f"billing.{shown}", key, f"{record['plan_id']} ({sub['id']})")
         if record["plan_id"] != before[0]:
             self.plan_mail(record, before[0], "now" if status in LIVE else "at the end of the billing period")
@@ -439,8 +464,9 @@ class Billing:
         try:
             self.core.push(record)
         except HTTPException as e:
-            record["synced"], record["error"] = False, str(e.detail)
-            self.store.save()
+            with self.store.lock:
+                record["synced"], record["error"] = False, str(e.detail)
+                self.store.save()
 
     def plan_mail(self, record: dict, old_id: str, effective: str) -> None:
         old, new = self.plans.get(old_id) or self.plans[DEFAULT_PLAN], self.plans[record["plan_id"]]
@@ -452,22 +478,41 @@ class Billing:
                                 "now": f"{new['limits'].get(k, 0):,}"}
                                for k in new["limits"] if old["limits"].get(k) != new["limits"][k]])
 
-    def handle(self, event: dict) -> str:
+    def subscription_of(self, event: dict) -> str | None:
+        """The subscription an event is about, if it is one we read back from Stripe."""
         kind, obj = event.get("type", ""), (event.get("data") or {}).get("object") or {}
         if kind == "checkout.session.completed":
-            return self.completed(obj) if (obj.get("metadata") or {}).get("cp") == self.issuer else "ignored"
+            return ref(obj.get("subscription")) if (obj.get("metadata") or {}).get("cp") == self.issuer else None
         if kind.startswith("customer.subscription.") and kind in EVENTS:
-            return self.apply(self.fetch(obj["id"]))
+            return obj.get("id")
         if kind in ("invoice.paid", "invoice.payment_failed"):
             details = (obj.get("parent") or {}).get("subscription_details") or {}
-            sub_id = ref(obj.get("subscription")) or ref(details.get("subscription"))
+            return ref(obj.get("subscription")) or ref(details.get("subscription"))
+        return None
+
+    def gather(self, event: dict) -> dict | None:
+        """What the event needs from Stripe, read before the store is locked."""
+        sub_id = self.subscription_of(event)
+        return self.fetch(sub_id) if sub_id else None
+
+    def handle(self, event: dict, sub: dict | None = None, later: list | None = None) -> str:
+        """Apply an event, with its subscription as `gather` read it; a missing one is read here."""
+        kind, obj = event.get("type", ""), (event.get("data") or {}).get("object") or {}
+        sub_id = self.subscription_of(event)
+        if sub is None and sub_id:
+            sub = self.fetch(sub_id)
+        if kind == "checkout.session.completed":
+            return self.completed(obj, sub, later) if (obj.get("metadata") or {}).get("cp") == self.issuer \
+                else "ignored"
+        if kind.startswith("customer.subscription.") and kind in EVENTS:
+            return self.apply(sub, later=later)
+        if kind in ("invoice.paid", "invoice.payment_failed"):
             if not sub_id:
                 return "ignored"  # a manual invoice: the operator's own
-            sub = self.fetch(sub_id)
             if (sub.get("metadata") or {}).get("cp") != self.issuer:
                 return "ignored"
             final = kind == "invoice.payment_failed" and obj.get("next_payment_attempt") is None
-            result = self.apply(sub, "unpaid" if final else None)
+            result = self.apply(sub, "unpaid" if final else None, later)
             key = self.store.data["subscriptions"].get(sub_id, {}).get("org_key")
             record = self.store.data["orgs"].get(key or "")
             if record is None:
@@ -512,14 +557,30 @@ class Billing:
             self.store.audit("stripe.mode_mismatch", str(event.get("id")), f"{event.get('type')} in the other mode")
             return JSONResponse({"detail": "this event is from the other Stripe mode"}, status_code=400)
         events = self.store.data["stripe_events"]
+        if event.get("id") in events:
+            return JSONResponse({"duplicate": True})
+        try:
+            sub = self.gather(event)  # Stripe is read before the lock and the gateway pushed after it
+        except StripeError as e:
+            log.warning("stripe event %s not applied: Stripe answered %s", event.get("id"), e.status)
+            return JSONResponse({"detail": "Stripe did not answer: send it again"}, status_code=500)
+        later: list = []
         with self.store.lock:
             if event.get("id") in events:
                 return JSONResponse({"duplicate": True})
+            kept = {name: copy.deepcopy(self.store.data[name]) for name in ROLLBACK}
+            kept["stripe"] = copy.deepcopy(self.store.data["stripe"])
             try:
-                result = self.handle(event)
-            except StripeError as e:
-                log.warning("stripe event %s not applied: Stripe answered %s", event.get("id"), e.status)
-                return JSONResponse({"detail": "Stripe did not answer: send it again"}, status_code=500)
+                result = self.handle(event, sub, later)
+            except Exception as e:  # nothing half applied: roll back and let Stripe send it again
+                self.store.data.update(kept)
+                try:
+                    self.store.save()  # an audit line may have saved part of the change: save the rollback
+                except Exception:
+                    log.exception("stripe event %s: the rollback was not saved", event.get("id"))
+                status = f"Stripe answered {e.status}" if isinstance(e, StripeError) else type(e).__name__
+                log.warning("stripe event %s not applied: %s", event.get("id"), status)
+                return JSONResponse({"detail": "not applied: send it again"}, status_code=500)
             at = stamp()
             events[event["id"]] = {"type": event.get("type"), "created": event.get("created"), "at": at,
                                    "result": result}
@@ -535,6 +596,7 @@ class Billing:
                 events.pop(event["id"], None)
                 log.exception("stripe event %s not saved", event.get("id"))
                 return JSONResponse({"detail": "not saved: send it again"}, status_code=500)
+        self.run(later)
         return JSONResponse({"received": True, "result": result})
 
     # Usage on the next invoice
@@ -550,16 +612,18 @@ class Billing:
         cents = round(searches * plan.get("searches_per_1k_cents", 0) / 1000)
         if not cents:
             raise HTTPException(400, f"no priced usage in {month}")
-        held = self.store.data["subscriptions"].setdefault(record["billing"]["subscription"], {})
-        if month in held.get("overage", {}):
-            raise HTTPException(409, f"{month} is already on an invoice")
+        with self.store.lock:
+            held = self.store.data["subscriptions"].setdefault(record["billing"]["subscription"], {})
+            if month in held.get("overage", {}):
+                raise HTTPException(409, f"{month} is already on an invoice")
         s = self.stripe()
         item = s.post("/invoiceitems", {
             "customer": held.get("customer") or self.customer(s, record["tenant"]),
             "subscription": record["billing"]["subscription"], "amount": cents, "currency": "usd",
             "description": f"{searches:,} searches, {month}"}, f"overage-{key}-{month}")
-        held.setdefault("overage", {})[month] = {"item": item["id"], "amount": cents, "searches": searches}
-        self.store.save()
+        with self.store.lock:
+            held.setdefault("overage", {})[month] = {"item": item["id"], "amount": cents, "searches": searches}
+            self.store.save()
         self.core.audit("billing.overage", key, f"{month} {cents} cents")
         return {"item": item["id"], "amount": cents, "searches": searches, "month": month}
 
@@ -584,7 +648,15 @@ def mount(app: FastAPI, core: Core) -> None:
 
     @app.post("/api/public/stripe/webhook")
     async def stripe_webhook(request: Request):
-        payload = await request.body()
+        size = request.headers.get("content-length") or "0"
+        if not size.isdigit() or int(size) > WEBHOOK_BYTES:
+            return JSONResponse({"detail": "the event is too large"}, status_code=413)
+        payload = bytearray()
+        async for chunk in request.stream():
+            payload += chunk
+            if len(payload) > WEBHOOK_BYTES:
+                return JSONResponse({"detail": "the event is too large"}, status_code=413)
+        payload = bytes(payload)
         return await run_in_threadpool(billing.receive, payload, request.headers.get("stripe-signature", ""))
 
     @app.get("/api/billing/stripe")
