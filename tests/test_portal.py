@@ -47,7 +47,7 @@ def test_checkout_rules(world):
     ada = world.client()
     reply = ada.post("/api/account/orgs/main:b-research/checkout", json={"plan_id": "pro"})
     assert reply.status_code == 403
-    assert reply.json()["detail"] == "only the owner of this organization manages its billing"
+    assert reply.json()["detail"] == "Only the owner manages billing."
     world.store.data["plans"]["basic"]["enabled"] = False
     assert ada.post("/api/account/orgs/main:a-dev/checkout", json={"plan_id": "basic"}).json()["detail"] \
         == "this plan is not offered"
@@ -200,3 +200,37 @@ def test_the_portal_lists_only_visible_organizations(world):
     ada = world.client()
     assert keys(ada.get("/api/account").json()) == ["main:a-dev", "main:b-research"]
     assert ada.get(f"/api/account/orgs/main:{ADA_TOP}").status_code == 404
+
+
+def test_only_the_owner_of_the_tenant_bills_even_when_a_gateway_says_owner(world):
+    uid = gateway_uid(IDP, ADA["sub"])
+    for m in world.gw.people[uid]["memberships"]:
+        if m["org_id"] == "b-research":
+            m["relation"] = "owner"  # Bob's tenant: Ada owns none of it
+    ada = world.client()
+    research = next(o for o in ada.get("/api/account").json()["orgs"] if o["org_id"] == "b-research")
+    assert research["relation"] == "member" and research["billing"]["owner_name"] == BOB["name"]
+    for reply in (ada.post("/api/account/orgs/main:b-research/checkout", json={"plan_id": "pro"}),
+                  ada.post("/api/account/orgs/main:b-research/change", json={"plan_id": "pro"}),
+                  ada.post("/api/account/portal", json={"org": "main:b-research"}),
+                  ada.get("/api/account/invoices", params={"org": "main:b-research"})):
+        assert reply.status_code == 403 and reply.json()["detail"] == "Only the owner manages billing."
+
+
+def test_the_billing_selector_lists_owned_organizations_only(world):
+    world.store.data["orgs"][f"main:{ADA_TOP}"] |= {"hidden": True, "kind": "root"}
+    orgs = world.client().get("/api/account").json()["orgs"]
+    assert sorted(o["key"] for o in orgs if o["relation"] == "owner") == ["main:a-dev"]
+    assert world.client().get("/api/account/invoices", params={"org": "main:a-dev"}).status_code == 200
+
+
+def test_a_member_who_owns_nothing_gets_no_billing(world):
+    uid = gateway_uid(IDP, ADA["sub"])
+    world.gw.people[uid]["memberships"] = [m for m in world.gw.people[uid]["memberships"]
+                                           if m["org_id"] == "b-research"]
+    world.store.data["tenants"][ADA_TOP]["owner"] = {"sub": "someone-else", "iss": IDP}
+    world.gw.people[uid]["home"] = None
+    ada = world.client()
+    assert [o["relation"] for o in ada.get("/api/account").json()["orgs"]] == ["member"]
+    assert ada.post("/api/account/portal", json={}).status_code == 403
+    assert ada.get("/api/account/invoices").status_code == 403

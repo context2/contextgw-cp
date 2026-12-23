@@ -29,7 +29,7 @@ LABELS = LIMIT_NAMES
 FEATURES = {"intelligence": "Intelligence", "memory": "Memory"}
 USAGE = ("requests", "searches", "reads", "writes", "context_tokens", "intelligence_calls")
 NOT_FOUND = "organization not found"
-OWNER_ONLY = "only the owner of this organization manages its billing"
+OWNER_ONLY = "Only the owner manages billing."
 
 
 class PlanPick(BaseModel):
@@ -39,6 +39,7 @@ class PlanPick(BaseModel):
 
 class PortalBody(BaseModel):
     return_to: str = Field("/account/billing", pattern=r"^/account(/[A-Za-z0-9/:?=&._-]*)?$")
+    org: str | None = Field(None, max_length=120)  # the organization picked on the billing page
 
 
 class DeleteBody(BaseModel):
@@ -118,6 +119,9 @@ def mount(app: FastAPI, core: Core) -> None:
             invitations += len(found.get("invites") or [])
             if (home := found.get("home")) and home in store.data["tenants"] and home not in homes:
                 homes.append(home)
+        for key, how in orgs.items():  # only the owner of the tenant bills: anyone else is a member there
+            if how["relation"] == "owner" and store.data["orgs"][key]["tenant"] not in homes:
+                how["relation"] = "member"
         out = {"orgs": orgs, "homes": homes, "uid": uid, "invitations": invitations}
         cache[user["uid"]] = (time.monotonic(), out)
         return out
@@ -174,7 +178,8 @@ def mount(app: FastAPI, core: Core) -> None:
             "status": record["status"], "plan": plan_card(record["plan_id"]),
             "offered": billing().offered(record["plan_id"]),
             "billing": {"status": state.get("status") or "none", "renews_at": state.get("renews_at"),
-                        "cancel_at": state.get("cancel_at"), "manager_email": masked(tenant.get("email"))},
+                        "cancel_at": state.get("cancel_at"), "manager_email": masked(tenant.get("email")),
+                        "owner_name": (tenant.get("owner") or {}).get("name")},
             "usage_hint": {"spaces": [gauges.get("spaces"), limits.get("spaces")],
                            "documents": [gauges.get("documents"), limits.get("documents")],
                            "searches_today": [today_used(record)["searches"], limits.get("searches_per_day")]},
@@ -284,15 +289,21 @@ def mount(app: FastAPI, core: Core) -> None:
     def account_portal(request: Request, body: PortalBody | None = None):
         user = person(request)
         found = scope(user)
-        tenants = {store.data["orgs"][k]["tenant"] for k in owned(found)}
+        picked = (body or PortalBody()).org
+        if picked is not None and picked not in owned(found):
+            raise HTTPException(403, OWNER_ONLY)
+        tenants = {store.data["orgs"][k]["tenant"] for k in ([picked] if picked else owned(found))}
         if not tenants:
             raise HTTPException(403, OWNER_ONLY)
         tid = next((t for t in found["homes"] if t in tenants), None) or min(tenants)
         return billing().portal(tid, (body or PortalBody()).return_to)
 
     @app.get("/api/account/invoices")
-    def account_invoices(request: Request):
-        return {"invoices": invoices_for(owned(scope(person(request))))}
+    def account_invoices(request: Request, org: str | None = None):
+        mine = owned(scope(person(request)))
+        if not mine or (org is not None and org not in mine):
+            raise HTTPException(403, OWNER_ONLY)
+        return {"invoices": invoices_for({org} if org else mine)}
 
     @app.delete("/api/account")
     def delete_account(request: Request, body: DeleteBody):

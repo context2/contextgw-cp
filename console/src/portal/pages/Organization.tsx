@@ -57,7 +57,7 @@ export default function Organization({ id }: { id?: string }) {
   const owner = data?.relation === 'owner';
   const tabs = [
     { id: 'overview', label: 'Overview' }, { id: 'usage', label: 'Usage' }, { id: 'members', label: 'Members' },
-    ...(owner ? [{ id: 'billing', label: 'Billing' }] : [])];
+    { id: 'billing', label: 'Billing' }];
   const [tab, setTab] = useTab(tabs);
   if (session && id) {
     return <Page title="Organization"><Returning id={id} session={session} onDone={() => { setSession(null); reload(); }} /></Page>;
@@ -93,7 +93,8 @@ export default function Organization({ id }: { id?: string }) {
       tabs={<PageTabs id="org" tabs={tabs} value={tab} onChange={setTab} />}>
       <TabPanel id="org" value={tab}>
         {tab === 'overview' && (
-          <Section title="Plan" description={`${data.plan.name} · ${price(data.plan.price, data.plan.currency)}`}
+          <Section title="Plan"
+            description={owner ? `${data.plan.name} · ${price(data.plan.price, data.plan.currency)}` : data.plan.name}
             actions={owner && account.billing.enabled && (
               <Button onClick={() => go('plans', `?org=${data.key}`)}>Change plan</Button>
             )}>
@@ -116,11 +117,19 @@ export default function Organization({ id }: { id?: string }) {
                 rowKey={(m) => `${m.email}|${m.role}`} />}
           </Section>
         )}
+        {tab === 'billing' && !owner && (
+          <Section title="Billing">
+            <Text size="sm" c="dimmed">
+              Only the owner manages billing.{data.billing.owner_name ? ` Ask ${data.billing.owner_name}.` : ''}
+            </Text>
+          </Section>
+        )}
         {tab === 'billing' && owner && (
           <Section title="Invoices" description="Every payment made for this organization."
             actions={account.billing.enabled && (
               <ActionButton variant="default"
-                onClick={() => notify(openBilling(`/account/orgs/${data.key}?tab=billing`), 'Opening billing')}>
+                onClick={() => notify(openBilling(`/account/orgs/${data.key}?tab=billing`, data.key),
+                  'Opening billing')}>
                 Manage billing
               </ActionButton>
             )}>

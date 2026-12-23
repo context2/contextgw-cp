@@ -67,8 +67,8 @@ export function TestBanner() {
   return <Alert color="yellow" variant="light" title="Payments are in test mode.">No real card is charged.</Alert>;
 }
 
-export async function openBilling(returnTo = '/account/billing') {
-  const { url } = await api<{ url: string }>('/account/portal', 'POST', { return_to: returnTo });
+export async function openBilling(returnTo = '/account/billing', org?: string) {
+  const { url } = await api<{ url: string }>('/account/portal', 'POST', { return_to: returnTo, ...(org ? { org } : {}) });
   window.location.assign(url);
 }
 

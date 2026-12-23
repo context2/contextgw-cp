@@ -3,7 +3,8 @@ export interface PlanRef { id: string; name: string; price: number; currency: st
 export interface OrgCard {
   key: string; org_id: string; name: string; tenant: string; relation: 'owner' | 'member'; role: string;
   status: string; plan: PlanRef; offered: boolean;
-  billing: { status: string; renews_at: string | null; cancel_at: string | null; manager_email: string | null };
+  billing: { status: string; renews_at: string | null; cancel_at: string | null; manager_email: string | null;
+    owner_name?: string | null };
   usage_hint: Record<string, [number | null, number | null]>;
 }
 export interface Account {
