@@ -5,7 +5,7 @@ import { type Agent, type Agents as Data, type Gateway, useApi } from '../api';
 import { ExternalLink } from '../icons';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, Summary, TimeAgo, useGo, useListing } from '../ui';
 import { Filter } from '../ui/Filter';
-import { Loading } from '../ui/Loading';
+import { TableLoading } from '../ui/Loading';
 import { Orb } from '../ui/Orb';
 import { StatusBadge, type Tone } from '../ui/status';
 
@@ -57,7 +57,7 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
     { key: 'tokens', title: 'Tokens', align: 'right', render: (a) => <span className="tabular">{a.tokens_active ?? '—'}</span> },
   ];
   if (view.error) return <ErrorBlock error={view.error} />;
-  if (!view.data) return <Loading compact />;
+  if (!view.data) return <TableLoading />;
   return (
     <Stack gap={12}>
       <SourceNotices data={view.data} />

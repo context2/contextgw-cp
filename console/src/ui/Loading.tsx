@@ -1,5 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The loading mark: the classic | / - \ spinner. One size and one place everywhere, in the middle of whatever is loading.
+import { Skeleton } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
 const FRAMES = '|/-\\';
@@ -7,7 +8,8 @@ const FRAMES = '|/-\\';
 // Every spinner on screen shows the same frame at the same moment, whenever it appeared
 const frameAt = (step: number) => Math.floor(performance.now() / step) % FRAMES.length;
 
-export function Loading({ compact = false }: { compact?: boolean }) {  // compact: inside a card or a table, so no tall area around it
+// compact: inside a card or a section, so no tall area around it; label: a few words under the spinner
+export function Loading({ compact = false, label }: { compact?: boolean; label?: string }) {
   const [frame, setFrame] = useState(() => frameAt(100));
   useEffect(() => {
     const step = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 100;  // slower, never frozen
@@ -15,8 +17,28 @@ export function Loading({ compact = false }: { compact?: boolean }) {  // compac
     return () => window.clearInterval(timer);
   }, []);
   return (
-    <div className="loading" data-compact={compact || undefined} role="status" aria-label="Loading">
+    <div className="loading" data-compact={compact || undefined} role="status" aria-label={label ?? 'Loading'}>
       <span className="spinner" aria-hidden="true">{FRAMES[frame]}</span>
+      {label && <span className="loading-label">{label}</span>}
+    </div>
+  );
+}
+
+// A page whose header is not known yet: the spinner fills the content area under the top bar
+export function PageLoading() {
+  return <div className="page" aria-busy="true"><Loading /></div>;
+}
+
+// Before the app knows who is signed in: one centred mark with the product name, the same as index.html draws
+export function BootLoading() {
+  return <div className="boot" aria-busy="true"><Loading label="Context Gateway Control" /></div>;
+}
+
+// A table or list that is loading: rows of the same height hold its place, so nothing jumps when it arrives
+export function TableLoading({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="table-loading" role="status" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => <Skeleton key={i} height={20} radius="sm" width={`${92 - (i % 3) * 14}%`} />)}
     </div>
   );
 }

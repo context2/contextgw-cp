@@ -3,8 +3,8 @@ import { Button, Group, NumberInput, Select, Switch, TagsInput, Text, TextInput,
 import { type SyntheticEvent, useEffect, useState } from 'react';
 import { type Catalog, type Org, type Plan, api, useApi } from '../api';
 import { Plus, RefreshCw, Trash } from '../icons';
-import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, FormGrid, Page, Section, notify, useGo } from '../ui';
-import { Loading } from '../ui/Loading';
+import { ActionButton, type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, FormGrid, Page, Section, notify, useGo } from '../ui';
+import { PageLoading } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
 import { HANDLE, label, money } from './shared';
 
@@ -92,7 +92,7 @@ function Editor({ id, plan, catalog, isNew, onSaved }: { id: string; plan: Plan;
       </div>
       <Group justify="flex-end" gap={8}>
         <Button variant="default" onClick={() => (isNew ? go('plans') : setDraft(plan))}>{isNew ? 'Cancel' : 'Reset'}</Button>
-        <Button disabled={!draft.name.trim() || (isNew && !HANDLE.test(handle))} onClick={save}>{isNew ? 'Create plan' : 'Save'}</Button>
+        <ActionButton disabled={!draft.name.trim() || (isNew && !HANDLE.test(handle))} onClick={save}>{isNew ? 'Create plan' : 'Save'}</ActionButton>
       </Group>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
@@ -107,7 +107,7 @@ export default function Plans({ id }: { id?: string }) {
   const orgs = useApi<{ orgs: Org[] }>('/orgs');
   const stripe = useApi<Stripe>('/billing/stripe');
   if (view.error) return <Page title="Plans"><ErrorBlock error={view.error} /></Page>;
-  if (!view.data) return <Page title=""><Loading compact /></Page>;
+  if (!view.data) return <PageLoading />;
   const catalog = view.data;
   if (id === 'new') return <Editor id="" plan={{ ...BLANK, models: { embedder: catalog.models.embedder[0], reranker: catalog.models.reranker[0] } }} catalog={catalog} isNew onSaved={(h) => go('plans', h)} />;
   if (id && catalog.plans[id]) return <Editor key={id} id={id} plan={catalog.plans[id]} catalog={catalog} isNew={false} onSaved={view.refresh} />;
@@ -115,7 +115,7 @@ export default function Plans({ id }: { id?: string }) {
   const rows: Row[] = Object.entries(catalog.plans).map(([pid, plan]) => ({ id: pid, plan, subscribers: used(pid) }))
     .sort((a, b) => a.plan.order - b.plan.order);
   const flip = async (r: Row, field: 'enabled' | 'public', value: boolean) => {
-    if (await notify(api(`/plans/${r.id}`, 'PUT', { ...r.plan, [field]: value }), `${r.plan.name} ${field === 'enabled' ? (value ? 'enabled' : 'disabled') : value ? 'shown' : 'hidden'}`)) view.refresh();
+    if (await notify(api(`/plans/${r.id}`, 'PUT', { ...r.plan, [field]: value }), `${r.plan.name} ${field === 'enabled' ? (value ? 'enabled' : 'disabled') : value ? 'shown' : 'hidden'}`, 'Saving\u2026')) view.refresh();
   };
   const sync = async () => { if (await notify(api('/billing/stripe/sync', 'POST'), 'Plans synced with Stripe')) stripe.reload(); };
   const synced = (r: Row) => {
@@ -135,7 +135,7 @@ export default function Plans({ id }: { id?: string }) {
     <Page title="Plans" description="What each plan costs and allows."
       actions={(
         <>
-          <Button variant="default" leftSection={<RefreshCw size={14} />} onClick={sync}>Sync with Stripe</Button>
+          <ActionButton variant="default" leftSection={<RefreshCw size={14} />} onClick={sync}>Sync with Stripe</ActionButton>
           <Button leftSection={<Plus size={14} />} onClick={() => go('plans', 'new')}>New plan</Button>
         </>
       )}>

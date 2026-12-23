@@ -2,7 +2,7 @@
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { session } from './api';
 import { BASE, Navigation, SectionContext, routeHref } from './ui/context';
-import { Loading } from './ui/Loading';
+import { BootLoading, PageLoading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
 import { AccountMenu, Brand, MobileMenu, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
 import { Toaster } from './ui/Toaster';
@@ -63,9 +63,9 @@ export default function App() {
     if (signup) return;
     void session.load().then(() => setState('in'), () => undefined);
   }, [signup]);
-  if (signup) return <Suspense fallback={null}><Signup /><Toaster /></Suspense>;
-  if (state !== 'in') return null;
-  if (session.claims().role === 'customer') return <Suspense fallback={null}><PortalApp /><Toaster /></Suspense>;
+  if (signup) return <Suspense fallback={<BootLoading />}><Signup /><Toaster /></Suspense>;
+  if (state !== 'in') return <BootLoading />;
+  if (session.claims().role === 'customer') return <Suspense fallback={<BootLoading />}><PortalApp /><Toaster /></Suspense>;
   return <><Console /><Toaster /></>;
 }
 
@@ -116,7 +116,7 @@ function Console() {
           {!small && <Sidebar groups={GROUPS} pages={nav} active={active} wide={rail.wide} onGo={go} />}
           <main className="main">
             <SectionContext.Provider value={entry.label}>
-              <Suspense fallback={<div className="page" aria-busy="true"><Loading /></div>}>
+              <Suspense fallback={<PageLoading />}>
                 <Current key={`${route.page}/${route.id ?? ''}`} id={route.id} />
               </Suspense>
             </SectionContext.Provider>

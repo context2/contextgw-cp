@@ -78,6 +78,12 @@
 /* While a page's code loads, the spinner takes the whole content area and sits in its middle */
 .page[aria-busy='true'] { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100%; padding-block: 0; }
 .page[aria-busy='true'] > .loading { flex: 1; min-height: 0; }
+.loading-label { margin-left: 14px; font-size: 14px; font-weight: 600; color: var(--app-title); }
+/* The first load: the whole window, before any shell is drawn */
+.boot { display: flex; min-height: 100vh; min-height: 100dvh; align-items: center; justify-content: center; }
+.boot > .loading { min-height: 0; }
+/* A table loading: rows the height of real rows, under the toolbar */
+.table-loading { display: grid; gap: 22px; padding: 18px 16px; min-height: 220px; align-content: start; }
 
 /* One surface for every card: Mantine's own cards and panels take the console's card colour, so Summary, charts and lists match */
 .page .mantine-Card-root, .page .mantine-Paper-root { background-color: var(--card-bg); }

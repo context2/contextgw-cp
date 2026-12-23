@@ -49,7 +49,7 @@ export default function Tenant({ id }: { id?: string }) {
     <Page title={top?.name ?? ''} crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: top?.name ?? '' }]}
       description={top ? `On ${top.gateway}. Organizations, usage and access.` : undefined}
       actions={<Button leftSection={<Plus size={14} />} onClick={() => go('organization', `${id}/new`)}>Add organization</Button>}>
-      {orgs.error ? <ErrorBlock error={orgs.error} /> : !orgs.data ? <Loading compact /> : (
+      {orgs.error ? <ErrorBlock error={orgs.error} /> : !orgs.data ? <Loading /> : (
         <>
           <Summary items={[
             { label: 'Plans', info: 'Each organization has its own plan.', value: tenant?.plans || '—' },

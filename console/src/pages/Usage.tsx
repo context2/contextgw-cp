@@ -2,7 +2,7 @@
 import { Button } from '@mantine/core';
 import { useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, useGo, useListing } from '../ui';
-import { Loading } from '../ui/Loading';
+import { TableLoading } from '../ui/Loading';
 import { num } from './shared';
 
 interface Row { gateway: string; org: string; day: string; counts: Record<string, number> }
@@ -29,7 +29,7 @@ export default function Usage() {
   ];
   return (
     <Page title="Usage" description="Daily counts from every gateway. No content.">
-      {view.error ? <ErrorBlock error={view.error} /> : view.loading && !view.data ? <Loading compact /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <TableLoading /> : (
         <ListShell state={{ loading: false, count: rows.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
           placeholder="Search by organization or day" empty={{ art: 'traces', title: 'No usage yet', description: 'Usage appears after first calls.',
             action: <Button variant="default" onClick={() => go('gateways')}>View gateways</Button> }}>

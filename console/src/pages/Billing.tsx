@@ -31,7 +31,7 @@ function Tenant({ id }: { id: string }) {
   return (
     <Page title={row?.name ?? ''} crumbs={[{ label: 'Billing', to: ['billing'] }, { label: row?.name ?? '' }]}
       description={d ? `Invoice preview for ${d.month}.` : undefined}>
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading compact /> : !row ? <ErrorBlock error={`There is no tenant called ${id}.`} /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : !row ? <ErrorBlock error={`There is no tenant called ${id}.`} /> : (
         <>
           <Summary perRow={3} items={[
             { label: 'Plan', info: 'The tenant’s plan.', value: row.plan },
@@ -81,7 +81,7 @@ export default function Billing({ id }: { id?: string }) {
   const live = rows.filter((o) => ['active', 'past_due'].includes(o.billing.status ?? ''));
   return (
     <Page title="Billing" description="Subscriptions and invoices of every organization.">
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading compact /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : (
         <>
           <Summary perRow={3} items={[
             { label: 'Subscribed', info: 'Organizations with a live subscription.', value: live.length },

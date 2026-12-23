@@ -136,7 +136,7 @@ function Modules({ gateway }: { gateway: string }) {
   };
 
   if (view.error) return <ErrorBlock error={view.error} />;
-  if (!d) return <Loading compact />;
+  if (!d) return <Loading />;
   if (d.error) {
     return (
       <Alert color="yellow" variant="light" title="This gateway cannot manage modules yet">
@@ -180,7 +180,7 @@ export default function Plugins({ id }: { id?: string }) {
           data={list.map((g) => ({ value: g.gateway_id, label: `${g.name} (${g.gateway_id})` }))} onChange={(v) => v && go('plugins', v)} />
       )}>
       {gateways.error ? <ErrorBlock error={gateways.error} />
-        : !gateways.data ? <Loading compact />
+        : !gateways.data ? <Loading />
           : !current ? <EmptyBlock art="marketplace" title="No gateways yet" description="Register a gateway first."
             action={<Button onClick={() => go('gateways', 'new')}>Register gateway</Button>} />
             : <Modules key={current} gateway={current} />}

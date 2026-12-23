@@ -1,13 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import {
-  ActionIcon, Alert, Badge, Button, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
+  ActionIcon, Alert, Badge, Button, type ButtonProps, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
 } from '@mantine/core';
 import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Copy, EMPTY_ICON, Info, Search } from './icons';
 import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
 import { type ToastOptions, notice, updateToast } from './ui/notices';
-import { Loading } from './ui/Loading';
+import { TableLoading } from './ui/Loading';
 
 export const useGo = () => useContext(Navigation);
 
@@ -244,7 +244,7 @@ export function ListShell(props: {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
   if (error) body = <ErrorBlock error={error} />;
-  else if (loading) body = <Loading />;
+  else if (loading) body = <TableLoading />;
   else if (count === 0) body = <EmptyBlock {...props.empty} />;
   else if (filtered === 0) {
     body = <EmptyBlock art="noMatches" title="No matches" description="Try another search or filter."
@@ -382,10 +382,11 @@ export const matches = (search: string, ...fields: (string | null | undefined)[]
 /** The console's one message for the result of an action: a toast, kept in the bell. */
 export const toast = (kind: 'success' | 'error' | 'warning' | 'info', text: string, title?: string) => { notice({ kind, text, title }); };
 
-/** Run an action and say how it went. One that takes more than a moment shows a loading toast that turns into the result. */
-export async function notify<T>(work: Promise<T>, success: string, loadingText = 'Working\u2026'): Promise<T | undefined> {
+/** Run an action and say how it went. A button shows its own spinner; a switch passes loadingText for a toast when slow. */
+export async function notify<T>(work: Promise<T>, success: string, loadingText?: string): Promise<T | undefined> {
   let pending: string | undefined;
-  const slow = window.setTimeout(() => { pending = notice({ kind: 'loading', text: loadingText, quiet: true }); }, 700);
+  const slow = loadingText === undefined ? undefined
+    : window.setTimeout(() => { pending = notice({ kind: 'loading', text: loadingText, quiet: true }); }, 700);
   const settle = (o: ToastOptions) => { window.clearTimeout(slow); if (pending) updateToast(pending, o); else notice(o); };
   try {
     const result = await work;
@@ -394,6 +395,16 @@ export async function notify<T>(work: Promise<T>, success: string, loadingText =
   } catch (e) {
     settle({ kind: 'error', text: (e as Error).message });
   }
+}
+
+/** A button whose action takes a while: its spinner sits inside it until the action ends. */
+export function ActionButton({ onClick, ...props }: Omit<ButtonProps, 'onClick'> & { onClick: () => Promise<unknown>; children: ReactNode }) {
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try { await onClick(); } finally { setBusy(false); }
+  };
+  return <Button {...props} loading={busy || props.loading} onClick={() => void run()} />;
 }
 
 export function relativeTime(iso?: string | null): string {

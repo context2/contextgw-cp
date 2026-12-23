@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, Loader, Progress, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Button, Group, Progress, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { api, useApi } from '../../api';
 import { type Column, DataTable, EmptyBlock, ErrorBlock, Page, Section, Summary, toast, useGo } from '../../ui';
-import { Loading } from '../../ui/Loading';
+import { Loading, PageLoading } from '../../ui/Loading';
 import { BillingStatus, InvoiceTable, OpenConsole, Relation, count, date, price, useAccount } from '../shared';
 import type { Member, OrgCard, OrgDetail } from '../types';
 
@@ -22,7 +22,7 @@ function Returning({ id, session, onDone }: { id: string; session: string; onDon
     }, (e: Error) => setError(e.message));
   }, [id, session, onDone]);
   if (error) return <ErrorBlock error={error} />;
-  return <Group gap="sm" py={40} justify="center"><Loader size="sm" /><Text size="sm">Updating your plan…</Text></Group>;
+  return <Loading label="Updating your plan…" />;
 }
 
 function Gauges({ org }: { org: OrgDetail }) {
@@ -48,12 +48,12 @@ export default function Organization({ id }: { id?: string }) {
   const go = useGo();
   const { account, reload } = useAccount();
   const [session, setSession] = useState(() => new URLSearchParams(window.location.search).get('checkout'));
-  const { data, error, loading, refresh } = useApi<OrgDetail>(session ? null : `/account/orgs/${encodeURIComponent(id ?? '')}`);
+  const { data, error, refresh } = useApi<OrgDetail>(session ? null : `/account/orgs/${encodeURIComponent(id ?? '')}`);
   if (session && id) {
     return <Page title="Organization"><Returning id={id} session={session} onDone={() => { setSession(null); reload(); }} /></Page>;
   }
   if (error) return <Page title="Organization"><ErrorBlock error={error} /><Button variant="default" onClick={() => go('overview')}>Back to Overview</Button></Page>;
-  if (loading || !data) return <Page title=""><Loading /></Page>;
+  if (!data) return <PageLoading />;
   const owner = data.relation === 'owner';
   const members: Column<Member>[] = [
     { key: 'name', title: 'Name', render: (m) => m.name || m.email || '—' },

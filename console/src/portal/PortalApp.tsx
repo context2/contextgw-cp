@@ -5,7 +5,7 @@ import { session, useApi } from '../api';
 import { ChevronDown, ExternalLink, LogOut } from '../icons';
 import { EmptyBlock, ErrorBlock } from '../ui';
 import { Navigation, SectionContext } from '../ui/context';
-import { Loading } from '../ui/Loading';
+import { BootLoading, PageLoading } from '../ui/Loading';
 import { Logo } from '../ui/Logo';
 import { Orb } from '../ui/Orb';
 import { RailGradient, RailIcon } from '../ui/RailIcon';
@@ -108,7 +108,7 @@ export default function PortalApp() {
   const entry = PAGES.find((p) => p.id === route.page) ?? PAGES[0];
   const active = route.page === 'org' ? 'organizations' : route.page;
   const context = useMemo(() => (data ? { account: data, reload: refresh } : null), [data, refresh]);
-  if (loading && !data) return <div className="page" aria-busy="true"><Loading /></div>;
+  if (loading && !data) return <BootLoading />;
   if (error || !context) return <div className="page"><ErrorBlock error={error ?? 'The account did not load.'} /></div>;
   const Current = entry.page;
   const ready = context.account.tenant.status === 'ready' || context.account.orgs.length > 0;
@@ -130,7 +130,7 @@ export default function PortalApp() {
             {!small && <Sidebar groups={GROUPS} pages={nav} active={active} wide={rail.wide} onGo={go} />}
             <main className="main">
               <SectionContext.Provider value={entry.label}>
-                <Suspense fallback={<div className="page" aria-busy="true"><Loading /></div>}>
+                <Suspense fallback={<PageLoading />}>
                   {ready || route.page === 'profile' ? <Current key={`${route.page}/${route.id ?? ''}`} id={route.id} /> : (
                     <div className="page">
                       <EmptyBlock art="orgs" title="Almost ready" description="Open the console to finish." action={<OpenConsole variant="filled" />} />

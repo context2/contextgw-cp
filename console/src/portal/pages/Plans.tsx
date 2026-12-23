@@ -26,14 +26,14 @@ function action(org: OrgCard | undefined, plan: CustomerPlan) {
 
 export default function Plans() {
   const { account } = useAccount();
-  const { data, error, loading } = useApi<{ plans: CustomerPlan[] }>('/account/plans');
+  const { data, error } = useApi<{ plans: CustomerPlan[] }>('/account/plans');
   const owned = account.orgs.filter((o) => o.relation === 'owner');
   const wanted = new URLSearchParams(window.location.search).get('org');
   const [key, setKey] = useState(() => (owned.some((o) => o.key === wanted) ? wanted : owned[0]?.key) ?? null);
   const [busy, setBusy] = useState('');
   const org = owned.find((o) => o.key === key);
   if (error) return <Page title="Plans"><ErrorBlock error={error} /></Page>;
-  if (loading || !data) return <Page title="Plans"><Loading /></Page>;
+  if (!data) return <Page title="Plans"><Loading /></Page>;
   const pick = async (plan: CustomerPlan, path: string) => {
     setBusy(plan.id);
     const out = await notify(api<{ url: string }>(`/account/orgs/${encodeURIComponent(org!.key)}/${path}`, 'POST',

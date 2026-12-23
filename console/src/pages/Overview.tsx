@@ -28,7 +28,7 @@ export default function Overview() {
   const a = agents.data;
   return (
     <Page title="Overview" description="Every gateway, tenant and organization.">
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading compact /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : (
         <>
           <Summary items={[
             { label: 'Gateways', info: 'Deployments this control plane signs calls to.', value: d.gateways.length },

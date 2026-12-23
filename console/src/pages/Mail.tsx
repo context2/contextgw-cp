@@ -32,7 +32,7 @@ function Template({ id }: { id: string }) {
     <Page title={d?.name ?? ''} crumbs={[{ label: 'Mail', to: ['mail'] }, { label: d?.name ?? '' }]}
       description={d ? `Subject: ${d.subject}. Sample data fills the preview.` : undefined}
       actions={<SegmentedControl value={as} onChange={setAs} data={[{ value: 'preview', label: 'Preview' }, { value: 'text', label: 'Plain text' }]} />}>
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading compact /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : (
         <>
           <Section title="Message">
             {as === 'preview' ? (
@@ -78,7 +78,7 @@ export default function Mail({ id }: { id?: string }) {
   ];
   return (
     <Page title="Mail" description="Every message the control plane sends.">
-      {status.error ? <ErrorBlock error={status.error} /> : !s ? <Loading compact /> : (
+      {status.error ? <ErrorBlock error={status.error} /> : !s ? <Loading /> : (
         <>
           {!s.configured && (
             <Alert color="yellow" variant="light" title="Mail is not set up">

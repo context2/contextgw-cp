@@ -3,8 +3,8 @@ import { Button, Group, NumberInput, SegmentedControl, Select, Text, TextInput }
 import { useEffect, useState } from 'react';
 import { type Catalog, type OrgDetail, api, useApi } from '../api';
 import { Lock, Play, Trash } from '../icons';
-import { CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, FormGrid, Page, Section, Summary, notify, useGo } from '../ui';
-import { Loading } from '../ui/Loading';
+import { ActionButton, CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, FormGrid, Page, Section, Summary, notify, useGo } from '../ui';
+import { PageLoading } from '../ui/Loading';
 import { Gauge, HANDLE, label, statusOf } from './shared';
 
 const key = (o: { gateway: string; org_id: string }) => `${o.gateway}:${o.org_id}`;
@@ -68,7 +68,7 @@ function Overrides({ org, onSaved }: { org: OrgDetail; onSaved: () => void }) {
       {[['intelligence', 'Intelligence'] as [string, string], ...Object.entries(info.data?.labels ?? {})].map(([k, name]) => (
         <Group key={k} justify="space-between" wrap="nowrap"><Text size="sm">{name}</Text>{choice(k, name)}</Group>
       ))}
-      <Group justify="flex-end" mt="sm"><Button onClick={save}>Save overrides</Button></Group>
+      <Group justify="flex-end" mt="sm"><ActionButton onClick={save}>Save overrides</ActionButton></Group>
     </div>
   );
 }
@@ -109,9 +109,9 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
       description={`${org.org_id} on ${org.gateway}.`}
       actions={(
         <>
-          <Button variant="default" leftSection={org.status === 'active' ? <Lock size={14} /> : <Play size={14} />} onClick={flip}>
+          <ActionButton variant="default" leftSection={org.status === 'active' ? <Lock size={14} /> : <Play size={14} />} onClick={flip}>
             {org.status === 'active' ? 'Suspend' : 'Reactivate'}
-          </Button>
+          </ActionButton>
           <Button variant="default" color="red" leftSection={<Trash size={14} />} onClick={remove}>Delete</Button>
         </>
       )}>
@@ -141,7 +141,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
               <NumberInput key={l} label={label(l)} min={0} value={limits[l] ?? ''} onChange={(v) => setLimits({ ...limits, [l]: v === '' ? '' : Number(v) })} />
             ))}
           </div>
-          <Group justify="flex-end" mt="md"><Button onClick={savePlan}>Save</Button></Group>
+          <Group justify="flex-end" mt="md"><ActionButton onClick={savePlan}>Save</ActionButton></Group>
         </Section>
         <Section split title="Access" description="A token for an administrator. Shown once.">
           <FormGrid>
@@ -150,7 +150,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
           </FormGrid>
           {token && <div style={{ marginTop: 16 }}><CodeBlock code={token} /></div>}
           <Group justify="flex-end" mt="md">
-            <Button disabled={!/^[A-Za-z0-9._@-]{1,128}$/.test(subject)} onClick={mint}>Mint a token</Button>
+            <ActionButton disabled={!/^[A-Za-z0-9._@-]{1,128}$/.test(subject)} onClick={mint}>Mint a token</ActionButton>
           </Group>
         </Section>
         <Section split title="Billing" description="Its subscription, as Stripe last said.">
@@ -179,7 +179,7 @@ export default function Organization({ id }: { id?: string }) {
   const catalog = useApi<Catalog>('/catalog');
   const found = orgs.data?.orgs.find((o) => o.org_id === org);
   if (orgs.error || catalog.error) return <Page title="Organization"><ErrorBlock error={(orgs.error ?? catalog.error) as string} /></Page>;
-  if (!orgs.data || !catalog.data) return <Page title=""><Loading compact /></Page>;
+  if (!orgs.data || !catalog.data) return <PageLoading />;
   if (org === 'new') return <Add tenant={tenant} orgs={orgs.data.orgs} />;
   if (!found) return <Page title="Organization"><ErrorBlock error={`There is no organization called ${org}.`} /></Page>;
   return <Edit key={key(found)} tenant={tenant} org={found} catalog={catalog.data} reload={orgs.refresh} />;

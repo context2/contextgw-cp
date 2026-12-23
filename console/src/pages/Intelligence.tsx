@@ -2,7 +2,7 @@
 import { Alert, Button, Group, NumberInput, Select, Switch, Table, Tabs, Text } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 import { type Catalog, type Org, api, useApi } from '../api';
-import { type Column, DataTable, EmptyBlock, ErrorBlock, Facts, ListShell, Page, Section, Summary, notify, useGo, useListing } from '../ui';
+import { ActionButton, type Column, DataTable, EmptyBlock, ErrorBlock, Facts, ListShell, Page, Section, Summary, notify, useGo, useListing } from '../ui';
 import { type Stack, StackedBars } from '../ui/Bars';
 import { Loading } from '../ui/Loading';
 import { money, num } from './shared';
@@ -81,12 +81,12 @@ function UsageTab({ data, catalog }: { data: Data; catalog: Catalog }) {
 function FeaturesTab({ data, catalog, reload }: { data: Data; catalog: Catalog; reload: () => void }) {
   const gateways = Object.entries(data.gateways).filter(([, g]) => g.available);
   const setGateway = async (gid: string, feature: string, on: boolean) => {
-    if (await notify(api(`/intelligence/${gid}/features`, 'PUT', { features: { [feature]: on } }), `${data.labels[feature]} ${on ? 'on' : 'off'} on ${gid}`)) reload();
+    if (await notify(api(`/intelligence/${gid}/features`, 'PUT', { features: { [feature]: on } }), `${data.labels[feature]} ${on ? 'on' : 'off'} on ${gid}`, 'Saving\u2026')) reload();
   };
   const setPlan = async (pid: string, feature: string, on: boolean) => {
     const plan = catalog.plans[pid];
     const features = { ...plan.features, intelligence_features: { ...(plan.features.intelligence_features ?? {}), [feature]: on } };
-    if (await notify(api(`/plans/${pid}`, 'PUT', { ...plan, features }), `${data.labels[feature]} ${on ? 'on' : 'off'} for ${plan.name}`)) reload();
+    if (await notify(api(`/plans/${pid}`, 'PUT', { ...plan, features }), `${data.labels[feature]} ${on ? 'on' : 'off'} for ${plan.name}`, 'Saving\u2026')) reload();
   };
   return (
     <Section title="Features" description="Gateway switches, then each plan's own.">
@@ -171,7 +171,7 @@ function Policies({ gid, g, reload }: { gid: string; g: GatewayIntel; reload: ()
             onChange={(v) => setDraft({ ...draft, [t]: v === '' ? '' : Number(v) })} />
         ))}
       </div>
-      <Group justify="flex-end" mt="md"><Button disabled={!Object.keys(draft).length} onClick={save}>Save</Button></Group>
+      <Group justify="flex-end" mt="md"><ActionButton disabled={!Object.keys(draft).length} onClick={save}>Save</ActionButton></Group>
     </Section>
   );
 }
@@ -192,7 +192,7 @@ export default function Intelligence({ id }: { id?: string }) {
   const live = d ? Object.entries(d.gateways) : [];
   return (
     <Page title="Intelligence" description="Provider use, switches and policies per plan." tabs={tabs}>
-      {error ? <ErrorBlock error={error} /> : !d || !catalog.data ? <Loading compact /> : (
+      {error ? <ErrorBlock error={error} /> : !d || !catalog.data ? <Loading /> : (
         <>
           {tab === 'usage' && <UsageTab data={d} catalog={catalog.data} />}
           {tab === 'features' && <FeaturesTab data={d} catalog={catalog.data} reload={reload} />}

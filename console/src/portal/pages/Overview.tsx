@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Group, Text } from '@mantine/core';
-import { EmptyBlock, Page, Panel, notify } from '../../ui';
+import { Alert, Group, Text } from '@mantine/core';
+import { ActionButton, EmptyBlock, Page, Panel, notify } from '../../ui';
 import { BillingStatus, OpenConsole, OrgTable, TestBanner, date, openBilling, price, useAccount } from '../shared';
 
 export default function Overview() {
@@ -16,7 +16,7 @@ export default function Overview() {
         <Alert color="red" variant="light" title="Payment failed. Update your card.">
           <Group justify="space-between">
             <Text size="sm">{failed.map((o) => o.name).join(', ')} keep their plan for now.</Text>
-            <Button color="red" onClick={() => void notify(openBilling('/account'), 'Opening billing')}>Update card</Button>
+            <ActionButton color="red" onClick={() => notify(openBilling('/account'), 'Opening billing')}>Update card</ActionButton>
           </Group>
         </Alert>
       )}
@@ -24,7 +24,7 @@ export default function Overview() {
         ? <EmptyBlock art="orgs" title="No organizations yet" description="Create one in the console." action={<OpenConsole variant="filled" />} />
         : <OrgTable orgs={account.orgs} />}
       {owned.length > 0 && (
-        <Panel title="Billing" aside={account.billing.enabled && <Button variant="default" onClick={() => void notify(openBilling('/account'), 'Opening billing')}>Manage billing</Button>}>
+        <Panel title="Billing" aside={account.billing.enabled && <ActionButton variant="default" onClick={() => notify(openBilling('/account'), 'Opening billing')}>Manage billing</ActionButton>}>
           {paid.length === 0 ? <Text size="sm" c="dimmed">Every organization is on the Free plan.</Text> : paid.map((o) => (
             <Group key={o.key} justify="space-between" py={4}>
               <Text size="sm">{o.name} · {o.plan.name} · {price(o.plan.price, o.plan.currency)}</Text>

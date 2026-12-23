@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { type Catalog, type Overview, type TenantRow, api, useApi } from '../api';
 import { Plus } from '../icons';
 import { type Column, DataTable, ErrorBlock, FormGrid, ListShell, Page, Section, notify, useGo, useListing } from '../ui';
-import { Loading } from '../ui/Loading';
+import { TableLoading } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
 import { Gauge, HANDLE, num, statusOf } from './shared';
 
@@ -75,7 +75,7 @@ export default function Tenants({ id }: { id?: string }) {
   return (
     <Page title="Tenants" description="Customers and their organizations."
       actions={<Button leftSection={<Plus size={14} />} onClick={() => go('tenants', 'new')}>New tenant</Button>}>
-      {view.error ? <ErrorBlock error={view.error} /> : view.loading && !view.data ? <Loading compact /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <TableLoading /> : (
         <ListShell state={{ loading: false, count: rows.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
           placeholder="Search tenants" empty={{ art: 'users', title: 'No tenants yet', description: 'They appear when people sign up.',
             action: <Button leftSection={<Plus size={14} />} onClick={() => go('tenants', 'new')}>New tenant</Button> }}>

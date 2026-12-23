@@ -3,7 +3,7 @@ import { Button, Group, Select, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useApi } from '../api';
 import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Summary, TimeAgo, useGo, useListing } from '../ui';
-import { Loading } from '../ui/Loading';
+import { TableLoading } from '../ui/Loading';
 import { Orb } from '../ui/Orb';
 import { StatusBadge } from '../ui/status';
 
@@ -46,7 +46,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
     { key: 'last', title: 'Last sign-in', sortable: true, render: (u) => <TimeAgo iso={u.last_login} /> },
   ];
   if (view.error) return <ErrorBlock error={view.error} />;
-  if (!view.data) return <Loading compact />;
+  if (!view.data) return <TableLoading />;
   if (!view.data.configured) {
     return <EmptyBlock art="users" title="Identity not connected" description="Set the ThunderID client first."
       action={<Button variant="default" component="a" href="https://github.com/context2/contextgw-cp#identity" target="_blank" rel="noreferrer">Read setup guide</Button>} />;

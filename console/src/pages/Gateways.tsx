@@ -3,7 +3,7 @@ import { Alert, Button, Checkbox, Group, PasswordInput, Text, TextInput } from '
 import { useEffect, useState } from 'react';
 import { type GatewayDetail, type Overview, api, useApi } from '../api';
 import { KeyRound, Plus } from '../icons';
-import { CodeBlock, Dialog, ErrorBlock, FormGrid, Page, Section, Summary, TimeAgo, notify, useGo } from '../ui';
+import { ActionButton, CodeBlock, Dialog, ErrorBlock, FormGrid, Page, Section, Summary, TimeAgo, notify, useGo } from '../ui';
 import { StatusBadge } from '../ui/status';
 import { Loading } from '../ui/Loading';
 import { HANDLE } from './shared';
@@ -108,10 +108,11 @@ function Detail({ gid }: { gid: string }) {
       description={g ? `${g.gateway_id} at ${g.url}.` : undefined}
       actions={g && (
         <>
-          {g.health.up && <Button variant="default" onClick={toggle}>{g.health.connected ? 'Disconnect' : 'Connect'}</Button>}
+          {g.health.up && <ActionButton variant="default" onClick={toggle}>{g.health.connected ? 'Disconnect' : 'Connect'}</ActionButton>}
           <Button variant="default" leftSection={<KeyRound size={14} />} onClick={() => setRotating(true)}>Rotate secret</Button>
         </>
       )}>
+      {!g && <Loading />}
       {g && (
         <>
           <Summary perRow={4} items={[
@@ -124,7 +125,7 @@ function Detail({ gid }: { gid: string }) {
             <Alert color="yellow" variant="light" title="Secret rotation pending">
               <Group justify="space-between" gap={8}>
                 <Text size="sm">The gateway still answers to the old secret.</Text>
-                <Button size="xs" variant="default" onClick={abandon}>Abandon rotation</Button>
+                <ActionButton size="xs" variant="default" onClick={abandon}>Abandon rotation</ActionButton>
               </Group>
             </Alert>
           )}
@@ -139,7 +140,7 @@ function Detail({ gid }: { gid: string }) {
               </FormGrid>
               <Group justify="flex-end" mt="md" gap={8}>
                 <Button variant="default" disabled={!changed} onClick={() => setDraft({ name: g.name, url: g.url, region: g.region })}>Reset</Button>
-                <Button disabled={!changed || !draft.name.trim() || !/^https?:\/\//.test(draft.url)} onClick={save}>Save</Button>
+                <ActionButton disabled={!changed || !draft.name.trim() || !/^https?:\/\//.test(draft.url)} onClick={save}>Save</ActionButton>
               </Group>
             </Section>
             <Section split title="Control secret" description="Signs every call to the gateway.">
@@ -162,7 +163,7 @@ export default function Gateways({ id }: { id?: string }) {
   return (
     <Page title="Gateways" description="Deployments this control plane manages."
       actions={<Button leftSection={<Plus size={14} />} onClick={() => go('gateways', 'new')}>Register gateway</Button>}>
-      {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading /> : (
         <Section><GatewayTable rows={view.data.gateways} /></Section>
       )}
     </Page>

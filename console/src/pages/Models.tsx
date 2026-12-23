@@ -101,7 +101,7 @@ export default function Models({ id }: { id?: string }) {
   );
   return (
     <Page title="Models" description="Models each organization uses, set here." tabs={tabs}>
-      {error ? <ErrorBlock error={error} /> : !catalog.data || !orgs.data ? <Loading compact /> : tab === 'organizations' ? (
+      {error ? <ErrorBlock error={error} /> : !catalog.data || !orgs.data ? <Loading /> : tab === 'organizations' ? (
         <Organizations orgs={orgs.data.orgs} />
       ) : (
         <>
