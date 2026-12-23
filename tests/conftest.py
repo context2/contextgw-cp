@@ -2,7 +2,7 @@
 import jwt
 import pytest
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.testclient import TestClient
 
 from cp.app import Settings, build_app
@@ -211,7 +211,7 @@ class FakeThunderID:
     def __init__(self, users: list[dict] | None = None):
         self.users, self.calls, self.tokens = users or [], [], 0
         self.agents: list[dict] = []
-        self.deny_agents = False
+        self.deny_agents, self.deny_writes, self.down = False, False, False  # down: every agent call answers 503
         self.app = FastAPI()
 
         @self.app.post("/oauth2/token")
@@ -242,14 +242,57 @@ class FakeThunderID:
                 raise HTTPException(404, "no such user")
             return found
 
+        def gate(authorization: str | None, write: bool = False) -> None:
+            if self.down:
+                raise HTTPException(503, "unavailable")
+            if not (authorization or "").startswith("Bearer access-"):
+                raise HTTPException(401, "no token")
+            if self.deny_agents or write and self.deny_writes:
+                raise HTTPException(403, "insufficient permissions")
+
         @self.app.get("/agents")
         def agents(limit: int = 30, offset: int = 0, include: str | None = None, includeAll: str | None = None,
-                   authorization: str | None = Header(None)):
+                   filter: str | None = None, authorization: str | None = Header(None)):
             self.calls.append(("agents", offset, limit, include, includeAll))
-            if self.deny_agents:
-                raise HTTPException(403, "insufficient permissions")
-            page = self.agents[offset:offset + limit]
-            return {"totalResults": len(self.agents), "startIndex": offset + 1, "count": len(page), "agents": page}
+            gate(authorization)
+            held = self.agents
+            if filter:  # only `name eq "..."`, as ThunderID's agent filter reads it
+                name = filter.split(" eq ", 1)[1].strip('"')
+                held = [a for a in held if (a.get("attributes") or {}).get("name") == name]
+            page = held[offset:offset + limit]
+            return {"totalResults": len(held), "startIndex": offset + 1, "count": len(page), "agents": page}
+
+        @self.app.post("/agents", status_code=201)
+        async def create(request: Request, authorization: str | None = Header(None)):
+            gate(authorization, write=True)
+            body = await request.json()
+            self.calls.append(("create", body))
+            attrs = body.get("attributes") or {}
+            if not body.get("type") or "name" not in attrs or set(attrs) - {"name", "modelProvider", "password"}:
+                raise HTTPException(400, "AGT-1015 schema validation failed")
+            if any((a.get("attributes") or {}).get("name") == attrs["name"] for a in self.agents):
+                raise HTTPException(409, "AGT-1014 attribute conflict")
+            made = {"id": f"m{len(self.calls)}", "type": body["type"], "display": attrs["name"], "attributes": attrs,
+                    "description": body.get("description"), "ouId": body.get("ouId"), "status": {"value": "ACTIVE"}}
+            self.agents.append(made)
+            return made
+
+        @self.app.get("/agents/{agent_id}")
+        def one_agent(agent_id: str, authorization: str | None = Header(None)):
+            gate(authorization)
+            found = next((a for a in self.agents if a["id"] == agent_id), None)
+            if found is None:
+                raise HTTPException(404, "AGT-1006 agent not found")
+            return found
+
+        @self.app.delete("/agents/{agent_id}")
+        def delete_agent(agent_id: str, authorization: str | None = Header(None)):
+            gate(authorization, write=True)
+            self.calls.append(("delete", agent_id))
+            if not any(a["id"] == agent_id for a in self.agents):
+                raise HTTPException(404, "AGT-1006 agent not found")
+            self.agents = [a for a in self.agents if a["id"] != agent_id]
+            return Response(status_code=204)
 
         @self.app.get("/agent-types")
         def agent_types(authorization: str | None = Header(None)):

@@ -12,6 +12,7 @@ from cp.store import Store
 
 LOOKBACK_DAYS = 3  # re-read recent days: a replica's count for a day only ever grows
 Adopt = Callable[[str, list[dict]], None]
+Agents = Callable[[dict[str, list[dict]]], None]  # hears the registered agents of every gateway that answered
 
 
 def abilities(manifest: dict) -> dict:
@@ -32,7 +33,9 @@ def poll_once(
     only: list[str] | None = None,
     after: Callable[[], None] | None = None,
     adopt: Adopt | None = None,
+    agents: Agents | None = None,
 ) -> None:
+    reports: dict[str, list[dict]] = {}
     since = (datetime.now(UTC) - timedelta(days=LOOKBACK_DAYS)).strftime("%Y-%m-%d")
     for gid in only or list(store.data["gateways"]):
         now = datetime.now(UTC).isoformat(timespec="seconds")
@@ -52,9 +55,19 @@ def poll_once(
                         adopt(gid, g.call("GET", "/tenants")["tenants"])
                     except (GatewayError, KeyError, TypeError, ValueError) as e:
                         health["adopt_error"] = str(e)
+                if agents and manifest.get("agents_registered"):
+                    try:  # nor does a failed agent listing
+                        reports[gid] = list(g.call("GET", "/agents").get("registered") or [])
+                    except (GatewayError, AttributeError, TypeError, ValueError) as e:
+                        health["agents_error"] = str(e)
         except (GatewayError, ValueError) as e:
             health = {"up": False, "connected": False, "error": str(e), "at": now}
         store.data["health"][gid] = health
+    if agents:
+        try:  # the identity provider never stops a poll
+            agents(reports)
+        except Exception:
+            logging.getLogger("cp").exception("agent identity sync failed")
     store.save()
     if after:
         after()
@@ -62,14 +75,14 @@ def poll_once(
 
 def start(
     store: Store, gateway: Callable[[str], Gateway], every: int, after: Callable[[], None] | None = None,
-    adopt: Adopt | None = None,
+    adopt: Adopt | None = None, agents: Agents | None = None,
 ) -> threading.Event:
     stop = threading.Event()
 
     def loop() -> None:
         while True:
             try:
-                poll_once(store, gateway, after=after, adopt=adopt)
+                poll_once(store, gateway, after=after, adopt=adopt, agents=agents)
             except Exception:
                 logging.getLogger("cp").exception("usage poll failed")
             if stop.wait(every):

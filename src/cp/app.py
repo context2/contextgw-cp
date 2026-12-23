@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from cp import access, poller
+from cp import access, agentsync, poller
 from cp.auth import COOKIE, FLOW, Auth, verified_email
 from cp.billing import mount as mount_billing
 from cp.catalog import (
@@ -72,6 +72,10 @@ class Settings:
     idp_client_secret: str | None = None
     idp_resource: str | None = None  # the resource server the management token is for (ThunderID asks for one)
     idp_client: httpx.Client | None = None
+    idp_agent_sync: bool = True  # make a ThunderID agent for each agent a gateway issued tokens to
+    idp_agent_type: str = "default"  # the agent type those agents get
+    idp_agent_ou: str | None = None  # their organization unit; unset is ThunderID's system unit
+    idp_agent_project: str | None = None  # their project, where ThunderID requires one
     gateway_seed: dict | None = None  # a gateway to register at start: id, name, url, secret, region
     adopt_plan: str = DEFAULT_PLAN  # the plan a tenant that signed up on a gateway gets when it is adopted
     signup_plan: str = DEFAULT_PLAN  # the plan a tenant made on /signup gets
@@ -89,6 +93,10 @@ class Settings:
             idp_client_id=env("CP_IDP_CLIENT_ID"),
             idp_client_secret=env("CP_IDP_CLIENT_SECRET"),
             idp_resource=env("CP_IDP_RESOURCE"),
+            idp_agent_sync=env("CP_IDP_AGENT_SYNC", "on").lower() not in ("0", "off", "false", "no"),
+            idp_agent_type=env("CP_IDP_AGENT_TYPE", "default"),
+            idp_agent_ou=env("CP_IDP_AGENT_OU"),
+            idp_agent_project=env("CP_IDP_AGENT_PROJECT"),
             gateway_seed=seed_from_env(env),
             adopt_plan=env("CP_ADOPT_PLAN", DEFAULT_PLAN),
             signup_plan=env("CP_SIGNUP_PLAN", DEFAULT_PLAN),
@@ -253,7 +261,8 @@ def build_app(
 
     @asynccontextmanager
     async def lifespan(_):
-        stop = poller.start(store, gateway, settings.poll_seconds, after=after_poll, adopt=adopt) if poll else None
+        stop = poller.start(store, gateway, settings.poll_seconds, after=after_poll, adopt=adopt,
+                            agents=sync_agents) if poll else None
         yield
         if stop:
             stop.set()
@@ -640,6 +649,13 @@ def build_app(
         else None
     )
 
+    def tenant_of(gid: str, org: str) -> str | None:
+        return (store.data["orgs"].get(key_of(gid, org)) or {}).get("tenant")
+
+    sync_agents = agentsync.AgentSync(store, idp, tenant_of, settings.idp_agent_type, settings.idp_agent_ou,
+                                      settings.idp_agent_project) if idp and settings.idp_agent_sync else None
+    app.state.sync_agents = sync_agents
+
     def owners() -> dict[str, str]:
         """The identity provider's id of each tenant's owner, to the tenant."""
         return {t["owner"]["sub"]: tid for tid, t in store.data["tenants"].items() if (t.get("owner") or {}).get("sub")}
@@ -695,7 +711,8 @@ def build_app(
     @app.get("/api/agents")
     def agents(tenant: str | None = None, source: Literal["identity", "gateway"] | None = None):
         """Agents from ThunderID and from the gateways, one row each; a source that fails never hides the other."""
-        ident = {"configured": idp is not None, "allowed": True, "error": None}
+        ident = {"configured": idp is not None, "allowed": True, "error": None,
+                 **(agentsync.status(store) if sync_agents else {"sync": "off", "write": None, "message": None})}
         found: list[dict] = []
         types: list = []
         if idp is not None:
@@ -713,14 +730,24 @@ def build_app(
         by_owner, by_handle = owners(), {r["org_id"]: r for r in orgs_where()}
         merged = {row["key"]: {**row, "owner": emails.get(row.pop("owner_uid"))} for row in mine}
         by_subject = {(r["gateway"], r["id"]): r for r in merged.values()}
+        by_triple = {(r["gateway"], r["id"], r["org"]): r for r in merged.values()}
+        made = {e["id"]: e for e in (store.data.get("agent_ids") or {}).values() if e.get("id")}
         for a in found:
+            if entry := made.get(a["id"]):  # an identity this service made for a gateway's agent: one row
+                twin = by_triple.get((entry["gateway"], entry["subject"], entry["org"]))
+                if twin:
+                    twin.update(identity_id=a["id"], sources=["gateway", "identity"], type=a["type"])
+                    continue
+                a = {**a, "name": entry["subject"], "client_id": entry["subject"]}
             tid = by_owner.get(a["owner_id"] or "")
             record = by_handle.get(a["ou"] or "")
             tid = tid or (record["tenant"] if record else None)
             gid = store.data["tenants"].get(tid or "", {}).get("gateway")
             org = record["org_id"] if record and record["tenant"] == tid else tid
             status = str(a["status"]).lower()
-            twin = by_subject.get((gid, a["client_id"] or "")) or by_subject.get((gid, a["id"]))
+            if entry:
+                tid, gid, org = entry.get("tenant"), entry["gateway"], entry["org"]
+            twin = None if entry else by_subject.get((gid, a["client_id"] or "")) or by_subject.get((gid, a["id"]))
             if twin:
                 twin.update(name=a["name"], type=a["type"], kind=a["kind"], identity_id=a["id"],
                             sources=["identity", "gateway"], status=twin["status"] if status == "active" else status)

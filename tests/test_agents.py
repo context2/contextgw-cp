@@ -2,6 +2,7 @@
 from fastapi.testclient import TestClient
 
 from cp import poller
+from cp.agentsync import MESSAGES
 from cp.app import build_app
 from cp.gateway import Gateway
 from cp.idp import agent
@@ -52,7 +53,8 @@ def test_agents_are_tied_by_owner_then_by_unit_and_read_with_include_all(store, 
         connected(cp, store, settings, fake)
         cp.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1"})
         out = cp.get("/api/agents").json()
-        assert out["sources"]["identity"] == {"configured": True, "allowed": True, "error": None}
+        assert out["sources"]["identity"] == {"configured": True, "allowed": True, "error": None, "sync": "pending",
+                                              "write": None, "message": MESSAGES["pending"]}
         assert out["types"][0]["handle"] == "default"
         found = {a["identity_id"]: a for a in out["agents"]}
         assert len(found) == 153

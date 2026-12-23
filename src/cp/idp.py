@@ -60,6 +60,11 @@ class ThunderID:
     def get(self, path: str, params: dict | None = None) -> dict:
         return self._send("GET", path, params=params, headers={"Authorization": f"Bearer {self.token()}"}).json()
 
+    def write(self, method: str, path: str, body: dict | None = None) -> dict:
+        """A create or delete; a 204 answers an empty object."""
+        reply = self._send(method, path, json=body, headers={"Authorization": f"Bearer {self.token()}"})
+        return reply.json() if reply.content else {}
+
     def users(self) -> list[dict]:
         """Every account, a page at a time, each with its display name and the handle of its organization unit."""
         found: list[dict] = []

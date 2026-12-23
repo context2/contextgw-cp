@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 COLLECTIONS = ("gateways", "tenants", "orgs", "plugins", "usage", "health", "invoices", "plugin_jobs", "subscriptions",
-               "stripe", "stripe_events", "checkouts", "billing_invoices")
+               "stripe", "stripe_events", "checkouts", "billing_invoices", "agent_ids", "agent_sync")
 AUDIT_KEPT = 5000
 
 
