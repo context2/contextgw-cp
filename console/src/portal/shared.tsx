@@ -1,0 +1,97 @@
+// Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+import { Alert, Badge, Button, Group, Text } from '@mantine/core';
+import { createContext, useContext } from 'react';
+import { api } from '../api';
+import { ExternalLink } from '../icons';
+import { type Column, DataTable, type Listing, useGo } from '../ui';
+import { type Tone, StatusBadge } from '../ui/status';
+import type { Account, Invoice, OrgCard } from './types';
+
+export const AccountContext = createContext<{ account: Account; reload: () => void } | null>(null);
+export const useAccount = () => useContext(AccountContext)!;
+
+export const money = (cents: number, currency = 'usd') =>
+  new Intl.NumberFormat(undefined, { style: 'currency', currency: currency.toUpperCase(), maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
+export const price = (cents: number, currency = 'usd') => (cents ? `${money(cents, currency)} / month` : 'Free');
+export const date = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+export const count = (n?: number | null) => (n === null || n === undefined ? '—' : n.toLocaleString());
+
+const BILLING: Record<string, [Tone, string]> = {
+  active: ['success', 'Active'], trialing: ['success', 'Trial'], past_due: ['warning', 'Payment failed'],
+  unpaid: ['danger', 'Unpaid'], canceled: ['neutral', 'Cancelled'], incomplete: ['warning', 'Incomplete'],
+  none: ['neutral', 'No subscription'],
+};
+
+export function BillingStatus({ org }: { org: OrgCard }) {
+  if (org.status === 'suspended') return <StatusBadge tone="danger">Suspended</StatusBadge>;
+  const [tone, label] = BILLING[org.billing.status] ?? ['neutral', org.billing.status];
+  const ends = org.billing.cancel_at ? ` · ends ${date(org.billing.cancel_at)}` : '';
+  return <StatusBadge tone={tone}>{label}{ends}</StatusBadge>;
+}
+
+export function Relation({ org }: { org: OrgCard }) {
+  if (org.relation === 'member') return <Badge color="gray" variant="light">Member</Badge>;
+  return org.main ? <Badge variant="light">Main</Badge> : null;
+}
+
+export function usageLine(org: OrgCard) {
+  const pair = (name: string, label: string) => {
+    const [used, cap] = org.usage_hint[name] ?? [null, null];
+    if (used === null) return null;
+    return `${count(used)}${cap ? `/${count(cap)}` : ''} ${label}`;
+  };
+  return [pair('spaces', 'spaces'), pair('documents', 'docs'), pair('searches_today', 'searches today')].filter(Boolean).join(' · ') || '—';
+}
+
+export function consoleLink(account: Account, org?: string) {
+  return `${account.console_url}/${org ? `?org=${encodeURIComponent(org)}` : ''}`;
+}
+
+export function OpenConsole({ org, variant = 'default' }: { org?: string; variant?: string }) {
+  const { account } = useAccount();
+  return (
+    <Button component="a" href={consoleLink(account, org)} variant={variant} rightSection={<ExternalLink size={14} />}>
+      Open console
+    </Button>
+  );
+}
+
+export function TestBanner() {
+  const { account } = useAccount();
+  if (!account.billing.enabled || !account.billing.test_mode) return null;
+  return <Alert color="yellow" variant="light" title="Payments are in test mode.">No real card is charged.</Alert>;
+}
+
+export async function openBilling(returnTo = '/account/billing') {
+  const { url } = await api<{ url: string }>('/account/portal', 'POST', { return_to: returnTo });
+  window.location.assign(url);
+}
+
+export function OrgTable({ orgs, listing }: { orgs: OrgCard[]; listing?: Listing<OrgCard> }) {
+  const go = useGo();
+  const columns: Column<OrgCard>[] = [
+    { key: 'name', title: 'Organization', sortable: true, render: (o) => (
+      <Group gap={8} wrap="nowrap">
+        <span><Text size="sm" fw={600} component="span">{o.name}</Text>{' '}<Text size="xs" c="dimmed" ff="monospace" component="span">{o.org_id}</Text></span>
+        <Relation org={o} />
+      </Group>
+    ) },
+    { key: 'plan', title: 'Plan', sortable: true, render: (o) => o.plan.name },
+    { key: 'status', title: 'Status', render: (o) => <BillingStatus org={o} /> },
+    { key: 'usage', title: 'Usage', render: (o) => <Text size="xs" c="dimmed">{usageLine(o)}</Text> },
+  ];
+  return <DataTable label="Organizations" columns={columns} rows={orgs} listing={listing} rowKey={(o) => o.key} onRowClick={(o) => go('org', o.key)} />;
+}
+
+export function InvoiceTable({ invoices }: { invoices: Invoice[] }) {
+  const columns: Column<Invoice>[] = [
+    { key: 'created', title: 'Date', render: (i) => date(i.created) },
+    { key: 'org', title: 'Organization', render: (i) => i.org_name },
+    { key: 'amount', title: 'Amount', align: 'right', render: (i) => <span className="tabular">{money(i.amount, i.currency)}</span> },
+    { key: 'status', title: 'Status', render: (i) => <StatusBadge tone={i.status === 'paid' ? 'success' : 'warning'}>{i.status === 'paid' ? 'Paid' : i.status}</StatusBadge> },
+    { key: 'open', title: '', align: 'right', render: (i) => i.url && (
+      <Button size="xs" variant="subtle" component="a" href={i.url} target="_blank" rel="noreferrer" rightSection={<ExternalLink size={12} />}>Open</Button>
+    ) },
+  ];
+  return <DataTable label="Invoices" columns={columns} rows={invoices} rowKey={(i) => i.id} />;
+}

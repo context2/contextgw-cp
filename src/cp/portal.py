@@ -213,7 +213,7 @@ def mount(app: FastAPI, core: Core) -> None:
                        key=lambda c: (c["relation"] != "owner", not c["main"], c["name"].lower()))
         return {"person": {"name": user.get("name"), "email": user.get("email")},
                 "tenant": {"tenant_id": home, "status": "ready" if home else "setting_up"},
-                "orgs": cards, "invitations": found["invitations"],
+                "orgs": cards, "invitations": found["invitations"], "console_url": core.mailer.settings.console_url,
                 "billing": {"enabled": billing().configured, "test_mode": billing().mode == "test"}}
 
     @app.get("/api/account/plans")
