@@ -15,7 +15,7 @@ docker run -d --name contextgw-cp -p 8200:8200 \
   -e CP_OIDC_CLIENT_ID=control -e CP_OIDC_CLIENT_SECRET=*** \
   -e CP_SESSION_SECRET=$(openssl rand -hex 32) \
   -e CP_BASE_URL=https://control.example.com \
-  ghcr.io/context2/saas/contextgw-cp:latest
+  ghcr.io/context2/cxt2/control:latest
 ```
 
 Open `http://localhost:8200` and sign in with your identity provider. An operator in the group `cp-admin` can change things; one in

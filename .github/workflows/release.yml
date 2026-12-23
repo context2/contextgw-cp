@@ -1,5 +1,5 @@
 name: release
-# A tag vX.Y.Z (the version in pyproject.toml): test it, publish the image to ghcr.io/context2/contextgw-cp, sign it, and make the GitHub release
+# A tag vX.Y.Z (the version in pyproject.toml): test it, publish the image to ghcr.io/context2/cxt2/control, sign it, and make the GitHub release
 on:
   push:
     tags: ["v*"]
@@ -32,7 +32,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ghcr.io/context2/cxt2/control
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -49,7 +49,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
       - uses: sigstore/cosign-installer@v3
       - name: Sign the image by digest, keyless, so anyone can verify it came from this workflow
-        run: cosign sign --yes "ghcr.io/${{ github.repository }}@${{ steps.build.outputs.digest }}"
+        run: cosign sign --yes "ghcr.io/context2/cxt2/control@${{ steps.build.outputs.digest }}"
       - name: GitHub release
         env: {GH_TOKEN: "${{ github.token }}"}
         run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
