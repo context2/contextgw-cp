@@ -129,7 +129,7 @@ function Detail({ gid }: { gid: string }) {
             </Alert>
           )}
           <div className="split-form">
-            <Section split title="Gateway" description="Its name, address and region.">
+            <Section split title="Gateway" description="Its name, address and region, editable here.">
               <FormGrid>
                 <TextInput label="Name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.currentTarget.value })} />
                 <TextInput label="Region" value={draft.region} onChange={(e) => setDraft({ ...draft, region: e.currentTarget.value })} />

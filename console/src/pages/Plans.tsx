@@ -38,7 +38,7 @@ function Editor({ id, plan, catalog, isNew, onSaved }: { id: string; plan: Plan;
   });
   return (
     <Page title={isNew ? 'New plan' : plan.name} crumbs={[{ label: 'Plans', to: ['plans'] }, { label: isNew ? 'New plan' : plan.name }]}
-      description={isNew ? 'Its price, limits and features.' : 'A change reaches every organization on it.'}
+      description={isNew ? 'Its price, limits, features and models.' : 'A change reaches every organization on it.'}
       actions={!isNew && <Button variant="default" color="red" leftSection={<Trash size={14} />} onClick={remove}>Delete</Button>}>
       <div className="split-form">
         <Section split title="Offer" description="What customers see when they compare.">
