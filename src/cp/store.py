@@ -5,7 +5,8 @@ import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
-COLLECTIONS = ("gateways", "tenants", "orgs", "plugins", "usage", "health", "invoices", "plugin_jobs")
+COLLECTIONS = ("gateways", "tenants", "orgs", "plugins", "usage", "health", "invoices", "plugin_jobs", "subscriptions",
+               "stripe", "stripe_events", "checkouts", "billing_invoices")
 AUDIT_KEPT = 5000
 
 

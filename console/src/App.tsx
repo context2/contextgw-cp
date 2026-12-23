@@ -23,6 +23,7 @@ const Usage = lazy(() => import('./pages/Usage'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
 const Mail = lazy(() => import('./pages/Mail'));
 const Signup = lazy(() => import('./pages/Signup'));
+const PortalApp = lazy(() => import('./portal/PortalApp'));
 
 const PAGES: { id: string; label: string; page: ComponentType<{ id?: string }>; group: string; hidden?: boolean }[] = [
   { id: 'overview', label: 'Overview', page: Overview, group: 'home' },
@@ -62,6 +63,7 @@ export default function App() {
   }, [signup]);
   if (signup) return <Suspense fallback={null}><Signup /><Toaster /></Suspense>;
   if (state !== 'in') return null;
+  if (session.claims().role === 'customer') return <Suspense fallback={null}><PortalApp /><Toaster /></Suspense>;
   return <><Console /><Toaster /></>;
 }
 

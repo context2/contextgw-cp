@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export async function api<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const reply = await fetch(`/api${path}`, {
-    method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
+    method, headers: { 'content-type': 'application/json', 'x-cp-console': '1' }, body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (reply.status === 401) {
     window.location.assign('/auth/login');

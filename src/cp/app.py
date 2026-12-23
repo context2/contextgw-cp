@@ -19,12 +19,15 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from cp import poller
+from cp import access, poller
 from cp.auth import COOKIE, FLOW, Auth
+from cp.billing import mount as mount_billing
 from cp.catalog import ADAPTER1_LIMITS, DEFAULT_PLAN, LIMITS, MODELS, PLANS
+from cp.core import Core
 from cp.gateway import Gateway, GatewayError
 from cp.idp import IdpError, ThunderID, account, agent
 from cp.mailer import Mailer, MailError, MailSettings
+from cp.portal import mount as mount_portal
 from cp.store import Store, open_store
 from cp.stripe import Stripe, StripeError
 from cp.vault import Vault
@@ -215,8 +218,10 @@ def build_app(
                 if path.startswith("/api/"):
                     return JSONResponse({"detail": "sign in"}, status_code=401)
                 return RedirectResponse("/auth/login")
-            if user["role"] != "admin" and request.method not in ("GET", "HEAD"):
-                return JSONResponse({"detail": "viewers cannot change anything"}, status_code=403)
+            verdict = access.decide(user, request.method, path, request.headers)  # (status, detail) or None
+            if verdict:
+                return JSONResponse({"detail": verdict[1]}, status_code=verdict[0])
+            request.state.user = user
             who.set(user["sub"])
         return await call_next(request)
 
@@ -427,6 +432,8 @@ def build_app(
         usage_alerts()
 
     app.state.adopt, app.state.after_poll = adopt, after_poll
+    app.state.subscribed = lambda key: False
+    app.state.plan_changed = lambda pid: None
 
     @app.get("/api/catalog")
     def catalog():
@@ -1070,6 +1077,11 @@ def build_app(
             return {**entry, "delivery": mailer.delivery(entry["provider_id"]) if entry["provider_id"] else None}
         except MailError as e:
             raise HTTPException(502, str(e)) from None
+
+    core = Core(store, plans, settings, vault, mailer, idp, gateway, push, view, orgs_where, org_record, key_of,
+                month_usage, plan_of, abilities, tell, audit, auth)
+    mount_portal(app, core)
+    mount_billing(app, core)
 
     @app.get("/api/me")
     def me(request: Request):
