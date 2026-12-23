@@ -240,7 +240,7 @@ def test_invite_mail_once(app, fake, store, settings, recorder):
     app.app.state.mailer.drain()
     invites = [m for m in recorder.messages if "invited you" in str(m["Subject"])]
     assert [str(m["To"]) for m in invites] == ["linus@example.com"]  # never an invite to the hidden root
-    assert "http://gateway.test/account#invitations" in recorder.html()
+    assert "http://gateway.test/account#invitations" in recorder.html(recorder.messages.index(invites[0]))
 
 
 def test_billing_rows_per_org(app, fake, store, settings):
