@@ -103,18 +103,19 @@ class Stripe:
         return self._send("DELETE", path)
 
     def invoice(self, tenant_id: str, name: str, email: str | None, month: str, lines: list[tuple[str, int]],
-                customer: str | None) -> dict:
+                customer: str | None, subject: str | None = None) -> dict:
         """Create and finalize the month's invoice; the idempotency keys make a retry return the same objects."""
+        once = subject or tenant_id  # what the invoice is for: the tenant's own organization keeps its old keys
         if customer is None:
             customer = self.post("/customers", {"name": name, "metadata[tenant]": tenant_id,
                                                 **({"email": email} if email else {})}, f"customer-{tenant_id}")["id"]
         invoice = self.post("/invoices", {"customer": customer, "collection_method": "send_invoice",
                                           "days_until_due": 14, "auto_advance": "false",
                                           "metadata[tenant]": tenant_id, "metadata[month]": month},
-                            f"invoice-{tenant_id}-{month}")
+                            f"invoice-{once}-{month}")
         for n, (description, cents) in enumerate(lines):
             self.post("/invoiceitems", {"customer": customer, "invoice": invoice["id"], "amount": cents,
                                         "currency": "usd", "description": description},
-                      f"item-{tenant_id}-{month}-{n}")
-        done = self.post(f"/invoices/{invoice['id']}/finalize", {}, f"finalize-{tenant_id}-{month}")
+                      f"item-{once}-{month}-{n}")
+        done = self.post(f"/invoices/{invoice['id']}/finalize", {}, f"finalize-{once}-{month}")
         return {"id": done["id"], "customer": customer, "url": done.get("hosted_invoice_url"), "status": done["status"]}

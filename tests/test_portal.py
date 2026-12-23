@@ -32,8 +32,7 @@ def test_ada_sees_her_tenant_and_her_membership_only(world):
 def test_the_switcher_lists_organizations_each_with_its_own_plan(world):
     account = world.client().get("/api/account").json()
     assert "plan" not in account["tenant"]  # a tenant owns organizations; it has no plan
-    main = next(o for o in account["orgs"] if o["main"])
-    assert main["key"] == f"main:{ADA_TOP}" and main["name"] != ADA_TOP and main["plan"]["name"]
+    assert not any("main" in o for o in account["orgs"])  # no organization is a main one
     assert all(o["key"].startswith("main:") and o["org_id"] and o["plan"]["id"] for o in account["orgs"])
 
 
@@ -194,3 +193,10 @@ def test_a_checkout_return_checks_the_session_id_and_is_rate_limited(world):
     codes = [ada.get("/api/account/checkout/cs_test_a1B2c3D4e5xx", params={"org": "main:a-dev"}).status_code
              for _ in range(12)]
     assert codes[:10] == [404] * 10 and codes[10:] == [429, 429]
+
+
+def test_the_portal_lists_only_visible_organizations(world):
+    world.store.data["orgs"][f"main:{ADA_TOP}"] |= {"hidden": True, "kind": "root"}  # the tenant's root
+    ada = world.client()
+    assert keys(ada.get("/api/account").json()) == ["main:a-dev", "main:b-research"]
+    assert ada.get(f"/api/account/orgs/main:{ADA_TOP}").status_code == 404

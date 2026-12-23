@@ -266,7 +266,7 @@ class Billing:
 
     def live(self, record: dict) -> bool:
         billing = record.get("billing") or {}
-        return billing.get("status") in LIVE and bool(billing.get("subscription"))
+        return billing.get("status") in LIVE and bool(billing.get("subscription")) and not record.get("hidden")
 
     def customer_of(self, tid: str) -> str | None:
         return self.store.data["tenants"].get(tid, {}).get("stripe_customers", {}).get(self.mode)
@@ -418,7 +418,7 @@ class Billing:
         held = self.store.data["subscriptions"].setdefault(sub["id"], {})
         key = meta.get("org_key") or held.get("org_key")
         record = self.store.data["orgs"].get(key or "")
-        if record is None:
+        if record is None or record.get("hidden"):  # a tenant's root is never billed: its subscription is ignored
             return "ignored"
         item = ((sub.get("items") or {}).get("data") or [{}])[0]
         price = item.get("price") or {}
@@ -471,7 +471,8 @@ class Billing:
     def plan_mail(self, record: dict, old_id: str, effective: str) -> None:
         old, new = self.plans.get(old_id) or self.plans[DEFAULT_PLAN], self.plans[record["plan_id"]]
         names = {k: LIMIT_NAMES.get(k, k.replace("_", " ").capitalize()) for k in {*old["limits"], *new["limits"]}}
-        self.core.tell(record["tenant"], "plan-changed", plan=new["name"], old_plan=old["name"],
+        self.core.tell(record["tenant"], "plan-changed", tenant_name=record["name"], plan=new["name"],
+                       old_plan=old["name"],
                        price=f"${new['price']} a month" if new["price"] else "free", effective=effective,
                        plans_url=f"{self.base_url}/account/plans?org={record['gateway']}:{record['org_id']}",
                        limits=[{"name": names[k], "old": f"{old['limits'].get(k, 0):,}",

@@ -3,21 +3,21 @@
 
 PLANS = {
     "free": {"name": "Basic", "price": 0, "searches_per_1k_cents": 0,
-             "limits": {"orgs": 3, "spaces": 1, "tokens": 3, "documents": 200, "requests_per_minute": 30,
+             "limits": {"spaces": 1, "tokens": 3, "documents": 200, "requests_per_minute": 30,
                         "searches_per_day": 200, "context_tokens_per_day": 50000, "intelligence_calls_per_day": 0},
              "features": {"intelligence": False, "memory": True, "connectors": ["files"]},
              "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"},
              "enabled": True, "public": True, "order": 0, "currency": "usd", "description": "Try it on your own.",
              "highlights": ["1 space", "200 documents", "200 searches a day"]},
     "basic": {"name": "Standard", "price": 49, "searches_per_1k_cents": 0,
-              "limits": {"orgs": 3, "spaces": 3, "tokens": 10, "documents": 2000, "requests_per_minute": 60,
+              "limits": {"spaces": 3, "tokens": 10, "documents": 2000, "requests_per_minute": 60,
                          "searches_per_day": 2000, "context_tokens_per_day": 500000, "intelligence_calls_per_day": 0},
               "features": {"intelligence": False, "memory": True, "connectors": ["files"]},
               "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"},
               "enabled": True, "public": True, "order": 1, "currency": "usd", "description": "For small teams.",
               "highlights": ["3 spaces", "2,000 documents", "2,000 searches a day"]},
     "pro": {"name": "Ultimate", "price": 399, "searches_per_1k_cents": 20,
-            "limits": {"orgs": 3, "spaces": 50, "tokens": 200, "documents": 100000, "requests_per_minute": 600,
+            "limits": {"spaces": 50, "tokens": 200, "documents": 100000, "requests_per_minute": 600,
                        "searches_per_day": 100000, "context_tokens_per_day": 20000000,
                        "intelligence_calls_per_day": 5000},
             "features": {"intelligence": True, "memory": True, "connectors": "*"},
@@ -30,11 +30,12 @@ OLD_NAMES = {"free": "Free", "basic": "Basic", "pro": "Pro"}
 # Plan fields added in 0.5: a stored plan gains them at start
 FIELDS = ("enabled", "public", "order", "description", "highlights", "currency")
 
-LIMITS = ("orgs", "spaces", "tokens", "documents", "requests_per_minute", "searches_per_day", "context_tokens_per_day",
+LIMITS = ("spaces", "tokens", "documents", "requests_per_minute", "searches_per_day", "context_tokens_per_day",
           "intelligence_calls_per_day")
-ADAPTER1_LIMITS = LIMITS[1:]  # what a gateway knows when its manifest lists no limits; it predates `orgs`
+ADAPTER1_LIMITS = LIMITS  # what a gateway knows when its manifest lists no limits
+MAX_ORGS = 3  # organizations a tenant may have unless its gateway says otherwise; a tenant setting, not a plan limit
 # What a customer reads for each limit, on the pages and in the mails
-LIMIT_NAMES = {"orgs": "Organizations", "spaces": "Spaces", "tokens": "Access tokens", "documents": "Documents",
+LIMIT_NAMES = {"spaces": "Spaces", "tokens": "Access tokens", "documents": "Documents",
                "searches_per_day": "Searches a day", "requests_per_minute": "Requests a minute",
                "context_tokens_per_day": "Context tokens a day",
                "intelligence_calls_per_day": "Intelligence calls a day"}

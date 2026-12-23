@@ -31,6 +31,7 @@ from cp.catalog import (
     INTELLIGENCE_FEATURES,
     LIMIT_NAMES,
     LIMITS,
+    MAX_ORGS,
     MODELS,
     OLD_NAMES,
     PLANS,
@@ -49,7 +50,7 @@ STATIC = Path(__file__).parent / "static"
 HOST = "control.cxt2.xyz"
 PUBLIC = ("/api/public/", "/assets/", "/auth/", "/healthz", "/signup", "/favicon.svg", "/img/")
 SIGNUPS_PER_HOUR = 5
-SIGNED_UP = r"^u-[0-9a-f]{12}$"  # the handle a gateway gives the workspace of a person who signs in
+SIGNED_UP = r"^u-[0-9a-f]{12}$"  # the handle a gateway gives the tenant of a person who signs in
 JOB_DONE = ("succeeded", "failed")
 JOB_DAYS = 7  # finished plugin jobs are kept this long
 PlanId = Annotated[str, Field(pattern=HANDLE)]
@@ -225,6 +226,8 @@ def build_app(
     mailer = mailer or Mailer(MailSettings(), store=store)
     plans = store.data.setdefault("plans", copy.deepcopy(PLANS))
     held = store.data.setdefault("catalog", {"plans": ["basic", "pro"], "limits": list(ADAPTER1_LIMITS)})
+    for plan in plans.values():  # a plan carries no organization count: the cap is the tenant's
+        plan.get("limits", {}).pop("orgs", None)
     for pid in [p for p in PLANS if p not in held["plans"]]:  # a plan added since this state was saved
         plans.setdefault(pid, copy.deepcopy(PLANS[pid]))
     for name in [n for n in LIMITS if n not in held["limits"]]:  # a limit added since: each plan gets its default
@@ -300,7 +303,14 @@ def build_app(
         """Mail the tenant's contact, if it has one and mail is set up; a mail never stops what caused it."""
         to = store.data["tenants"].get(tenant_id, {}).get("email")
         if to and mailer.configured:
-            mailer.queue(template, to, {"tenant_name": store.data["tenants"][tenant_id]["name"], "email": to, **data})
+            mailer.queue(template, to, {"tenant_name": account_name(tenant_id), "email": to, **data})
+
+    def account_name(tid: str) -> str:
+        """The name a customer reads for their account: their own name when the tenant is only a hidden root."""
+        tenant = store.data["tenants"].get(tid) or {}
+        if not hidden(tenant.get("gateway") or "", tid):
+            return tenant.get("name") or tid
+        return (tenant.get("owner") or {}).get("name") or (tenant.get("email") or "").split("@")[0] or "your account"
 
     def usage_alerts() -> None:
         """One mail when an organization passes 80% of today's searches, and one when it reaches the limit."""
@@ -310,7 +320,7 @@ def build_app(
             del sent[stale]
         for row in list(store.data["usage"].values()):
             record = store.data["orgs"].get(key_of(row["gateway"], row["org"]))
-            cap = plan_of(record)["limits"].get("searches_per_day") if record else None
+            cap = plan_of(record)["limits"].get("searches_per_day") if record and not record.get("hidden") else None
             if row["day"] != today or not cap or record["status"] != "active":
                 continue
             used = row["counts"].get("searches", 0)
@@ -367,9 +377,10 @@ def build_app(
     def now_iso() -> str:
         return datetime.now(UTC).isoformat(timespec="seconds")
 
-    def org_record(key: str) -> dict:
+    def org_record(key: str, root: bool = False) -> dict:
+        """An organization; a tenant's hidden root answers only to `root`, as if it did not exist."""
         record = store.data["orgs"].get(key)
-        if record is None:
+        if record is None or (record.get("hidden") and not root):
             raise HTTPException(404, f"organization '{key}' not found")
         return record
 
@@ -386,7 +397,7 @@ def build_app(
             features["intelligence_features"] = switches
         return {
             "id": record["plan_id"],
-            "limits": {**plan["limits"], **record["limits"]},
+            "limits": {k: v for k, v in {**plan["limits"], **record["limits"]}.items() if k != "orgs"},
             "features": features,
             "models": {**plan["models"], **record["models"]},
         }
@@ -434,17 +445,32 @@ def build_app(
         store.save()
         return record
 
+    def hidden(gid: str, org_id: str | None) -> bool:
+        return bool(org_id and (store.data["orgs"].get(key_of(gid, org_id)) or {}).get("hidden"))
+
     def view(record: dict) -> dict:
         plan = plan_of(record)
-        return {**record, "plan": plan, "plan_name": plans[record["plan_id"]]["name"]}
+        parent = None if hidden(record["gateway"], record["parent"]) else record["parent"]  # the root is not shown
+        return {**{k: v for k, v in record.items() if k not in ("hidden", "kind", "was")}, "parent": parent,
+                "plan": plan, "plan_name": plans[record["plan_id"]]["name"],
+                "tenant_name": store.data["tenants"].get(record["tenant"], {}).get("name") or record["tenant"]}
 
     def orgs_where(**match) -> list[dict]:
-        """The organizations that match; one the gateway no longer has is left out."""
-        return [r for r in store.data["orgs"].values()
-                if r["status"] != "deleted" and all(r.get(k) == v for k, v in match.items())]
+        """The organizations that match; one the gateway no longer has and a tenant's hidden root are left out."""
+        return [r for r in store.data["orgs"].values() if r["status"] != "deleted" and not r.get("hidden")
+                and all(r.get(k) == v for k, v in match.items())]
 
-    def org_cap(record: dict) -> int | None:
-        return plan_of(record)["limits"].get("orgs")
+    def top(record: dict) -> bool:
+        """An organization at the top of its tenant: no parent, or only the tenant's hidden root above it."""
+        return not record.get("hidden") and (record["parent"] is None or hidden(record["gateway"], record["parent"]))
+
+    def org_cap(tid: str) -> int:
+        """How many organizations the tenant may have: its gateway's word, else the default."""
+        tenant = store.data["tenants"].get(tid) or {}
+        said = tenant.get("max_orgs")
+        if not said and tenant.get("gateway") in store.data["gateways"]:
+            said = abilities(tenant["gateway"]).get("max_orgs")
+        return int(said) if isinstance(said, int) and said > 0 else MAX_ORGS
 
     def welcome(tid: str, name: str | None) -> None:
         """The welcome mail, once per tenant, as soon as its contact is known."""
@@ -479,6 +505,8 @@ def build_app(
                 "people": sorted({v for m in row.get("members") or [] for v in (m.get("email"), m.get("sub"),
                                                                                  m.get("user_id")) if v}),
             }
+            if isinstance(cap := row.get("max_orgs") or (row.get("limit") or {}).get("orgs"), int) and cap > 0:
+                store.data["tenants"][tid]["max_orgs"] = cap  # the tenant's own cap, as its gateway keeps it
             orgs = row.get("orgs") or [{**row, "parent": None}]
             if not any(o["org_id"] == tid for o in orgs):
                 orgs = [{**row, "parent": None}, *orgs]
@@ -488,17 +516,28 @@ def build_app(
                 if record and (record["tenant"] != tid or record.get("origin") != "gateway"):
                     continue
                 listed.add(key)
+                root = o["org_id"] == tid and is_root(row, o, record)
                 if record is None or record["status"] == "deleted":
                     record = store.data["orgs"][key] = {
                         "gateway": gid, "org_id": o["org_id"], "tenant": tid, "name": o.get("name") or o["org_id"],
                         "parent": o.get("parent"), "status": o.get("status") or "active",
-                        "plan_id": adopt_plan, "limits": {}, "models": {},  # every organization has its own plan
-                        "synced": False, "error": None, "origin": "gateway", "created_at": o.get("created_at"),
+                        # every organization has its own plan
+                        "plan_id": DEFAULT_PLAN if root else adopt_plan, "limits": {}, "models": {},
+                        "synced": root, "error": None, "origin": "gateway", "created_at": o.get("created_at"),
+                        **({"hidden": True, "kind": "root"} if root else {}),
                     }
                     store.audit("org.adopt" if o.get("parent") else "tenant.adopt", o["org_id"],
-                                f"{record['plan_id']} on {gid}")
+                                f"on {gid}" if root else f"{record['plan_id']} on {gid}")
+                if root and not record.get("hidden"):
+                    hide_root(record)
+                elif o["org_id"] == tid and not root and record.get("hidden") is not False:
+                    if record.pop("hidden", None):
+                        record.pop("kind", None)
+                        record["synced"] = False  # its plan goes to the gateway again
+                        store.audit("org.root_shown", o["org_id"], "it holds content: shown as an organization")
+                    record["hidden"] = False  # an older gateway's root that holds content stays an organization
                 record["name"], record["parent"] = o.get("name") or record["name"], o.get("parent")
-                if not record["synced"]:
+                if not record["synced"] and not record.get("hidden"):
                     push(record)
             welcome(tid, owner.get("name"))
             invite_mail(gid, tid, row.get("invites") or [])
@@ -509,6 +548,27 @@ def build_app(
                 store.audit("org.gone", record["org_id"], f"no longer on {gid}")
         store.save()
 
+    def is_root(row: dict, o: dict, record: dict | None) -> bool:
+        """Whether the tenant's own record is its inert root: the gateway says so, else guessed for an older one."""
+        said = o.get("hidden", row.get("hidden"))
+        kind = o.get("kind", row.get("kind"))
+        if said is not None or kind is not None:
+            return bool(said) or kind == "root"
+        if record and record.get("hidden") is False:  # once shown for its content, it stays shown
+            return False
+        return not (o.get("spaces") or o.get("documents"))  # an older gateway: a root with no content is hidden
+
+    def hide_root(record: dict) -> None:
+        """A tenant's root is no organization: no plan, no billing, nothing pushed; what it had is kept aside."""
+        was = {k: record[k] for k in ("plan_id", "billing", "limits", "models", "features") if record.get(k)}
+        if was.get("plan_id") != DEFAULT_PLAN or len(was) > 1:
+            record["was"] = {**(record.get("was") or {}), **was}
+        record.update(hidden=True, kind="root", plan_id=DEFAULT_PLAN, limits={}, models={}, synced=True, error=None)
+        for k in ("billing", "features"):
+            record.pop(k, None)
+        store.audit("org.root_hidden", record["org_id"],
+                    f"the tenant's root: not an organization, never billed (was on {was.get('plan_id')})")
+
     def invite_mail(gid: str, tid: str, invites: list[dict]) -> None:
         """One invite mail per person and organization, sent by the control plane when the gateway lists it."""
         if not mailer.configured:
@@ -517,7 +577,7 @@ def build_app(
         console_url = store.data["gateways"].get(gid, {}).get("url", "").rstrip("/")
         for invite in invites:
             email, org = invite.get("email"), invite.get("org_id") or invite.get("org")
-            if not email or not org or f"invite|{email}|{org}" in sent:
+            if not email or not org or f"invite|{email}|{org}" in sent or hidden(gid, org):
                 continue
             sent[f"invite|{email}|{org}"] = True
             record = store.data["orgs"].get(key_of(gid, org)) or {}
@@ -534,7 +594,8 @@ def build_app(
         """After a poll: push again where a push failed or a gateway now knows other limits, then the usage mail."""
         for record in list(store.data["orgs"].values()):
             health = store.data["health"].get(record["gateway"]) or {}
-            if record["status"] != "deleted" and health.get("up") and health.get("connected") and (
+            if record["status"] != "deleted" and not record.get("hidden") and health.get("up") and health.get(
+                    "connected") and (
                     not record["synced"] or record.get("limits_seen") != sorted(
                         k for k in plan_of(record)["limits"] if k in health.get("limits", ()))):
                 push(record)
@@ -551,6 +612,7 @@ def build_app(
     app.state.usage_alerts = usage_alerts
 
     def checked_plan(body: PlanBody) -> dict:
+        body.limits.pop("orgs", None)  # an older console still sends it: the cap is the tenant's
         if unknown := sorted(set(body.limits) - set(LIMITS)):
             raise HTTPException(400, f"{unknown[0]} is not a limit the gateway enforces")
         for kind, model in body.models.items():
@@ -563,7 +625,7 @@ def build_app(
         return body.model_dump(exclude={"id"})
 
     def subscribers(plan_id: str) -> list[dict]:
-        return [r for r in store.data["orgs"].values() if r["plan_id"] == plan_id and r["status"] != "deleted"]
+        return [r for r in orgs_where() if r["plan_id"] == plan_id]
 
     @app.post("/api/plans", status_code=201)
     def create_plan(body: NewPlan):
@@ -620,10 +682,10 @@ def build_app(
         orgs = [view(r) for r in orgs_where()]
         month = datetime.now(UTC).strftime("%Y-%m")
         paying = [r for r in orgs_where() if (r.get("billing") or {}).get("status") in BILLED]
-        manual = [k.split("|")[0] for k in store.data["invoices"] if k.endswith(f"|{month}")]
+        manual = [r for r in orgs_where() if top(r) and invoice_key(r, month) in store.data["invoices"]]
         mrr = sum(plans[r["plan_id"]]["price"] for r in paying) + sum(
-            sum(c for _, c in invoice_lines(t, month)[1]) / 100 for t in manual if t in store.data["tenants"])
-        tops = [r for r in orgs_where(parent=None) if r["status"] == "active"]
+            sum(c for _, c in invoice_lines(r, month)) / 100 for r in manual)  # a hidden root is never billed
+        tops = [r for r in orgs_where() if top(r) and r["status"] == "active"]
         return {
             "gateways": gateways,
             "tenants": len(store.data["tenants"]),
@@ -893,20 +955,19 @@ def build_app(
         rows, incomplete = [], 0
         used = month_usage(datetime.now(UTC).strftime("%Y-%m"))
         for tid, t in store.data["tenants"].items():
-            members = orgs_where(tenant=tid)
-            top = store.data["orgs"].get(key_of(t["gateway"], tid))
-            if top is None:  # a tenant whose workspace record is missing is counted, not listed
+            members = orgs_where(tenant=tid)  # its organizations: never its hidden root
+            root = store.data["orgs"].get(key_of(t["gateway"], tid))
+            if root is None:  # a tenant whose own record is missing is counted, not listed
                 incomplete += 1
                 continue
             rows.append(
                 {
                     "tenant_id": tid,
-                    **{k: v for k, v in t.items() if k not in ("stripe_customer", "people")},
+                    **{k: v for k, v in t.items() if k not in ("stripe_customer", "people", "max_orgs")},
                     "origin": t.get("origin", "control"),
                     "orgs": len(members),
-                    "orgs_cap": org_cap(top),
-                    "status": top["status"],
-                    "main_org": key_of(t["gateway"], tid),
+                    "orgs_cap": org_cap(tid),
+                    "status": root["status"],
                     "plans": plan_mix(members),
                     "synced": all(o["synced"] for o in members),
                     "usage_month": used.get(tid, {}),
@@ -971,13 +1032,12 @@ def build_app(
         tenant = store.data["tenants"].get(body.tenant)
         if tenant is None:
             raise HTTPException(404, f"tenant '{body.tenant}' not found")
-        parent = org_record(key_of(tenant["gateway"], body.parent or body.tenant))
+        parent = org_record(key_of(tenant["gateway"], body.parent or body.tenant), root=not body.parent)
         key = key_of(tenant["gateway"], body.org_id)
         if key in store.data["orgs"] and store.data["orgs"][key]["status"] != "deleted":
             raise HTTPException(409, f"organization '{body.org_id}' exists")
-        top = org_record(key_of(tenant["gateway"], body.tenant))
-        if (cap := org_cap(top)) is not None and len(orgs_where(tenant=body.tenant)) >= cap:
-            raise HTTPException(409, f"the {plans[top['plan_id']]['name']} plan allows {cap} organizations")
+        if len(orgs_where(tenant=body.tenant)) >= (cap := org_cap(body.tenant)):
+            raise HTTPException(409, f"A tenant can have up to {cap} organizations.")
         record = {
             "gateway": tenant["gateway"],
             "org_id": body.org_id,
@@ -1071,13 +1131,14 @@ def build_app(
                     )
                 else:
                     tell(record["tenant"], "org-reactivated", org_name=record["name"])
-            if record["plan_id"] != before["plan_id"] and record["parent"] is None:
+            if record["plan_id"] != before["plan_id"] and top(record):
                 old, new = plans[before["plan_id"]], plans[record["plan_id"]]
                 keys = {*old["limits"], *new["limits"]}
                 names = {k: LIMIT_NAMES.get(k, k.replace("_", " ").capitalize()) for k in keys}
                 tell(
                     record["tenant"],
                     "plan-changed",
+                    tenant_name=record["name"],  # the plan is the organization's, never the account's
                     plan=new["name"],
                     old_plan=old["name"],
                     price=f"${new['price']} a month" if new["price"] else "free",
@@ -1102,7 +1163,7 @@ def build_app(
             "gateway": lambda r: r["gateway"] == body.target,
             "all": lambda r: True,
         }[body.scope]
-        hit = [r for r in store.data["orgs"].values() if scoped(r)]
+        hit = [r for r in store.data["orgs"].values() if scoped(r) and not r.get("hidden")]
         if not hit:
             raise HTTPException(404, "no organization matches that scope")
         for record in hit:
@@ -1195,7 +1256,7 @@ def build_app(
     def usage():
         rows = [
             {"gateway": r["gateway"], "org": r["org"], "day": r["day"], "counts": r["counts"]}
-            for r in store.data["usage"].values()
+            for r in store.data["usage"].values() if not hidden(r["gateway"], r["org"])
         ]
         return {"usage": sorted(rows, key=lambda r: (r["day"], r["gateway"], r["org"]), reverse=True)}
 
@@ -1203,42 +1264,66 @@ def build_app(
         used: dict[str, dict] = {}
         for row in store.data["usage"].values():
             record = store.data["orgs"].get(key_of(row["gateway"], row["org"]))
-            if record and row["day"].startswith(month):
+            if record and not record.get("hidden") and row["day"].startswith(month):
                 total = used.setdefault(record["tenant"], {})
                 for name, n in row["counts"].items():
                     total[name] = total.get(name, 0) + n
         return used
 
-    def invoice_lines(tenant_id: str, month: str) -> tuple[dict, list[tuple[str, int]]]:
-        tenant = store.data["tenants"][tenant_id]
-        plan = plans[store.data["orgs"].get(key_of(tenant["gateway"], tenant_id), {}).get("plan_id", DEFAULT_PLAN)]
-        searches = month_usage(month).get(tenant_id, {}).get("searches", 0)
+    def invoice_key(record: dict, month: str) -> str:
+        """Where a manual invoice is kept: under the tenant for its own organization, as before, else the key."""
+        org = record["tenant"] if record["org_id"] == record["tenant"] else key_of(record["gateway"], record["org_id"])
+        return f"{org}|{month}"
+
+    def under(record: dict) -> set[str]:
+        """The organization and the visible ones inside it, whose usage its invoice carries."""
+        inside, grown = {record["org_id"]}, True
+        family = [r for r in store.data["orgs"].values() if r["gateway"] == record["gateway"]
+                  and r["tenant"] == record["tenant"] and not r.get("hidden")]
+        while grown:
+            more = {r["org_id"] for r in family if r["parent"] in inside} - inside
+            inside, grown = inside | more, bool(more)
+        return inside
+
+    def invoice_lines(record: dict, month: str) -> list[tuple[str, int]]:
+        plan = plans[record["plan_id"]]
+        inside = under(record)
+        searches = sum(r["counts"].get("searches", 0) for r in store.data["usage"].values()
+                       if r["gateway"] == record["gateway"] and r["org"] in inside and r["day"].startswith(month))
         lines = [(f"{plan['name']} plan, {month}", plan["price"] * 100)]
         if cents := round(searches * plan.get("searches_per_1k_cents", 0) / 1000):
             lines.append((f"{searches:,} searches, {month}", cents))
-        return tenant, lines
+        return lines
+
+    def inside_usage(record: dict, month: str) -> dict:
+        inside, total = under(record), {}
+        for r in store.data["usage"].values():
+            if r["gateway"] == record["gateway"] and r["org"] in inside and r["day"].startswith(month):
+                for name, n in r["counts"].items():
+                    total[name] = total.get(name, 0) + n
+        return total
 
     @app.get("/api/billing")
     def billing():
         month = datetime.now(UTC).strftime("%Y-%m")
-        used, rows = month_usage(month), []
-        for tid, t in store.data["tenants"].items():
-            top = store.data["orgs"].get(key_of(t["gateway"], tid))
-            sent = store.data["invoices"].get(f"{tid}|{month}")
-            if top is None or (top["status"] == "deleted" and not sent):  # gone from its gateway, never invoiced
+        rows = []
+        for r in store.data["orgs"].values():  # one preview per organization at the top of its tenant
+            sent = store.data["invoices"].get(invoice_key(r, month))
+            if not top(r) or (r["status"] == "deleted" and not sent):  # gone from its gateway, never invoiced
                 continue
-            _, lines = invoice_lines(tid, month)
+            t = store.data["tenants"].get(r["tenant"]) or {}
+            lines = invoice_lines(r, month)
             rows.append(
                 {
-                    "tenant_id": tid,
-                    "name": t["name"],
+                    "tenant_id": r["tenant"],
+                    "name": t.get("name") or r["tenant"],
                     "email": t.get("email"),
                     "origin": t.get("origin", "control"),
-                    "org_key": key_of(t["gateway"], tid),
-                    "org_name": top["name"],
-                    "orgs": len(orgs_where(tenant=tid)),
-                    "status": top["status"],
-                    "usage": used.get(tid, {}),
+                    "org_key": key_of(r["gateway"], r["org_id"]),
+                    "org_name": r["name"],
+                    "orgs": sum(store.data["orgs"][key_of(r["gateway"], o)]["status"] != "deleted" for o in under(r)),
+                    "status": r["status"],
+                    "usage": inside_usage(r, month),
                     "total": sum(cents for _, cents in lines) / 100,
                     "invoice": sent,
                     "lines": [{"description": text, "amount": cents / 100} for text, cents in lines],
@@ -1247,21 +1332,22 @@ def build_app(
         subs = {v.get("org_key"): {"id": k, **{f: v.get(f) for f in ("status", "plan", "current_period_end")}}
                 for k, v in store.data["subscriptions"].items() if isinstance(v, dict)}
         per_org = []
-        for r in orgs_where():
+        for r in orgs_where():  # a subscription belongs to a visible organization: a hidden root has none
             key = key_of(r["gateway"], r["org_id"])
             bill = r.get("billing") or {"status": "none"}
             per_org.append({
                 "key": key, "org_id": r["org_id"], "name": r["name"], "tenant": r["tenant"],
-                "main": r["parent"] is None,
+                "tenant_name": (store.data["tenants"].get(r["tenant"]) or {}).get("name") or r["tenant"],
+                "top": top(r),
                 "plan_id": r["plan_id"], "plan": plans[r["plan_id"]]["name"], "price": plans[r["plan_id"]]["price"],
                 "status": r["status"], "billing": {k: bill.get(k) for k in ("status", "renews_at", "cancel_at")},
                 "subscription": subs.get(key),
-                "manual_invoice": store.data["invoices"].get(f"{r['tenant']}|{month}") if r["parent"] is None else None,
+                "manual_invoice": store.data["invoices"].get(invoice_key(r, month)) if top(r) else None,
             })
         return {
             "month": month,
-            "invoices": rows,
-            "orgs": sorted(per_org, key=lambda o: (o["tenant"], not o["main"], o["name"].lower())),
+            "invoices": sorted(rows, key=lambda r: (r["tenant_id"], r["org_name"].lower())),
+            "orgs": sorted(per_org, key=lambda o: (o["tenant"], not o["top"], o["name"].lower())),
             "stripe": bool(settings.stripe_key),
             "total": sum(r["total"] for r in rows if r["status"] == "active"),
         }
@@ -1277,8 +1363,8 @@ def build_app(
     @app.post("/api/orgs/{key}/invoice", status_code=201)
     def invoice(key: str, month: str | None = None):
         record = org_record(key)
-        if record["parent"] is not None:
-            raise HTTPException(409, "a sub-organization is billed on its main organization's invoice")
+        if not top(record):
+            raise HTTPException(409, "an organization inside another is billed on that organization's invoice")
         tenant_id = record["tenant"]
         month = month or datetime.now(UTC).strftime("%Y-%m")
         if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", month):
@@ -1287,23 +1373,24 @@ def build_app(
             raise HTTPException(503, "Stripe is not configured: set CP_STRIPE_KEY")
         if tenant_id not in store.data["tenants"]:
             raise HTTPException(404, f"tenant '{tenant_id}' not found")
-        if app.state.subscribed(key_of(store.data["tenants"][tenant_id]["gateway"], tenant_id)):
+        if app.state.subscribed(key):
             raise HTTPException(409, "this organization pays by subscription: its invoices come from Stripe")
-        if held := store.data["invoices"].get(f"{tenant_id}|{month}"):
+        if held := store.data["invoices"].get(invoice_key(record, month)):
             raise HTTPException(409, f"{month} is already invoiced: {held['id']}")
-        tenant, lines = invoice_lines(tenant_id, month)
+        tenant, lines = store.data["tenants"][tenant_id], invoice_lines(record, month)
         if not sum(cents for _, cents in lines):
             raise HTTPException(400, f"nothing to invoice for {month}: the plan is free and no usage is priced")
+        subject = invoice_key(record, month).split("|")[0].replace(":", "-")
         try:
             made = Stripe(settings.stripe_key, settings.stripe_client).invoice(
-                tenant_id, tenant["name"], tenant.get("email"), month, lines, tenant.get("stripe_customer")
+                tenant_id, tenant["name"], tenant.get("email"), month, lines, tenant.get("stripe_customer"), subject
             )
         except StripeError as e:
             raise HTTPException(502, f"Stripe refused the invoice: {e}") from None
         tenant["stripe_customer"] = made["customer"]
-        store.data["invoices"][f"{tenant_id}|{month}"] = made
+        store.data["invoices"][invoice_key(record, month)] = made
         store.save()
-        audit("billing.invoice", tenant_id, f"{month} {made['id']}")
+        audit("billing.invoice", key, f"{month} {made['id']}")
         total = sum(cents for _, cents in lines) / 100
         tell(
             tenant_id,
@@ -1420,7 +1507,7 @@ def build_app(
         usage = []
         for row in store.data["usage"].values():
             record = store.data["orgs"].get(key_of(row["gateway"], row["org"]))
-            if row["gateway"] not in shown or row["day"] < since or record is None:
+            if row["gateway"] not in shown or row["day"] < since or record is None or record.get("hidden"):
                 continue
             counts = row["counts"]
             price = ((states[row["gateway"]].get("settings") or {}).get("price_per_million") or 0)

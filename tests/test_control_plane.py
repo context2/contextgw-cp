@@ -230,7 +230,7 @@ def test_an_invoice_needs_stripe(registered):
     tenant(registered)
     assert registered.post("/api/orgs/eu-1:acme/invoice").status_code == 503
     registered.post("/api/orgs", json={"org_id": "acme-eu", "name": "Acme EU", "tenant": "acme"})
-    assert registered.post("/api/orgs/eu-1:acme-eu/invoice").status_code == 409  # billed on its main organization
+    assert registered.post("/api/orgs/eu-1:acme-eu/invoice").status_code == 409  # billed with its parent
 
 
 def test_sign_up_creates_a_free_tenant_and_a_first_token(registered, fake):

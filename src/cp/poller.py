@@ -24,6 +24,7 @@ def abilities(manifest: dict) -> dict:
             "tenants": bool(manifest.get("tenants")), "agents": bool(manifest.get("agents")),
             **{k: bool(manifest.get(k)) for k in ("people", "org_billing", "agents_registered", "intelligence")},
             "intelligence_features": list(manifest.get("intelligence_features") or []),
+            "max_orgs": manifest.get("max_orgs"),
             "counters": list(manifest.get("counters") or [])}
 
 

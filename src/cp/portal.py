@@ -111,7 +111,7 @@ def mount(app: FastAPI, core: Core) -> None:
             for m in found.get("memberships") or []:
                 key = core.key_of(gid, str(m.get("org_id")))
                 record = store.data["orgs"].get(key)
-                if record and record["status"] != "deleted":
+                if record and record["status"] != "deleted" and not record.get("hidden"):  # never a tenant's root
                     relation = "owner" if m.get("relation") == "owner" else "member"
                     if orgs.get(key, {}).get("relation") != "owner":
                         orgs[key] = {"relation": relation, "role": m.get("role") or "member"}
@@ -126,7 +126,7 @@ def mount(app: FastAPI, core: Core) -> None:
         user = person(request)
         found = scope(user)
         how = found["orgs"].get(key)
-        if how is None or key not in store.data["orgs"]:
+        if how is None or key not in store.data["orgs"] or store.data["orgs"][key].get("hidden"):
             raise HTTPException(404, NOT_FOUND)
         if owner and how["relation"] != "owner":
             raise HTTPException(403, OWNER_ONLY)
@@ -169,7 +169,7 @@ def mount(app: FastAPI, core: Core) -> None:
         tenant = store.data["tenants"].get(record["tenant"], {})
         gauges = gauges or {}
         return {
-            "key": key, "org_id": record["org_id"], "name": record["name"], "main": record["parent"] is None,
+            "key": key, "org_id": record["org_id"], "name": record["name"],
             "tenant": record["tenant"], "relation": how["relation"], "role": how["role"],
             "status": record["status"], "plan": plan_card(record["plan_id"]),
             "offered": billing().offered(record["plan_id"]),
@@ -210,7 +210,7 @@ def mount(app: FastAPI, core: Core) -> None:
     def invoices_for(keys: set[str]) -> list[dict]:
         rows = []
         for iid, inv in store.data["billing_invoices"].items():
-            if inv["org_key"] in keys:
+            if inv["org_key"] in keys and not (store.data["orgs"].get(inv["org_key"]) or {}).get("hidden"):
                 record = store.data["orgs"].get(inv["org_key"]) or {}
                 rows.append({"id": iid, "number": inv.get("number"), "org_key": inv["org_key"],
                              "org_name": record.get("name") or inv["org_key"], "amount": inv["amount_paid"],
@@ -228,7 +228,7 @@ def mount(app: FastAPI, core: Core) -> None:
         found = scope(user)
         home = next(iter(found["homes"]), None)
         cards = sorted((card(k, how) for k, how in found["orgs"].items()),
-                       key=lambda c: (c["relation"] != "owner", not c["main"], c["name"].lower()))
+                       key=lambda c: (c["relation"] != "owner", c["name"].lower()))
         return {"person": {"name": user.get("name"), "email": user.get("email")},
                 "tenant": {"tenant_id": home, "status": "ready" if home else "setting_up"},
                 "orgs": cards, "invitations": found["invitations"], "console_url": core.mailer.settings.console_url,
@@ -326,7 +326,8 @@ def mount(app: FastAPI, core: Core) -> None:
         if owns:  # only the tenant's own owner closes it; anyone else leaves with their own data only
             with store.lock:
                 tenant["status"] = "deleted"
-                for k in mine:
+                roots = [k for k, r in store.data["orgs"].items() if r["tenant"] == home and r.get("hidden")]
+                for k in [*mine, *roots]:
                     store.data["orgs"][k]["status"], store.data["orgs"][k]["synced"] = "deleted", True
                 store.save()
         core.audit("account.delete", home, user.get("email") or user["uid"])

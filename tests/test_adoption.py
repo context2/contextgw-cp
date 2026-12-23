@@ -53,14 +53,15 @@ def test_a_tenant_made_at_sign_in_is_adopted_with_its_children_and_only_plan_and
     poll(store, settings, app)
     tenants = app.get("/api/tenants").json()["tenants"]
     assert [(t["tenant_id"], t["origin"], t["plans"], t["email"], t["orgs"], t["orgs_cap"]) for t in tenants] \
-        == [(TOP, "gateway", "Basic 2", "ada@example.com", 2, 3)]
-    assert not {"plan", "plan_id", "plan_name"} & set(tenants[0])  # only organizations have plans
-    assert {o for o, _ in fake.puts} == {TOP, "ada-research"}
+        == [(TOP, "gateway", "Basic 1", "ada@example.com", 1, 3)]  # the root is no organization
+    assert not {"plan", "plan_id", "plan_name", "main_org"} & set(tenants[0])  # only organizations have plans
+    assert {o for o, _ in fake.puts} == {"ada-research"}  # the hidden root gets nothing
     assert all(set(body) == {"status", "plan"} for _, body in fake.puts)
-    assert fake.orgs[TOP]["plan"]["id"] == "free" and fake.orgs[TOP]["plan"]["limits"]["orgs"] == 3
-    assert fake.orgs[TOP]["plan"]["name"] == "Basic"
+    plan = fake.orgs["ada-research"]["plan"]
+    assert plan["id"] == "free" and plan["name"] == "Basic" and "orgs" not in plan["limits"]
     child = app.get("/api/orgs/eu-1:ada-research").json()
-    assert child["plan_id"] == "free" and child["parent"] == TOP and child["origin"] == "gateway"
+    assert child["plan_id"] == "free" and child["parent"] is None and child["origin"] == "gateway"
+    assert store.data["orgs"][f"eu-1:{TOP}"]["hidden"] is True
     app.app.state.mailer.drain()
     assert [str(m["Subject"]) for m in recorder.messages] == ["Your Context Gateway account is ready"]
     assert "Ada" in recorder.html()
@@ -85,11 +86,11 @@ def test_a_name_change_on_the_gateway_comes_through_and_a_removed_child_is_marke
     renamed["name"] = renamed["orgs"][0]["name"] = "Ada Labs"
     fake.tenants = [renamed]
     poll(store, settings, app)
-    assert app.get(f"/api/orgs/eu-1:{TOP}").json()["name"] == "Ada Labs"
+    assert store.data["orgs"][f"eu-1:{TOP}"]["name"] == "Ada Labs"
     assert store.data["tenants"][TOP]["name"] == "Ada Labs"
     assert store.data["orgs"]["eu-1:ada-ops"]["status"] == "deleted"
-    assert {o["org_id"] for o in app.get("/api/orgs").json()["orgs"]} == {TOP, "ada-research"}
-    assert app.get("/api/tenants").json()["tenants"][0]["orgs"] == 2
+    assert {o["org_id"] for o in app.get("/api/orgs").json()["orgs"]} == {"ada-research"}
+    assert app.get("/api/tenants").json()["tenants"][0]["orgs"] == 1
 
 
 def test_a_tenant_without_a_known_email_is_welcomed_when_it_is_known(app, fake, store, settings, recorder):
@@ -120,7 +121,7 @@ def test_a_failing_tenant_list_keeps_the_gateway_up_and_the_usage(app, fake, sto
     assert app.get("/api/usage").json()["usage"][0]["counts"]["searches"] == 4
 
 
-def test_an_adopted_tenant_is_billed_with_its_children_and_a_free_one_is_zero(app, fake, store, settings):
+def test_an_adopted_organization_is_billed_on_its_own_and_the_root_never(app, fake, store, settings):
     fake.tenants = [row()]
     poll(store, settings, app)
     month = time.strftime("%Y-%m")
@@ -130,11 +131,12 @@ def test_an_adopted_tenant_is_billed_with_its_children_and_a_free_one_is_zero(ap
     billed = app.get("/api/billing").json()["invoices"]
     assert [(r["tenant_id"], r["org_key"], r["total"], r["usage"]["searches"], r["origin"], r["orgs"])
             for r in billed] \
-        == [(TOP, f"eu-1:{TOP}", 0, 2000, "gateway", 2)]
+        == [(TOP, "eu-1:ada-research", 0, 1000, "gateway", 1)]
     assert not {"plan", "plan_id", "base"} & set(billed[0])
-    app.patch(f"/api/orgs/eu-1:{TOP}", json={"plan_id": "pro"})
+    assert app.patch(f"/api/orgs/eu-1:{TOP}", json={"plan_id": "pro"}).status_code == 404
+    app.patch("/api/orgs/eu-1:ada-research", json={"plan_id": "pro"})
     pro = app.get("/api/billing").json()["invoices"][0]
-    assert pro["total"] == 399 + 0.4 and pro["email"] == "ada@example.com"
+    assert pro["total"] == 399.2 and pro["email"] == "ada@example.com"
     over = app.get("/api/overview").json()
     assert over["mrr"] == 0 and over["tenants_unbilled"] == 1 and over["adopted"] == 1
 
@@ -154,7 +156,7 @@ def test_an_organization_past_the_plan_limit_is_refused(app):
     for n in (1, 2):
         assert app.post("/api/orgs", json={"org_id": f"acme-{n}", "name": "x", "tenant": "acme"}).status_code == 201
     third = app.post("/api/orgs", json={"org_id": "acme-3", "name": "x", "tenant": "acme"})
-    assert third.status_code == 409 and third.json()["detail"] == "the Basic plan allows 3 organizations"
+    assert third.status_code == 409 and third.json()["detail"] == "A tenant can have up to 3 organizations."
     listed = app.get("/api/tenants").json()["tenants"][0]
     assert (listed["orgs"], listed["orgs_cap"]) == (3, 3)
 
@@ -173,15 +175,16 @@ def test_a_signed_up_handle_cannot_be_taken_here(app):
     assert reply.status_code == 400
 
 
-def test_the_free_plan_and_the_org_limit_are_in_the_catalog_and_editable(cp):
+def test_the_free_plan_is_in_the_catalog_and_no_plan_carries_an_org_count(cp):
     catalog = cp.get("/api/catalog").json()
-    assert "orgs" in catalog["limits"] and list(catalog["plans"])[0] == "free"
+    assert "orgs" not in catalog["limits"] and list(catalog["plans"])[0] == "free"
     free = catalog["plans"]["free"]
-    assert free["price"] == 0 and free["limits"]["orgs"] == 3 and free["limits"]["spaces"] == 1
-    assert all(p["limits"]["orgs"] == 3 for p in catalog["plans"].values())
+    assert free["price"] == 0 and free["limits"]["spaces"] == 1
+    assert all("orgs" not in p["limits"] for p in catalog["plans"].values())
     basic = catalog["plans"]["basic"]
-    basic["limits"]["orgs"] = 5
+    basic["limits"]["orgs"] = 5  # an older console still sends it: dropped, not refused
     assert cp.put("/api/plans/basic", json=basic).status_code == 200
+    assert "orgs" not in cp.get("/api/catalog").json()["plans"]["basic"]["limits"]
 
 
 def test_a_limit_an_older_gateway_does_not_know_is_not_pushed(registered, fake):
@@ -189,36 +192,36 @@ def test_a_limit_an_older_gateway_does_not_know_is_not_pushed(registered, fake):
     assert reply.json()["synced"] is True
     _, body = fake.puts[-1]
     assert "orgs" not in body["plan"]["limits"] and "name" not in body["plan"]
-    assert body["plan"]["limits"]["spaces"] == 3 and reply.json()["plan"]["limits"]["orgs"] == 3
+    assert body["plan"]["limits"]["spaces"] == 3 and "orgs" not in reply.json()["plan"]["limits"]
 
 
-def test_an_upgraded_gateway_gets_the_org_limit_on_the_next_poll(registered, fake, store, settings):
+def test_an_upgraded_gateway_never_gets_an_org_count_in_a_plan(registered, fake, store, settings):
     registered.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1"})
     fake.adapter = 2
     make = lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client)  # noqa: E731
     poller.poll_once(store, make, after=registered.app.state.after_poll)
-    assert fake.orgs["acme"]["plan"]["limits"]["orgs"] == 3
+    assert "orgs" not in fake.orgs["acme"]["plan"]["limits"] and fake.orgs["acme"]["plan"]["limits"]["spaces"] == 3
 
 
-def test_an_older_state_gains_the_free_plan_and_the_org_limit(tmp_path, settings):
+def test_an_older_state_gains_the_free_plan_and_loses_the_org_count(tmp_path, settings):
     old = Store(tmp_path / "cp.json")
-    old.data["plans"] = {"basic": {"name": "Basic", "price": 49, "searches_per_1k_cents": 0, "limits": {"spaces": 3},
-                                   "features": {}, "models": {}}}
+    old.data["plans"] = {"basic": {"name": "Basic", "price": 49, "searches_per_1k_cents": 0,
+                                   "limits": {"spaces": 3, "orgs": 5}, "features": {}, "models": {}}}
     old.save()
     again = Store(tmp_path / "cp.json")
     assert again.data["plugin_jobs"] == {}
     with TestClient(build_app(again, settings=settings)) as cp:
         plans = cp.get("/api/catalog").json()["plans"]
-        assert plans["basic"]["limits"] == {"spaces": 3, "orgs": 3} and plans["free"]["price"] == 0
+        assert plans["basic"]["limits"] == {"spaces": 3} and plans["free"]["price"] == 0
     with TestClient(build_app(Store(tmp_path / "cp.json"), settings=settings)) as cp:
-        assert cp.get("/api/catalog").json()["plans"]["basic"]["limits"] == {"spaces": 3, "orgs": 3}
+        assert cp.get("/api/catalog").json()["plans"]["basic"]["limits"] == {"spaces": 3}
 
 
 def test_new_child_is_free(app, fake, store, settings):
-    fake.tenants = [row(children=())]
+    fake.tenants = [row(children=("ada-ops",))]
     poll(store, settings, app)
-    app.patch(f"/api/orgs/eu-1:{TOP}", json={"plan_id": "pro"})
-    fake.tenants = [row(children=("ada-research",))]
+    app.patch("/api/orgs/eu-1:ada-ops", json={"plan_id": "pro"})
+    fake.tenants = [row(children=("ada-ops", "ada-research"))]
     poll(store, settings, app)
     child = app.get("/api/orgs/eu-1:ada-research").json()
     assert child["plan_id"] == "free" and child["plan"]["limits"]["spaces"] == 1
@@ -236,7 +239,7 @@ def test_invite_mail_once(app, fake, store, settings, recorder):
     poll(store, settings, app)
     app.app.state.mailer.drain()
     invites = [m for m in recorder.messages if "invited you" in str(m["Subject"])]
-    assert [str(m["To"]) for m in invites] == ["linus@example.com", "linus@example.com"]
+    assert [str(m["To"]) for m in invites] == ["linus@example.com"]  # never an invite to the hidden root
     assert "http://gateway.test/account#invitations" in recorder.html()
 
 
@@ -246,37 +249,141 @@ def test_billing_rows_per_org(app, fake, store, settings):
     store.data["orgs"]["eu-1:ada-research"]["billing"] = {"status": "active", "renews_at": "2027-01-23T00:00:00Z"}
     store.data["orgs"]["eu-1:ada-research"]["plan_id"] = "basic"
     rows = {r["key"]: r for r in app.get("/api/billing").json()["orgs"]}
-    assert set(rows) == {f"eu-1:{TOP}", "eu-1:ada-research"}
+    assert set(rows) == {"eu-1:ada-research"}  # a subscription belongs to a visible organization
     research = rows["eu-1:ada-research"]
-    assert research["billing"]["status"] == "active" and research["plan"] == "Standard"
-    assert rows[f"eu-1:{TOP}"]["billing"]["status"] == "none" and rows[f"eu-1:{TOP}"]["main"] is True
+    assert research["billing"]["status"] == "active" and research["plan"] == "Standard" and research["top"] is True
 
 
-def test_mrr_counts_subscriptions(app, fake, store, settings):
-    fake.tenants = [row()]
+def test_mrr_counts_subscriptions_and_never_a_root(app, fake, store, settings):
+    fake.tenants = [row(children=("ada-research", "ada-ops"))]
     poll(store, settings, app)
-    for key, plan, status in ((f"eu-1:{TOP}", "pro", "past_due"), ("eu-1:ada-research", "basic", "canceled")):
-        store.data["orgs"][key] |= {"plan_id": plan, "billing": {"status": status}}
+    for key, plan, status in ((f"eu-1:{TOP}", "pro", "active"), ("eu-1:ada-research", "pro", "past_due"),
+                              ("eu-1:ada-ops", "basic", "canceled")):
+        store.data["orgs"][key] |= {"plan_id": plan, "billing": {"status": status}}  # the root's plan is ignored
     over = app.get("/api/overview").json()
     assert over["mrr"] == 399 and over["subscriptions"] == 1
 
 
 def test_billing_goes_only_to_a_gateway_that_takes_it(app, fake, store, settings):
-    fake.tenants = [row(children=())]
+    fake.tenants = [row()]
     poll(store, settings, app)
-    app.patch(f"/api/orgs/eu-1:{TOP}", json={"status": "active"})
+    app.patch("/api/orgs/eu-1:ada-research", json={"status": "active"})
     assert "billing" not in fake.puts[-1][1]
     fake.adapter = 3
     poll(store, settings, app)
-    app.patch(f"/api/orgs/eu-1:{TOP}", json={"status": "active"})
+    app.patch("/api/orgs/eu-1:ada-research", json={"status": "active"})
     assert fake.puts[-1][1]["billing"] == {"status": "none"}
 
 
 def test_a_failed_push_is_retried_after_the_next_poll(app, fake, store, settings):
-    fake.tenants = [row(children=())]
+    fake.tenants = [row()]
     poll(store, settings, app)
-    store.data["orgs"][f"eu-1:{TOP}"]["synced"] = False
+    store.data["orgs"]["eu-1:ada-research"]["synced"] = False
     puts = len(fake.puts)
     poll(store, settings, app)
     app.app.state.after_poll()
-    assert len(fake.puts) > puts and store.data["orgs"][f"eu-1:{TOP}"]["synced"] is True
+    assert len(fake.puts) > puts and store.data["orgs"]["eu-1:ada-research"]["synced"] is True
+
+
+def flagged(children=("ada-research",), cap=None):
+    """A tenant as a gateway that marks its root lists it: hidden, of kind root."""
+    out = row(children)
+    out |= {"hidden": True, "kind": "root", **({"max_orgs": cap} if cap else {})}
+    out["orgs"][0] |= {"hidden": True, "kind": "root"}
+    for o in out["orgs"][1:]:
+        o |= {"hidden": False, "kind": "org", "spaces": 0}
+    return out
+
+
+def test_a_hidden_root_is_in_no_list_count_or_selector(app, fake, store, settings):
+    fake.tenants = [flagged()]
+    poll(store, settings, app)
+    month = time.strftime("%Y-%m")
+    for org in (TOP, "ada-research"):
+        store.data["usage"][f"eu-1|{org}|{month}-01"] = {"gateway": "eu-1", "org": org, "day": f"{month}-01",
+                                                         "counts": {"searches": 7, "intelligence_tokens": 5}}
+    assert [o["org_id"] for o in app.get("/api/orgs").json()["orgs"]] == ["ada-research"]
+    assert [o["org_id"] for o in app.get("/api/orgs", params={"tenant": TOP}).json()["orgs"]] == ["ada-research"]
+    assert app.get(f"/api/orgs/eu-1:{TOP}").status_code == 404
+    assert app.patch(f"/api/orgs/eu-1:{TOP}", json={"plan_id": "pro"}).status_code == 404
+    tenant = app.get("/api/tenants").json()["tenants"][0]
+    assert (tenant["orgs"], tenant["orgs_cap"], tenant["plans"]) == (1, 3, "Basic 1")
+    billing = app.get("/api/billing").json()
+    assert [r["org_key"] for r in billing["invoices"]] == ["eu-1:ada-research"]
+    assert [r["key"] for r in billing["orgs"]] == ["eu-1:ada-research"]
+    assert {u["org"] for u in app.get("/api/usage").json()["usage"]} == {"ada-research"}
+    assert {u["org_key"] for u in app.get("/api/intelligence").json()["usage"]} == {"eu-1:ada-research"}
+    assert app.get("/api/overview").json()["orgs"] == 1 and app.get("/api/gateways/eu-1").json()["orgs"] == 1
+    upgraded = app.post("/api/models/upgrade", json={"kind": "embedder", "to": "Xenova/bge-base-en-v1.5",
+                                                     "scope": "all"}).json()
+    assert upgraded["updated"] == 1 and store.data["orgs"][f"eu-1:{TOP}"]["models"] == {}
+    assert {o for o, _ in fake.puts} == {"ada-research"}
+
+
+def test_the_fourth_organization_of_a_tenant_is_refused(app, fake, store, settings):
+    fake.tenants = [flagged(children=("ada-research", "ada-ops"))]
+    poll(store, settings, app)
+    made = app.post("/api/orgs", json={"org_id": "ada-labs", "name": "Labs", "tenant": TOP})
+    assert made.status_code == 201 and made.json()["parent"] is None
+    assert fake.orgs["ada-labs"]["parent"] == TOP  # it sits under the root on the gateway
+    fourth = app.post("/api/orgs", json={"org_id": "ada-more", "name": "More", "tenant": TOP})
+    assert fourth.status_code == 409 and fourth.json()["detail"] == "A tenant can have up to 3 organizations."
+    listed = app.get("/api/tenants").json()["tenants"][0]
+    assert (listed["orgs"], listed["orgs_cap"]) == (3, 3)
+
+
+def test_the_cap_is_read_from_the_gateway_when_it_says_one(app, fake, store, settings):
+    fake.tenants = [flagged(children=("ada-research", "ada-ops"), cap=2)]
+    poll(store, settings, app)
+    refused = app.post("/api/orgs", json={"org_id": "ada-labs", "name": "Labs", "tenant": TOP})
+    assert refused.status_code == 409 and refused.json()["detail"] == "A tenant can have up to 2 organizations."
+    assert app.get("/api/tenants").json()["tenants"][0]["orgs_cap"] == 2
+
+
+def test_an_older_gateway_root_with_content_stays_an_organization(app, fake, store, settings):
+    held = row()
+    held["orgs"][0]["spaces"] = 2
+    fake.tenants = [held]
+    poll(store, settings, app)
+    assert {o["org_id"] for o in app.get("/api/orgs").json()["orgs"]} == {TOP, "ada-research"}
+    assert TOP in {o for o, _ in fake.puts}
+    held["orgs"][0]["spaces"] = 0
+    poll(store, settings, app)
+    assert app.get(f"/api/orgs/eu-1:{TOP}").status_code == 200  # once shown, it stays shown
+
+
+def test_existing_roots_are_hidden_once_and_their_plan_kept_aside(app, fake, store, settings):
+    month, rooted, alone = time.strftime("%Y-%m"), "u-70b6ca88dc99", "u-a481472d788d"
+
+    def held(org, tenant, parent=None, **more):
+        return {"gateway": "eu-1", "org_id": org, "tenant": tenant, "name": org, "parent": parent,
+                "status": "active", "plan_id": "free", "limits": {}, "models": {}, "synced": True, "error": None,
+                "origin": "gateway", **more}
+
+    owner = {"user_id": "u_1", "iss": "https://thunder.test", "sub": "s1", "email": "thw@example.com", "name": "Thw"}
+    for tid in (rooted, alone):
+        store.data["tenants"][tid] = {"name": "itsthw9's workspace", "gateway": "eu-1", "origin": "gateway",
+                                      "owner": owner, "email": "thw@example.com"}
+    sub = {"status": "active", "subscription": "sub_1"}
+    store.data["orgs"][f"eu-1:{rooted}"] = held(rooted, rooted, plan_id="pro", billing=sub)  # set by an operator
+    store.data["orgs"]["eu-1:uygy"] = held("uygy", rooted, rooted)
+    store.data["orgs"][f"eu-1:{alone}"] = held(alone, alone)
+    store.data["invoices"][f"{rooted}|{month}"] = {"id": "in_old", "customer": "cus_1"}
+    tops = [{"org_id": rooted, "parent": None, "name": "itsthw9's workspace", "status": "active", "spaces": 0},
+            {"org_id": "uygy", "parent": rooted, "name": "uygy", "status": "active", "spaces": 1}]
+    fake.tenants = [{"org_id": rooted, "name": "itsthw9's workspace", "status": "active", "owner": owner,
+                     "orgs": tops, "members": [], "invites": []},
+                    {"org_id": alone, "name": "x's workspace", "status": "active", "owner": owner, "orgs": [],
+                     "members": [], "invites": []}]
+    poll(store, settings, app)
+    poll(store, settings, app)
+    root = store.data["orgs"][f"eu-1:{rooted}"]
+    assert root["hidden"] is True and root["plan_id"] == "free" and "billing" not in root
+    assert root["was"] == {"plan_id": "pro", "billing": sub}  # kept aside, never billed
+    assert store.data["orgs"][f"eu-1:{alone}"]["hidden"] is True
+    assert [a["subject"] for a in store.data["audit"] if a["action"] == "org.root_hidden"] == [alone, rooted]
+    assert store.data["invoices"][f"{rooted}|{month}"]["id"] == "in_old" and fake.puts == []
+    over = app.get("/api/overview").json()
+    assert (over["mrr"], over["subscriptions"], over["orgs"]) == (0, 0, 1)
+    assert {t["tenant_id"]: t["orgs"] for t in app.get("/api/tenants").json()["tenants"]} == {rooted: 1, alone: 0}
+    assert [r["key"] for r in app.get("/api/billing").json()["orgs"]] == ["eu-1:uygy"]
