@@ -50,7 +50,8 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
 }
 
 export function Page(props: {
-  title: string; description?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; tabs?: ReactNode; children: ReactNode;
+  title: string; description?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; tabs?: ReactNode;
+  lead?: ReactNode; children: ReactNode;  // lead sits above the tabs and stays on every tab
 }) {
   useTitle(props.title);
   const section = useContext(SectionContext);
@@ -66,6 +67,7 @@ export function Page(props: {
         {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}
       </header>
       <div className="page-rule" aria-hidden="true" />
+      {props.lead && <div className="page-lead">{props.lead}</div>}
       {props.tabs && <div className="page-tabs" aria-label={section}>{props.tabs}</div>}
       <SectionNav root={root} />
       <Stack gap={32}>{props.children}</Stack>
