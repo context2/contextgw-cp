@@ -48,7 +48,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
   if (!view.data) return <Loading compact />;
   if (!view.data.configured) {
     return <EmptyBlock art="users" title="No identity provider is connected"
-      description="Set CP_IDP_URL, CP_IDP_CLIENT_ID and CP_IDP_CLIENT_SECRET to list the accounts in ThunderID." />;
+      description="Connect ThunderID to list accounts." />;
   }
   return (
     <>
@@ -76,7 +76,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
 
 export default function Users() {
   return (
-    <Page title="Users" description="The accounts of every tenant, from the identity provider. An account belongs to the tenant or organization whose handle is its unit.">
+    <Page title="Users" description="Accounts of every tenant.">
       <Accounts />
     </Page>
   );

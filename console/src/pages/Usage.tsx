@@ -26,7 +26,7 @@ export default function Usage() {
     { key: 'errors', title: 'Errors', align: 'right', render: count('errors') },
   ];
   return (
-    <Page title="Usage" description="Daily counts pulled from every gateway, kept here so billing does not depend on a gateway being up. Counts only, never content.">
+    <Page title="Usage" description="Daily counts from every gateway. No content.">
       {view.error ? <ErrorBlock error={view.error} /> : view.loading && !view.data ? <Loading compact /> : (
         <ListShell state={{ loading: false, count: rows.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
           placeholder="Search by organization or day" empty={{ art: 'traces', title: 'No usage yet', description: 'It appears once an organization on a connected gateway is used.' }}>

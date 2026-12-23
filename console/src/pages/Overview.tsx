@@ -30,7 +30,7 @@ export default function Overview() {
   const view = useApi<Data>('/overview');
   const d = view.data;
   return (
-    <Page title="Overview" description="Every gateway, tenant and organization, managed from one place.">
+    <Page title="Overview" description="Every gateway, tenant and organization.">
       {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading compact /> : (
         <>
           <Summary items={[

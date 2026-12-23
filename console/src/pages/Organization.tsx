@@ -19,7 +19,7 @@ function Add({ tenant, orgs }: { tenant: string; orgs: OrgDetail[] }) {
   };
   return (
     <Page title="Add an organization" crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: tenant, to: ['tenant', tenant] }, { label: 'New organization' }]}
-      description="An organization keeps its own spaces, tokens and agents. It uses its parent’s plan until it is given its own.">
+      description="Its own spaces, tokens and agents.">
       <div className="split-form">
         <Section split title="Organization" description="Who it is and where it sits.">
           <FormGrid>
@@ -87,7 +87,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
             <div><Text size="sm" mb={4}>Searches today</Text><Gauge used={org.live.today?.searches} cap={org.plan.limits.searches_per_day} /></div>
           </div>
         </Section>
-        <Section split title="Plan and limits" description="A limit set here wins over the plan’s own, until the plan is changed again.">
+        <Section split title="Plan and limits" description="Limits set here override the plan.">
           <FormGrid>
             <Select label="Plan" data={Object.entries(catalog.plans).map(([value, p]) => ({ value, label: p.name }))} value={plan}
               allowDeselect={false} onChange={(v) => v && setPlan(v)} />
@@ -99,7 +99,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
           </div>
           <Group justify="flex-end" mt="md"><Button onClick={savePlan}>Save</Button></Group>
         </Section>
-        <Section split title="Access" description="A token inside this organization, for its first administrator or an integration. It is shown once.">
+        <Section split title="Access" description="A token for an administrator. Shown once.">
           <FormGrid>
             <TextInput label="Subject" value={subject} onChange={(e) => setSubject(e.currentTarget.value)} />
             <Select label="Role" data={['admin', 'developer', 'member']} value={role} allowDeselect={false} onChange={(v) => v && setRole(v)} />
@@ -109,7 +109,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
             <Button disabled={!/^[A-Za-z0-9._@-]{1,128}$/.test(subject)} onClick={mint}>Mint a token</Button>
           </Group>
         </Section>
-        <Section split title="Status" description="Suspending refuses every call and keeps the data. Deleting removes it.">
+        <Section split title="Status" description="Suspend keeps data. Delete removes it.">
           <Group gap={8}>
             <Button variant="default" onClick={flip}>{org.status === 'active' ? 'Suspend' : 'Reactivate'}</Button>
             <Button variant="default" color="red" onClick={remove}>Delete organization</Button>

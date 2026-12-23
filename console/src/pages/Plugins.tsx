@@ -99,14 +99,14 @@ export default function Plugins({ id }: { id?: string }) {
   const list = gateways.data?.gateways ?? [];
   const current = list.find((g) => g.gateway_id === id)?.gateway_id ?? list[0]?.gateway_id;
   return (
-    <Page title="Plugins" description="Modules are installed on each gateway from here only. Choose a gateway to see what it reports."
+    <Page title="Plugins" description="Install modules on each gateway."
       actions={list.length > 0 && (
         <Select aria-label="Gateway" w={260} allowDeselect={false} value={current ?? null}
           data={list.map((g) => ({ value: g.gateway_id, label: `${g.name} (${g.gateway_id})` }))} onChange={(v) => v && go('plugins', v)} />
       )}>
       {gateways.error ? <ErrorBlock error={gateways.error} />
         : !gateways.data ? <Loading compact />
-          : !current ? <EmptyBlock art="marketplace" title="No gateways yet" description="Register a gateway first, then its modules appear here." />
+          : !current ? <EmptyBlock art="marketplace" title="No gateways yet" description="Register a gateway to see modules." />
             : <Modules key={current} gateway={current} />}
     </Page>
   );

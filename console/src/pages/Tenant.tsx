@@ -47,7 +47,7 @@ export default function Tenant({ id }: { id?: string }) {
 
   return (
     <Page title={top?.name ?? ''} crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: top?.name ?? '' }]}
-      description={top ? `On ${top.gateway}. Organizations, live usage against plan limits, models and access.` : undefined}
+      description={top ? `On ${top.gateway}. Organizations, usage and access.` : undefined}
       actions={<Button leftSection={<Plus size={14} />} onClick={() => go('organization', `${id}/new`)}>Add organization</Button>}>
       {orgs.error ? <ErrorBlock error={orgs.error} /> : !orgs.data ? <Loading compact /> : (
         <>
@@ -57,7 +57,7 @@ export default function Tenant({ id }: { id?: string }) {
             { label: 'Organizations', info: 'The tenant’s organizations, including itself.', value: rows.length },
           ]} />
           <Section title="Organizations"><DataTable label="Organizations" columns={columns} rows={rows} listing={list} rowKey={(o) => key(o)} onRowClick={(o) => go('organization', `${id}/${o.org_id}`)} /></Section>
-          <Section title="Accounts" description="The people in the identity provider whose unit is this tenant or one of its organizations."><Accounts tenant={id} /></Section>
+          <Section title="Accounts" description="People who belong to this tenant."><Accounts tenant={id} /></Section>
         </>
       )}
       <Confirm state={confirm} onClose={() => setConfirm(null)} />

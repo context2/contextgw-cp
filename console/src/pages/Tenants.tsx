@@ -26,11 +26,11 @@ function Create() {
   };
   return (
     <Page title="New tenant" crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: 'New' }]}
-      description="A tenant is a customer. Creating one makes its top-level organization on the gateway you choose.">
+      description="A customer with its own organizations.">
       <div className="split-form">
         <Section split title="Tenant" description="Who the customer is.">
           <FormGrid>
-            <TextInput label="Handle" description="Lower case letters, digits and hyphens. It names the tenant everywhere." value={draft.tenant_id}
+            <TextInput label="Handle" description="Lowercase letters, digits and hyphens." value={draft.tenant_id}
               error={draft.tenant_id && !HANDLE.test(draft.tenant_id) ? 'Not a valid handle' : undefined}
               onChange={(e) => setDraft({ ...draft, tenant_id: e.currentTarget.value })} data-autofocus />
             <TextInput label="Name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.currentTarget.value })} />
@@ -39,7 +39,7 @@ function Create() {
               onChange={(e) => setDraft({ ...draft, email: e.currentTarget.value })} />
           </FormGrid>
         </Section>
-        <Section split title="Placement and plan" description="Where it runs and what it may use.">
+        <Section split title="Placement and plan" description="Where it runs, and its plan.">
           <FormGrid>
             <Select label="Gateway" data={gatewayIds} value={gateway} onChange={(v) => setDraft({ ...draft, gateway: v })} />
             <Select label="Plan" data={plans} value={draft.plan_id} onChange={(v) => v && setDraft({ ...draft, plan_id: v })} />
@@ -69,7 +69,7 @@ export default function Tenants({ id }: { id?: string }) {
   ];
   if (id === 'new') return <Create />;
   return (
-    <Page title="Tenants" description="A tenant is a customer. Its organizations live under it on one gateway."
+    <Page title="Tenants" description="Customers and their organizations."
       actions={<Button leftSection={<Plus size={14} />} onClick={() => go('tenants', 'new')}>New tenant</Button>}>
       {view.error ? <ErrorBlock error={view.error} /> : view.loading && !view.data ? <Loading compact /> : (
         <ListShell state={{ loading: false, count: rows.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}

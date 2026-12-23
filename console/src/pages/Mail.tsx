@@ -30,7 +30,7 @@ function Template({ id }: { id: string }) {
   const d = view.data;
   return (
     <Page title={d?.name ?? ''} crumbs={[{ label: 'Mail', to: ['mail'] }, { label: d?.name ?? '' }]}
-      description={d ? `Subject: ${d.subject}. The preview is filled with sample data.` : undefined}
+      description={d ? `Subject: ${d.subject}. Sample data fills the preview.` : undefined}
       actions={<SegmentedControl value={as} onChange={setAs} data={[{ value: 'preview', label: 'Preview' }, { value: 'text', label: 'Plain text' }]} />}>
       {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading compact /> : (
         <>
@@ -42,7 +42,7 @@ function Template({ id }: { id: string }) {
             ) : <CodeBlock code={d.text} />}
           </Section>
           <div className="split-form">
-            <Section split title="Send a test" description={status.data?.configured ? `From ${status.data.sender}.` : 'Mail is not set up yet, so a test cannot be sent.'}>
+            <Section split title="Send a test" description={status.data?.configured ? `From ${status.data.sender}.` : 'Mail is not set up yet.'}>
               <TextInput label="To" placeholder="you@example.com" value={to} onChange={(e) => setTo(e.currentTarget.value)}
                 error={to && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) ? 'Not an email address' : undefined} />
               <Group justify="flex-end" mt="md">
@@ -77,7 +77,7 @@ export default function Mail({ id }: { id?: string }) {
     { key: 'error', title: 'Detail', render: (m) => <Text size="sm" c="dimmed" truncate maw={280}>{m.error ?? m.subject ?? ''}</Text> },
   ];
   return (
-    <Page title="Mail" description="The messages the control plane sends: invoices, invitations, plan and usage notices. They go out over Resend.">
+    <Page title="Mail" description="Every message the control plane sends.">
       {status.error ? <ErrorBlock error={status.error} /> : !s ? <Loading compact /> : (
         <>
           {!s.configured && (

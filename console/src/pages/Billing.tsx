@@ -29,7 +29,7 @@ function Tenant({ id }: { id: string }) {
   ];
   return (
     <Page title={row?.name ?? ''} crumbs={[{ label: 'Billing', to: ['billing'] }, { label: row?.name ?? '' }]}
-      description={d ? `The invoice preview for ${d.month}.` : undefined}>
+      description={d ? `Invoice preview for ${d.month}.` : undefined}>
       {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading compact /> : !row ? <ErrorBlock error={`There is no tenant called ${id}.`} /> : (
         <>
           <Summary perRow={3} items={[
@@ -67,7 +67,7 @@ export default function Billing({ id }: { id?: string }) {
     { key: 'invoice', title: 'Invoice', render: invoiced },
   ];
   return (
-    <Page title="Billing" description={d ? `The invoice preview for ${d.month}: plan price plus priced usage. Open a tenant for its invoice.` : undefined}>
+    <Page title="Billing" description={d ? `Invoice preview for ${d.month}.` : undefined}>
       {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading compact /> : (
         <>
           <Summary perRow={3} items={[

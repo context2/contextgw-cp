@@ -22,7 +22,7 @@ function Register() {
   };
   return (
     <Page title="Register a gateway" crumbs={[{ label: 'Gateways', to: ['gateways'] }, { label: 'Register' }]}
-      description="A gateway is a deployment this control plane manages. Registering it stores how to reach it; connecting it turns managed mode on.">
+      description="A deployment this control plane manages.">
       <div className="split-form">
         <Section split title="Gateway" description="How people recognise it.">
           <FormGrid>
@@ -33,11 +33,11 @@ function Register() {
             <TextInput label="Region" value={draft.region} onChange={(e) => setDraft({ ...draft, region: e.currentTarget.value })} />
           </FormGrid>
         </Section>
-        <Section split title="Connection" description="Where the gateway is and the secret that signs the calls to it.">
+        <Section split title="Connection" description="Its address and control secret.">
           <FormGrid>
             <TextInput label="Address" placeholder="https://gateway.example.com" value={draft.url}
               onChange={(e) => setDraft({ ...draft, url: e.currentTarget.value })} />
-            <PasswordInput label="Control secret" description="The gateway’s control secret, 32 or more characters. It is stored encrypted when a key is set."
+            <PasswordInput label="Control secret" description="32 or more characters. Stored encrypted."
               value={draft.secret} onChange={(e) => setDraft({ ...draft, secret: e.currentTarget.value })} />
           </FormGrid>
         </Section>
@@ -55,7 +55,7 @@ export default function Gateways({ id }: { id?: string }) {
   const view = useApi<Overview>('/overview');
   if (id === 'new') return <Register />;
   return (
-    <Page title="Gateways" description="Each gateway is a deployment this control plane manages. Connect one to turn managed mode on."
+    <Page title="Gateways" description="Deployments this control plane manages."
       actions={<Button leftSection={<Plus size={14} />} onClick={() => go('gateways', 'new')}>Register gateway</Button>}>
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
         <Section><GatewayTable rows={view.data.gateways} onChange={view.reload} /></Section>

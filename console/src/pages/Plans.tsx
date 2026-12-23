@@ -60,7 +60,7 @@ export default function Plans({ id }: { id?: string }) {
     </Tabs>
   );
   return (
-    <Page title="Plans" description="What each plan costs and allows. The gateways enforce it; this is where it is set." tabs={tabs}>
+    <Page title="Plans" description="What each plan costs and allows." tabs={tabs}>
       {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
         <Section key={current}>
           <PlanCard id={current} plan={view.data.plans[current]} catalog={view.data} onSaved={view.refresh} />

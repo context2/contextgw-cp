@@ -36,7 +36,7 @@ function Rollout({ kind, title, catalog, orgs, onDone }: { kind: Kind; title: st
     if (out) onDone();
   };
   return (
-    <Section title={title} description="Customers do not pick models. A rollout reaches every organization it names, on every gateway.">
+    <Section title={title} description="Rollouts reach every organization named.">
       <FormGrid>
         <Select label="Roll out" data={catalog.models[kind]} value={to} onChange={setTo} />
         <Select label="To" data={SCOPES} value={scope} onChange={(v) => { setScope((v as Scope) ?? 'all'); setTarget(null); }} />
@@ -55,7 +55,7 @@ export default function Models() {
   const orgs = useApi<{ orgs: Org[] }>('/orgs');
   const error = catalog.error ?? orgs.error;
   return (
-    <Page title="Models" description="The embedder and reranker each organization uses, managed for every deployment from here.">
+    <Page title="Models" description="Models each organization uses, set here.">
       {error ? <ErrorBlock error={error} /> : !catalog.data || !orgs.data ? <Loading compact /> : (
         <>
           <Rollout kind="embedder" title="Embedder" catalog={catalog.data} orgs={orgs.data.orgs} onDone={orgs.refresh} />
