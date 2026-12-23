@@ -21,12 +21,25 @@ class FakeGateway:
         self.module_calls, self.purges, self.refuse = [], [], None
         self.adapter, self.tenants, self.tenants_fail, self.jobs, self.module_headers = 1, [], False, {}, []
         self.seen_agents: list[dict] = []
+        self.registered: list[dict] = []  # adapter 3: agent tokens issued on the gateway
+        self.secret, self.down_hosts = SECRET, set()  # the secret it checks; hosts that never answer
+        self.intelligence = {"enabled": True, "provider": {"type": "typesafe", "model": "ts-large"},
+                             "features": {"rerank": False, "agent_routing": True}, "opt_in": ["rerank"],
+                             "policy_version": "v1", "policies": {"route": {"threshold": 0.7}}, "by_type": {},
+                             "settings": {"cache_ttl": 300, "price_per_million": 2.0}}
+        self.intelligence_puts: list[tuple[str, dict]] = []
         self.app = FastAPI()
         api = self.app
 
+        @api.middleware("http")
+        async def away(request: Request, call_next):
+            if request.url.hostname in self.down_hosts:
+                return JSONResponse({"detail": "no route to host"}, status_code=503)
+            return await call_next(request)
+
         def check(authorization: str | None) -> None:
             try:
-                jwt.decode((authorization or "")[7:], SECRET, algorithms=["HS256"], audience="contextgw-control",
+                jwt.decode((authorization or "")[7:], self.secret, algorithms=["HS256"], audience="contextgw-control",
                            issuer=ISSUER, options={"require": ["exp", "iat", "iss", "aud", "sub"]})
             except jwt.PyJWTError as e:
                 raise HTTPException(401, str(e)) from None
@@ -37,9 +50,14 @@ class FakeGateway:
             if self.adapter < 2:
                 return {"adapter": 1, "version": "0.9.5", "connected": self.connected}
             limits = {name: name for name in (*ADAPTER1_LIMITS, "orgs")}
-            return {"adapter": 2, "version": "0.12.0", "connected": self.connected, "limits": limits,
-                    "plan_keys": ["id", "name", "limits", "features", "models"], "tenants": True,
-                    "module_jobs": True, "agents": True}
+            out = {"adapter": 2, "version": "0.12.0", "connected": self.connected, "limits": limits,
+                   "plan_keys": ["id", "name", "limits", "features", "models"], "tenants": True,
+                   "module_jobs": True, "agents": True}
+            if self.adapter >= 3:
+                out |= {"adapter": 3, "version": "0.13.0", "people": True, "org_billing": True,
+                        "agents_registered": True, "intelligence": True, "intelligence_features": ["rerank"],
+                        "plan_keys": [*out["plan_keys"], "billing"]}
+            return out
 
         @api.get("/cx/v1/control/tenants")
         def tenants(authorization: str | None = Header(None)):
@@ -51,7 +69,22 @@ class FakeGateway:
         @api.get("/cx/v1/control/agents")
         def agents(authorization: str | None = Header(None)):
             check(authorization)
-            return {"agents": self.seen_agents}
+            return {"agents": self.seen_agents, **({"registered": self.registered} if self.adapter >= 3 else {})}
+
+        @api.get("/cx/v1/control/intelligence")
+        def intelligence(authorization: str | None = Header(None)):
+            check(authorization)
+            return self.intelligence
+
+        @api.put("/cx/v1/control/intelligence/{what}")
+        async def intelligence_put(what: str, request: Request, authorization: str | None = Header(None)):
+            check(authorization)
+            body = await request.json()
+            self.intelligence_puts.append((what, body))
+            if what == "features":
+                self.intelligence["features"] |= body["features"]
+                return self.intelligence["features"]
+            return {"version": "v2", "policies": body["policies"]}
 
         @api.get("/cx/v1/control/modules/jobs/{job_id}")
         def job(job_id: str, authorization: str | None = Header(None)):
@@ -81,6 +114,9 @@ class FakeGateway:
                 raise HTTPException(400, f"plan limit {min(unknown)} is not known")
             if self.adapter < 2 and "name" in (body.get("plan") or {}):
                 raise HTTPException(400, "plan has no name")
+            if self.adapter < 3 and ("billing" in body or "intelligence_features" in
+                                     (body.get("plan") or {}).get("features", {})):
+                raise HTTPException(400, "unknown field")
             self.puts.append((org_id, body))
             self.orgs[org_id] = body
             return {"org_id": org_id, **body}
@@ -154,9 +190,12 @@ def settings(fake):
     return Settings(issuer=ISSUER, gateway_client=TestClient(fake.app), signup_gateway="eu-1")
 
 
+CONSOLE = {"X-CP-Console": "1"}  # what the console sends on every call
+
+
 @pytest.fixture
 def cp(store, settings):
-    with TestClient(build_app(store, settings=settings)) as c:
+    with TestClient(build_app(store, settings=settings), headers=CONSOLE) as c:
         yield c
 
 

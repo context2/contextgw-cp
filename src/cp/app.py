@@ -4,6 +4,7 @@
 import copy
 import os
 import re
+import secrets
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -11,7 +12,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -22,7 +23,7 @@ from pydantic import BaseModel, Field
 from cp import access, poller
 from cp.auth import COOKIE, FLOW, Auth
 from cp.billing import mount as mount_billing
-from cp.catalog import ADAPTER1_LIMITS, DEFAULT_PLAN, LIMITS, MODELS, PLANS
+from cp.catalog import ADAPTER1_LIMITS, DEFAULT_PLAN, FIELDS, INTELLIGENCE_FEATURES, LIMITS, MODELS, PLANS
 from cp.core import Core
 from cp.gateway import Gateway, GatewayError
 from cp.idp import IdpError, ThunderID, account, agent
@@ -40,7 +41,9 @@ SIGNUPS_PER_HOUR = 5
 SIGNED_UP = r"^u-[0-9a-f]{12}$"  # the handle a gateway gives the workspace of a person who signs in
 JOB_DONE = ("succeeded", "failed")
 JOB_DAYS = 7  # finished plugin jobs are kept this long
-PlanId = Literal["free", "basic", "pro"]
+PlanId = Annotated[str, Field(pattern=HANDLE)]
+LIVE = ("active", "trialing", "past_due")  # a subscription in these states sets the plan
+BILLED = ("active", "past_due")  # what counts in MRR
 who: ContextVar[str] = ContextVar("who", default="system")
 
 
@@ -96,6 +99,23 @@ class GatewayBody(BaseModel):
     region: str = ""
 
 
+class GatewayChange(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=80)
+    url: str | None = Field(None, pattern=r"^https?://")
+    region: str | None = Field(None, max_length=40)
+    force: bool = False  # save a new address even when the gateway does not answer there
+
+
+class SecretBody(BaseModel):
+    secret: str | None = Field(None, min_length=32)
+
+
+class Features(BaseModel):
+    intelligence: bool | None = None
+    intelligence_features: dict[str, bool] | None = None
+    reset: bool = False  # drop this organization's own switches first
+
+
 class TenantBody(BaseModel):
     email: str | None = Field(
         None, pattern=r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,}$"
@@ -126,6 +146,8 @@ class OrgChange(BaseModel):
     status: Literal["active", "suspended"] | None = None
     plan_id: PlanId | None = None
     limits: dict[str, int] | None = None
+    features: Features | None = None  # this organization's own switches, over its plan's
+    force: bool = False  # change the plan of an organization whose plan follows a subscription
 
 
 class Signup(BaseModel):
@@ -141,6 +163,16 @@ class PlanBody(BaseModel):
     limits: dict[str, int]
     features: dict
     models: dict[str, str]
+    enabled: bool = True  # a disabled plan takes no new subscribers; organizations on it keep it
+    public: bool = True  # shown to customers
+    description: str = Field("", max_length=140)
+    highlights: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=6)
+    order: int = 0
+    currency: Literal["usd"] = "usd"
+
+
+class NewPlan(PlanBody):
+    id: PlanId
 
 
 class TokenBody(BaseModel):
@@ -180,7 +212,12 @@ def build_app(
         for pid, plan in plans.items():
             if name in PLANS.get(pid, {}).get("limits", {}):
                 plan["limits"].setdefault(name, PLANS[pid]["limits"][name])
-    store.data["catalog"] = {"plans": sorted({*held["plans"], *PLANS}), "limits": list(LIMITS)}
+    for name in [f for f in FIELDS if f not in held.get("fields", ())]:  # a plan field added since: kept edits stay
+        for pid, plan in plans.items():
+            plan.setdefault(name, copy.deepcopy(PLANS.get(pid, PLANS[DEFAULT_PLAN]).get(name)) if pid in PLANS
+                            else {"enabled": True, "public": True, "order": 9, "currency": "usd", "description": "",
+                                  "highlights": []}[name])
+    store.data["catalog"] = {"plans": sorted({*held["plans"], *PLANS}), "limits": list(LIMITS), "fields": list(FIELDS)}
     store.save()
     adopt_plan = settings.adopt_plan if settings.adopt_plan in plans else DEFAULT_PLAN
     signup_plan = settings.signup_plan if settings.signup_plan in plans else DEFAULT_PLAN
@@ -287,9 +324,23 @@ def build_app(
         if record is None:
             raise HTTPException(404, f"gateway '{gateway_id}' is not registered")
         try:
-            return Gateway(record["url"], vault.unseal(record["secret"]), settings.issuer, settings.gateway_client)
+            keys = [vault.unseal(record["secret"])] + ([vault.unseal(record["secret_next"])]
+                                                       if record.get("secret_next") else [])
         except ValueError as e:
             raise HTTPException(500, str(e)) from None
+        return Gateway(record["url"], keys, settings.issuer, settings.gateway_client,
+                       switched=lambda _: promote(gateway_id))
+
+    def promote(gid: str) -> None:
+        """The gateway answered to the pending secret: it becomes the secret, the old one is dropped."""
+        record = store.data["gateways"].get(gid) or {}
+        if record.get("secret_next"):
+            record["secret"], record["rotated_at"] = record.pop("secret_next"), now_iso()
+            store.save()
+            store.audit("gateway.secret_rotated", gid, "the gateway answered to the new secret", "system")
+
+    def now_iso() -> str:
+        return datetime.now(UTC).isoformat(timespec="seconds")
 
     def org_record(key: str) -> dict:
         record = store.data["orgs"].get(key)
@@ -303,10 +354,15 @@ def build_app(
     def plan_of(record: dict) -> dict:
         """The plan as the gateway keeps it: the catalog's plan, with this organization's own limits and models."""
         plan = plans[record["plan_id"]]
+        own = record.get("features") or {}
+        features = {**plan["features"], **{k: v for k, v in own.items() if k != "intelligence_features"}}
+        switches = {**(plan["features"].get("intelligence_features") or {}), **(own.get("intelligence_features") or {})}
+        if switches:
+            features["intelligence_features"] = switches
         return {
             "id": record["plan_id"],
             "limits": {**plan["limits"], **record["limits"]},
-            "features": plan["features"],
+            "features": features,
             "models": {**plan["models"], **record["models"]},
         }
 
@@ -327,6 +383,8 @@ def build_app(
         known = abilities(record["gateway"])
         plan = {**plan_of(record), "name": plans[record["plan_id"]]["name"]}
         plan["limits"] = {k: v for k, v in plan["limits"].items() if k in known["limits"]}
+        if not known.get("intelligence"):  # a gateway before adapter 3 refuses per-feature switches
+            plan["features"] = {k: v for k, v in plan["features"].items() if k != "intelligence_features"}
         keys = known.get("plan_keys")
         return {k: v for k, v in plan.items() if k in keys} if keys else {k: v for k, v in plan.items() if k != "name"}
 
@@ -336,6 +394,10 @@ def build_app(
         An organization the gateway made keeps its own name, description and parent: only status and plan go.
         """
         body = {"status": record["status"], "plan": pushed_plan(record)}
+        if abilities(record["gateway"]).get("org_billing"):
+            billing = record.get("billing") or {"status": "none"}
+            body["billing"] = dict(list({k: v for k, v in billing.items()
+                                         if isinstance(v, str | bool) or v is None}.items())[:10])
         if record.get("origin") != "gateway":
             body |= {"name": record["name"], "parent": record["parent"], "description": record["tenant"]}
         record["limits_seen"] = sorted(body["plan"]["limits"])
@@ -399,13 +461,11 @@ def build_app(
                 if record and (record["tenant"] != tid or record.get("origin") != "gateway"):
                     continue
                 listed.add(key)
-                parent = store.data["orgs"].get(key_of(gid, o.get("parent") or ""))
                 if record is None or record["status"] == "deleted":
                     record = store.data["orgs"][key] = {
                         "gateway": gid, "org_id": o["org_id"], "tenant": tid, "name": o.get("name") or o["org_id"],
                         "parent": o.get("parent"), "status": o.get("status") or "active",
-                        "plan_id": parent["plan_id"] if parent and o.get("parent") else adopt_plan,
-                        "limits": {}, "models": dict(parent["models"]) if parent and o.get("parent") else {},
+                        "plan_id": adopt_plan, "limits": {}, "models": {},  # every organization has its own plan
                         "synced": False, "error": None, "origin": "gateway", "created_at": o.get("created_at"),
                     }
                     store.audit("org.adopt" if o.get("parent") else "tenant.adopt", o["org_id"],
@@ -414,6 +474,7 @@ def build_app(
                 if not record["synced"]:
                     push(record)
             welcome(tid, owner.get("name"))
+            invite_mail(gid, tid, row.get("invites") or [])
         for key, record in store.data["orgs"].items():  # what the gateway no longer has is kept for billing only
             mine = record["gateway"] == gid and record.get("origin") == "gateway"
             if mine and record["status"] != "deleted" and key not in listed:
@@ -421,13 +482,34 @@ def build_app(
                 store.audit("org.gone", record["org_id"], f"no longer on {gid}")
         store.save()
 
+    def invite_mail(gid: str, tid: str, invites: list[dict]) -> None:
+        """One invite mail per person and organization, sent by the control plane when the gateway lists it."""
+        if not mailer.configured:
+            return
+        sent = store.data.setdefault("mail_sent", {})
+        console_url = store.data["gateways"].get(gid, {}).get("url", "").rstrip("/")
+        for invite in invites:
+            email, org = invite.get("email"), invite.get("org_id") or invite.get("org")
+            if not email or not org or f"invite|{email}|{org}" in sent:
+                continue
+            sent[f"invite|{email}|{org}"] = True
+            record = store.data["orgs"].get(key_of(gid, org)) or {}
+            expires = invite.get("expires_at")
+            mailer.queue("invite", email, {
+                "inviter_name": invite.get("invited_by") or store.data["tenants"].get(tid, {}).get("name") or tid,
+                "org_name": record.get("name") or org, "role": str(invite.get("role") or "member").capitalize(),
+                "email": email, "expires": day(datetime.fromisoformat(expires)) if expires else "in 7 days",
+                "accept_url": f"{console_url}/account#invitations",
+            })
+        store.save()
+
     def after_poll() -> None:
-        """After a poll: push again where a gateway now knows other limits, then the usage mail."""
+        """After a poll: push again where a push failed or a gateway now knows other limits, then the usage mail."""
         for record in list(store.data["orgs"].values()):
             health = store.data["health"].get(record["gateway"]) or {}
-            if record["status"] != "deleted" and health.get("up") and health.get("connected") \
-                    and record.get("limits_seen") != sorted(k for k in plan_of(record)["limits"]
-                                                            if k in health.get("limits", ())):
+            if record["status"] != "deleted" and health.get("up") and health.get("connected") and (
+                    not record["synced"] or record.get("limits_seen") != sorted(
+                        k for k in plan_of(record)["limits"] if k in health.get("limits", ()))):
                 push(record)
         usage_alerts()
 
@@ -441,20 +523,57 @@ def build_app(
 
     app.state.usage_alerts = usage_alerts
 
-    @app.put("/api/plans/{plan_id}")
-    def edit_plan(plan_id: PlanId, body: PlanBody):
+    def checked_plan(body: PlanBody) -> dict:
         if unknown := sorted(set(body.limits) - set(LIMITS)):
             raise HTTPException(400, f"{unknown[0]} is not a limit the gateway enforces")
         for kind, model in body.models.items():
             if model not in MODELS.get(kind, ()):
                 raise HTTPException(400, f"{model} is not a {kind} in the catalog")
-        plans[plan_id] = body.model_dump()
+        switches = body.features.get("intelligence_features")
+        if switches is not None and (not isinstance(switches, dict) or any(
+                k not in INTELLIGENCE_FEATURES or not isinstance(v, bool) for k, v in switches.items())):
+            raise HTTPException(400, "intelligence_features names known features, each on or off")
+        return body.model_dump(exclude={"id"})
+
+    def subscribers(plan_id: str) -> list[dict]:
+        return [r for r in store.data["orgs"].values() if r["plan_id"] == plan_id and r["status"] != "deleted"]
+
+    @app.post("/api/plans", status_code=201)
+    def create_plan(body: NewPlan):
+        if body.id in plans:
+            raise HTTPException(409, f"a plan '{body.id}' exists")
+        plans[body.id] = checked_plan(body)
         store.save()
-        members = [r for r in store.data["orgs"].values() if r["plan_id"] == plan_id]
+        audit("plan.create", body.id, body.name)
+        app.state.plan_changed(body.id)
+        return {"id": body.id, **plans[body.id]}
+
+    @app.put("/api/plans/{plan_id}")
+    def edit_plan(plan_id: PlanId, body: PlanBody):
+        if plan_id not in plans:
+            raise HTTPException(404, f"no plan '{plan_id}'")
+        plans[plan_id] = checked_plan(body)
+        store.save()
+        members = subscribers(plan_id)
         for record in members:
             push(record)
         audit("plan.update", plan_id, f"pushed to {len(members)} organizations")
+        app.state.plan_changed(plan_id)
         return {"updated": len(members), "failed": sum(not r["synced"] for r in members)}
+
+    @app.delete("/api/plans/{plan_id}")
+    def delete_plan(plan_id: PlanId):
+        if plan_id not in plans:
+            raise HTTPException(404, f"no plan '{plan_id}'")
+        if plan_id == DEFAULT_PLAN or plan_id in (adopt_plan, signup_plan):
+            raise HTTPException(409, "new organizations start on this plan: it cannot be deleted")
+        if used := subscribers(plan_id):
+            raise HTTPException(409, f"{len(used)} organizations use this plan")
+        del plans[plan_id]
+        store.save()
+        audit("plan.delete", plan_id)
+        app.state.plan_changed(plan_id)
+        return {"deleted": True}
 
     @app.get("/api/overview")
     def overview(audit: int = 12):
@@ -472,15 +591,17 @@ def build_app(
                 }
             )
         orgs = [view(r) for r in orgs_where()]
-        billed = {k.split("|")[0] for k in store.data["invoices"]}
+        month = datetime.now(UTC).strftime("%Y-%m")
+        paying = [r for r in orgs_where() if (r.get("billing") or {}).get("status") in BILLED]
+        manual = [k.split("|")[0] for k in store.data["invoices"] if k.endswith(f"|{month}")]
+        mrr = sum(plans[r["plan_id"]]["price"] for r in paying) + sum(
+            sum(c for _, c in invoice_lines(t, month)[1]) / 100 for t in manual if t in store.data["tenants"])
         tops = [r for r in orgs_where(parent=None) if r["status"] == "active"]
-        counted = [r for r in tops if store.data["tenants"].get(r["tenant"], {}).get("origin") != "gateway"
-                   or r["tenant"] in billed]
-        mrr = sum(plans[r["plan_id"]]["price"] for r in counted)
         return {
             "gateways": gateways,
             "tenants": len(store.data["tenants"]),
-            "tenants_unbilled": sum(plans[r["plan_id"]]["price"] > 0 for r in tops if r not in counted),
+            "tenants_unbilled": sum(plans[r["plan_id"]]["price"] > 0 and r not in paying for r in tops),
+            "subscriptions": len(paying),
             "adopted": sum(t.get("origin") == "gateway" for t in store.data["tenants"].values()),
             "orgs": len(orgs),
             "suspended": sum(o["status"] == "suspended" for o in orgs),
@@ -505,50 +626,91 @@ def build_app(
         """The identity provider's id of each tenant's owner, to the tenant."""
         return {t["owner"]["sub"]: tid for tid, t in store.data["tenants"].items() if (t.get("owner") or {}).get("sub")}
 
-    def seen_agents(only: str | None = None) -> dict[str, dict]:
-        """Where each agent was last active, from the gateways that report it; a gateway that fails is left out."""
-        seen: dict[str, dict] = {}
+    def gateway_agents() -> tuple[list[dict], dict[str, dict]]:
+        """The agents each gateway reports: tokens issued to them and the calls it saw; a failing gateway says so."""
+        rows: dict[tuple, dict] = {}
+        state: dict[str, dict] = {}
+        now = datetime.now(UTC).isoformat()
         for gid in store.data["gateways"]:
-            if (only and gid != only) or not abilities(gid).get("agents"):
+            if not abilities(gid).get("agents"):
                 continue
             try:
-                rows = gateway(gid).call("GET", "/agents")["agents"]
-            except (GatewayError, HTTPException, KeyError, TypeError):
+                out = gateway(gid).call("GET", "/agents")
+                seen, registered = out.get("agents") or [], out.get("registered") or []
+            except (GatewayError, HTTPException, KeyError, TypeError, AttributeError) as e:
+                state[gid] = {"ok": False, "error": getattr(e, "detail", str(e))}
                 continue
-            for row in rows:
-                held = seen.setdefault(row["agent"], {"gateways": [], "orgs": [], "last_seen": None})
-                held["gateways"].append(gid)
-                held["orgs"] += [o for o in row.get("orgs", []) if o not in held["orgs"]]
-                held["last_seen"] = max(filter(None, (held["last_seen"], row.get("last_seen"))), default=None)
-        return seen
+            state[gid] = {"ok": True, "error": None}
+            for t in registered:
+                active = t.get("tokens_active") or 0
+                status = "active" if active and t.get("last_used_at") else "idle" if active else \
+                    "expired" if t.get("expires_at") and t["expires_at"] < now and not t.get("revoked") else "revoked"
+                rows[(gid, t["subject"], t.get("org"))] = {
+                    "name": t["subject"], "id": t["subject"], "sources": ["gateway"], "org": t.get("org"),
+                    "gateway": gid, "status": status, "tokens_active": active, "tokens_total": t.get("tokens_total"),
+                    "last_active": t.get("last_used_at"), "type": None, "kind": None, "owner_uid": t.get("owner")}
+            for a in seen:
+                orgs = a.get("orgs") or [None]
+                for org in orgs:
+                    held = rows.get((gid, a["agent"], org)) or rows.setdefault((gid, a["agent"], org), {
+                        "name": a["agent"], "id": a["agent"], "sources": ["gateway"], "org": org, "gateway": gid,
+                        "status": "active", "tokens_active": 0, "tokens_total": 0, "last_active": None,
+                        "type": None, "kind": None, "owner_uid": None})
+                    held["last_active"] = max(filter(None, (held["last_active"], a.get("last_seen"))), default=None)
+                    if held["status"] == "idle":
+                        held["status"] = "active"
+        found = []
+        for (gid, subject, org), row in rows.items():
+            twins = sum(1 for g, s, _ in rows if (g, s) == (gid, subject))
+            record = store.data["orgs"].get(key_of(gid, org or ""))
+            row["key"] = f"{gid}:{subject}" if twins == 1 else f"{gid}:{subject}@{org}"
+            row["tenant"] = record["tenant"] if record else None
+            found.append(row)
+        return found, state
 
     @app.get("/api/agents")
-    def agents(tenant: str | None = None):
-        """The agents in the identity provider, tied to a tenant by their owner or their organization unit."""
-        if idp is None:
-            return {"configured": False, "allowed": True, "agents": [], "types": []}
-        try:
-            found = [agent(a) for a in idp.agents()]
-        except IdpError as e:
-            if e.denied:
-                return {"configured": True, "allowed": False, "agents": [], "types": [],
-                        "detail": "ThunderID did not allow listing agents"}
-            raise HTTPException(e.status, e.detail) from None
-        try:
-            types = idp.agent_types()
-        except IdpError:
-            types = []
+    def agents(tenant: str | None = None, source: Literal["identity", "gateway"] | None = None):
+        """Agents from ThunderID and from the gateways, one row each; a source that fails never hides the other."""
+        ident = {"configured": idp is not None, "allowed": True, "error": None}
+        found: list[dict] = []
+        types: list = []
+        if idp is not None:
+            try:
+                found = [agent(a) for a in idp.agents()]
+            except IdpError as e:
+                ident["allowed"] = not e.denied
+                ident["error"] = "ThunderID did not allow listing agents" if e.denied else e.detail
+            try:
+                types = idp.agent_types() if found else []
+            except IdpError:
+                types = []
+        mine, gateways_state = gateway_agents()
+        emails = {(t.get("owner") or {}).get("user_id"): t.get("email") for t in store.data["tenants"].values()}
         by_owner, by_handle = owners(), {r["org_id"]: r for r in orgs_where()}
-        seen = seen_agents() if found else {}
-        for row in found:
-            tid = by_owner.get(row["owner_id"] or "")
-            record = by_handle.get(row["ou"] or "")
-            row["tenant"] = tid or (record["tenant"] if record else None)
-            row["org"] = record["org_id"] if record and record["tenant"] == row["tenant"] else tid
-            row["gateway"] = store.data["tenants"].get(row["tenant"] or "", {}).get("gateway")
-            row["seen"] = seen.get(row["client_id"] or "") or seen.get(row["id"])
-        shown = [a for a in found if tenant is None or a["tenant"] == tenant]
-        return {"configured": True, "allowed": True, "agents": shown, "types": types}
+        merged = {row["key"]: {**row, "owner": emails.get(row.pop("owner_uid"))} for row in mine}
+        by_subject = {(r["gateway"], r["id"]): r for r in merged.values()}
+        for a in found:
+            tid = by_owner.get(a["owner_id"] or "")
+            record = by_handle.get(a["ou"] or "")
+            tid = tid or (record["tenant"] if record else None)
+            gid = store.data["tenants"].get(tid or "", {}).get("gateway")
+            org = record["org_id"] if record and record["tenant"] == tid else tid
+            status = str(a["status"]).lower()
+            twin = by_subject.get((gid, a["client_id"] or "")) or by_subject.get((gid, a["id"]))
+            if twin:
+                twin.update(name=a["name"], type=a["type"], kind=a["kind"], identity_id=a["id"],
+                            sources=["identity", "gateway"], status=twin["status"] if status == "active" else status)
+                continue
+            merged[f"identity:{a['id']}"] = {
+                "key": f"identity:{a['id']}", "name": a["name"], "id": a["client_id"] or a["id"],
+                "identity_id": a["id"],
+                "sources": ["identity"], "tenant": tid, "org": org, "gateway": gid, "status": status,
+                "tokens_active": None, "tokens_total": None, "last_active": a["last_login"], "type": a["type"],
+                "kind": a["kind"], "owner": store.data["tenants"].get(tid or "", {}).get("email")}
+        shown = [r for r in merged.values() if (tenant is None or r["tenant"] == tenant)
+                 and (source is None or source in r["sources"])]
+        shown.sort(key=lambda r: (r["name"].lower(), r["key"]))
+        return {"sources": {"identity": ident, "gateways": gateways_state}, "agents": shown, "types": types}
 
     @app.get("/api/users")
     def users(tenant: str | None = None):
@@ -587,14 +749,69 @@ def build_app(
             rows.append({**record, "id": f"{base}|{seen[base]}"})
         return {"records": rows[:limit]}
 
+    def gateway_row(gid: str, g: dict) -> dict:
+        """A gateway as the console shows it: never a secret, only whether one is set or pending."""
+        return {"gateway_id": gid, **{f: g[f] for f in ("name", "url", "region")},
+                "secret": {"set": bool(g.get("secret")), "rotated_at": g.get("rotated_at"),
+                           "pending": bool(g.get("secret_next"))}}
+
     @app.get("/api/gateways")
     def gateways():
-        return {
-            "gateways": [
-                {"gateway_id": k, **{f: v[f] for f in ("name", "url", "region")}}
-                for k, v in store.data["gateways"].items()
-            ]
-        }
+        return {"gateways": [gateway_row(k, v) for k, v in store.data["gateways"].items()]}
+
+    @app.get("/api/gateways/{gateway_id}")
+    def gateway_detail(gateway_id: str):
+        g = store.data["gateways"].get(gateway_id)
+        if g is None:
+            raise HTTPException(404, f"gateway '{gateway_id}' is not registered")
+        health = store.data["health"].get(gateway_id) or {"up": False, "connected": False}
+        return {**gateway_row(gateway_id, g), "health": {k: v for k, v in health.items() if k != "limits"},
+                "orgs": len(orgs_where(gateway=gateway_id)), "tenants": sum(
+                    t["gateway"] == gateway_id for t in store.data["tenants"].values())}
+
+    @app.patch("/api/gateways/{gateway_id}")
+    def change_gateway(gateway_id: str, body: GatewayChange):
+        g = store.data["gateways"].get(gateway_id)
+        if g is None:
+            raise HTTPException(404, f"gateway '{gateway_id}' is not registered")
+        changes = body.model_dump(exclude_none=True, exclude={"force"})
+        if "url" in changes and changes["url"].rstrip("/") != g["url"].rstrip("/") and not body.force:
+            moved = gateway(gateway_id)
+            moved.url = changes["url"].rstrip("/")
+            try:
+                moved.call("GET", "/manifest")
+            except GatewayError:
+                raise HTTPException(409, "the gateway does not answer at that address") from None
+        g.update(changes)
+        if "url" in changes:
+            store.data["health"].pop(gateway_id, None)
+            manifests.pop(gateway_id, None)
+        store.save()
+        audit("gateway.update", gateway_id, ", ".join(sorted(changes)) or "nothing")
+        return gateway_row(gateway_id, g)
+
+    @app.post("/api/gateways/{gateway_id}/secret")
+    def rotate_secret(gateway_id: str, body: SecretBody | None = None):
+        """Step one of a rotation: the new secret is kept beside the old until the gateway answers to it."""
+        g = store.data["gateways"].get(gateway_id)
+        if g is None:
+            raise HTTPException(404, f"gateway '{gateway_id}' is not registered")
+        value = (body.secret if body else None) or secrets.token_urlsafe(48)
+        g["secret_next"] = vault.seal(value)
+        store.save()
+        audit("gateway.secret", gateway_id, "rotation started")
+        return {"secret": value, "state": "pending"}
+
+    @app.delete("/api/gateways/{gateway_id}/secret/next")
+    def abandon_secret(gateway_id: str):
+        g = store.data["gateways"].get(gateway_id)
+        if g is None:
+            raise HTTPException(404, f"gateway '{gateway_id}' is not registered")
+        dropped = g.pop("secret_next", None) is not None
+        store.save()
+        if dropped:
+            audit("gateway.secret", gateway_id, "rotation abandoned")
+        return {"pending": False}
 
     @app.post("/api/gateways", status_code=201)
     def register_gateway(body: GatewayBody):
@@ -636,11 +853,20 @@ def build_app(
                     "status": top["status"],
                     "plan_id": top["plan_id"],
                     "plan_name": plans[top["plan_id"]]["name"],
+                    "plans": plan_mix(members),
                     "synced": all(o["synced"] for o in members),
                     "usage_month": used.get(tid, {}),
                 }
             )
         return {"tenants": rows, "incomplete": incomplete}
+
+    def plan_mix(records: list[dict]) -> str:
+        """How many organizations are on each plan, cheapest first, as in "Free 2 · Pro 1"."""
+        count: dict[str, int] = {}
+        for r in records:
+            count[r["plan_id"]] = count.get(r["plan_id"], 0) + 1
+        ranked = sorted(count, key=lambda p: (plans[p].get("order", 9), p))
+        return " · ".join(f"{plans[p]['name']} {count[p]}" for p in ranked)
 
     def make_tenant(tenant_id: str, name: str, gateway_id: str, plan_id: str, email: str | None = None) -> dict:
         gateway(gateway_id)
@@ -705,9 +931,9 @@ def build_app(
             "name": body.name,
             "parent": parent["org_id"],
             "status": "active",
-            "plan_id": body.plan_id or parent["plan_id"],
+            "plan_id": body.plan_id or DEFAULT_PLAN,
             "limits": {},
-            "models": dict(parent["models"]),
+            "models": {},
             "synced": False,
             "error": None,
         }
@@ -755,14 +981,29 @@ def build_app(
     @app.patch("/api/orgs/{key}")
     def change_org(key: str, body: OrgChange):
         record = org_record(key)
-        changes = body.model_dump(exclude_none=True)
+        changes = body.model_dump(exclude_none=True, exclude={"force"})
         reason = changes.pop("reason", None)
+        if changes.get("plan_id") not in (None, record["plan_id"]):
+            if changes["plan_id"] not in plans:
+                raise HTTPException(400, f"no plan '{changes['plan_id']}'")
+            if app.state.subscribed(key) and not body.force:
+                raise HTTPException(409, "this organization's plan follows its subscription")
         before = {"status": record["status"], "plan_id": record["plan_id"]}
         if "limits" in changes:
             record["limits"] = {**record["limits"], **changes.pop("limits")}
+        if "features" in changes:
+            new = changes.pop("features")
+            own = {} if new.pop("reset", False) else record.get("features") or {}
+            if bad := [k for k in new.get("intelligence_features") or {} if k not in INTELLIGENCE_FEATURES]:
+                raise HTTPException(400, f"{bad[0]} is not an intelligence feature")
+            if "intelligence" in new:
+                own["intelligence"] = new["intelligence"]
+            if "intelligence_features" in new:
+                own["intelligence_features"] = new["intelligence_features"]
+            record["features"] = {k: v for k, v in own.items() if v not in ({}, None)}
         record.update(changes)
         push(record)
-        audit("org.update", record["org_id"], ", ".join(body.model_dump(exclude_none=True)))
+        audit("org.update", record["org_id"], ", ".join(body.model_dump(exclude_none=True, exclude={"force"})))
         if record["synced"]:
             if record["status"] != before["status"]:
                 if record["status"] == "suspended":
@@ -949,9 +1190,24 @@ def build_app(
                     "lines": [{"description": text, "amount": cents / 100} for text, cents in lines],
                 }
             )
+        subs = {v.get("org_key"): {"id": k, **{f: v.get(f) for f in ("status", "plan", "current_period_end")}}
+                for k, v in store.data["subscriptions"].items() if isinstance(v, dict)}
+        per_org = []
+        for r in orgs_where():
+            key = key_of(r["gateway"], r["org_id"])
+            bill = r.get("billing") or {"status": "none"}
+            per_org.append({
+                "key": key, "org_id": r["org_id"], "name": r["name"], "tenant": r["tenant"],
+                "main": r["parent"] is None,
+                "plan_id": r["plan_id"], "plan": plans[r["plan_id"]]["name"], "price": plans[r["plan_id"]]["price"],
+                "status": r["status"], "billing": {k: bill.get(k) for k in ("status", "renews_at", "cancel_at")},
+                "subscription": subs.get(key),
+                "manual_invoice": store.data["invoices"].get(f"{r['tenant']}|{month}") if r["parent"] is None else None,
+            })
         return {
             "month": month,
             "invoices": rows,
+            "orgs": sorted(per_org, key=lambda o: (o["tenant"], not o["main"], o["name"].lower())),
             "stripe": bool(settings.stripe_key),
             "total": sum(r["total"] for r in rows if r["status"] == "active"),
         }
@@ -1077,6 +1333,72 @@ def build_app(
             return {**entry, "delivery": mailer.delivery(entry["provider_id"]) if entry["provider_id"] else None}
         except MailError as e:
             raise HTTPException(502, str(e)) from None
+
+    def intelligence_of(gid: str) -> dict:
+        """A gateway's intelligence as it reports it; one before adapter 3 or one that fails says so."""
+        if not abilities(gid).get("intelligence"):
+            return {"available": False, "error": None}
+        try:
+            return {"available": True, "error": None, **gateway(gid).call("GET", "/intelligence")}
+        except (GatewayError, HTTPException) as e:
+            return {"available": False, "error": getattr(e, "detail", str(e))}
+
+    @app.get("/api/intelligence")
+    def intelligence(gateway: str | None = None, days: int = Query(30, ge=1, le=90)):
+        """Provider, switches and policies per gateway, the plans' and organizations' switches, and token use."""
+        shown = [g for g in store.data["gateways"] if gateway in (None, g)]
+        states = {g: intelligence_of(g) for g in shown}
+        since = (datetime.now(UTC) - timedelta(days=days - 1)).strftime("%Y-%m-%d")
+        usage = []
+        for row in store.data["usage"].values():
+            record = store.data["orgs"].get(key_of(row["gateway"], row["org"]))
+            if row["gateway"] not in shown or row["day"] < since or record is None:
+                continue
+            counts = row["counts"]
+            price = ((states[row["gateway"]].get("settings") or {}).get("price_per_million") or 0)
+            tokens = counts.get("intelligence_tokens", 0)
+            usage.append({"org_key": key_of(row["gateway"], row["org"]), "org_name": record["name"],
+                          "tenant": record["tenant"], "plan_id": record["plan_id"], "day": row["day"],
+                          "intelligence_calls": counts.get("intelligence_calls", 0), "intelligence_tokens": tokens,
+                          "context_tokens": counts.get("context_tokens", 0),
+                          "cost_usd": round(tokens * price / 1_000_000, 6)})
+        overrides = [{"key": key_of(r["gateway"], r["org_id"]), "name": r["name"], "tenant": r["tenant"],
+                      "plan_id": r["plan_id"], "features": r["features"]} for r in orgs_where() if r.get("features")]
+        return {
+            "gateways": states,
+            "labels": INTELLIGENCE_FEATURES,
+            "plans": {pid: {"name": p["name"], "intelligence": bool(p["features"].get("intelligence")),
+                            "intelligence_features": p["features"].get("intelligence_features") or {}}
+                      for pid, p in sorted(plans.items(), key=lambda kv: kv[1].get("order", 9))},
+            "overrides": overrides,
+            "usage": sorted(usage, key=lambda u: (u["day"], u["org_key"]), reverse=True),
+        }
+
+    class FeatureSwitches(BaseModel):
+        features: dict[str, bool]
+
+    class PolicyChange(BaseModel):
+        policies: dict[str, dict]
+
+    def intelligent(gid: str):
+        if gid not in store.data["gateways"]:
+            raise HTTPException(404, f"gateway '{gid}' is not registered")
+        if not abilities(gid).get("intelligence"):
+            raise HTTPException(409, "this gateway cannot be managed from here yet: update it first")
+        return gateway(gid)
+
+    @app.put("/api/intelligence/{gateway_id}/features")
+    def intelligence_features(gateway_id: str, body: FeatureSwitches):
+        out = intelligent(gateway_id).call("PUT", "/intelligence/features", body.model_dump())
+        audit("intelligence.features", gateway_id, ", ".join(f"{k} {'on' if v else 'off'}"
+                                                             for k, v in sorted(body.features.items())))
+        return out
+
+    @app.put("/api/intelligence/{gateway_id}/policies")
+    def intelligence_policies(gateway_id: str, body: PolicyChange):
+        out = intelligent(gateway_id).call("PUT", "/intelligence/policies", body.model_dump())
+        audit("intelligence.policies", gateway_id, ", ".join(sorted(body.policies)))
+        return out
 
     core = Core(store, plans, settings, vault, mailer, idp, gateway, push, view, orgs_where, org_record, key_of,
                 month_usage, plan_of, abilities, tell, audit, auth)

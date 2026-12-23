@@ -1,0 +1,80 @@
+# Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+from fastapi.testclient import TestClient
+
+from cp.app import build_app
+from cp.catalog import PLANS
+from cp.store import Store
+from tests.conftest import CONSOLE
+
+
+def tenant(cp, tid="acme", plan="basic"):
+    return cp.post("/api/tenants", json={"tenant_id": tid, "name": tid.title(), "gateway": "eu-1", "plan_id": plan})
+
+
+def test_the_plans_carry_what_customers_compare():
+    assert [PLANS[p]["order"] for p in ("free", "basic", "pro")] == [0, 1, 2]
+    assert PLANS["pro"]["description"] == "For teams in production." and len(PLANS["pro"]["highlights"]) <= 6
+    assert all(p["enabled"] and p["public"] and p["currency"] == "usd" for p in PLANS.values())
+
+
+def test_a_disabled_plan_keeps_its_organizations_and_pushes_still_name_it(registered, fake):
+    tenant(registered)
+    basic = registered.get("/api/catalog").json()["plans"]["basic"]
+    assert registered.put("/api/plans/basic", json={**basic, "enabled": False, "public": False}).status_code == 200
+    plans = registered.get("/api/catalog").json()["plans"]
+    assert plans["basic"]["enabled"] is False
+    assert registered.get("/api/orgs/eu-1:acme").json()["plan_id"] == "basic"
+    assert fake.puts[-1][1]["plan"]["id"] == "basic"
+
+
+def test_a_used_plan_cannot_be_deleted_and_free_never(registered):
+    tenant(registered)
+    assert registered.delete("/api/plans/basic").status_code == 409
+    assert registered.delete("/api/plans/free").status_code == 409
+    assert registered.delete("/api/plans/pro").json() == {"deleted": True}
+    assert "pro" not in registered.get("/api/catalog").json()["plans"]
+
+
+def test_a_new_plan_is_created_and_pushed(registered, fake):
+    team = {**PLANS["basic"], "id": "team", "name": "Team", "price": 99, "order": 3, "description": "For teams.",
+            "highlights": ["10 spaces"]}
+    team["features"] = {**team["features"], "intelligence_features": {"rerank": True}}
+    assert registered.post("/api/plans", json=team).status_code == 201
+    assert registered.post("/api/plans", json=team).status_code == 409
+    tenant(registered, "globex", "team")
+    assert fake.orgs["globex"]["plan"]["id"] == "team"
+    assert "intelligence_features" not in fake.orgs["globex"]["plan"]["features"]  # adapter 1 gets none
+    bad = {**team, "id": "odd", "features": {**team["features"], "intelligence_features": {"telepathy": True}}}
+    assert registered.post("/api/plans", json=bad).status_code == 400
+    assert registered.post("/api/plans", json={**team, "id": "Not A Handle"}).status_code == 422
+
+
+def test_a_plan_change_tells_billing(registered):
+    seen = []
+    registered.app.state.plan_changed = seen.append
+    basic = registered.get("/api/catalog").json()["plans"]["basic"]
+    registered.put("/api/plans/basic", json=basic)
+    assert seen == ["basic"]
+
+
+def test_an_older_state_gains_the_new_plan_fields_and_keeps_its_edits(tmp_path, settings):
+    old = Store(tmp_path / "cp.json")
+    old.data["plans"] = {pid: {k: v for k, v in p.items() if k not in ("enabled", "order", "description")}
+                         for pid, p in PLANS.items()}
+    old.data["plans"]["basic"]["price"] = 59
+    old.data["catalog"] = {"plans": ["free", "basic", "pro"], "limits": list(PLANS["pro"]["limits"])}
+    old.save()
+    with TestClient(build_app(Store(tmp_path / "cp.json"), settings=settings), headers=CONSOLE) as cp:
+        plans = cp.get("/api/catalog").json()["plans"]
+        assert plans["basic"]["price"] == 59 and plans["basic"]["enabled"] is True and plans["basic"]["order"] == 1
+        assert plans["pro"]["description"] == "For teams in production."
+
+
+def test_a_subscribed_plan_follows_its_subscription_unless_forced(registered):
+    tenant(registered)
+    registered.app.state.subscribed = lambda key: key == "eu-1:acme"
+    refused = registered.patch("/api/orgs/eu-1:acme", json={"plan_id": "pro"})
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "this organization's plan follows its subscription"
+    assert registered.patch("/api/orgs/eu-1:acme", json={"plan_id": "pro", "force": True}).json()["plan_id"] == "pro"
+    assert registered.patch("/api/orgs/eu-1:acme", json={"status": "active"}).status_code == 200

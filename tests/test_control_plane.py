@@ -34,7 +34,9 @@ def test_a_gateway_is_connected_and_reported_up(registered, fake):
 
 
 def test_the_gateway_secret_is_never_returned(registered):
-    assert "secret" not in str(registered.get("/api/gateways").json())
+    listed = registered.get("/api/gateways").json()
+    assert SECRET not in str(listed) and listed["gateways"][0]["secret"] == {"set": True, "rotated_at": None,
+                                                                            "pending": False}
 
 
 def test_a_wrongly_signed_call_is_refused_by_the_gateway(registered, fake):
@@ -59,7 +61,16 @@ def test_every_push_carries_the_whole_organization(registered, fake):
     registered.patch("/api/orgs/eu-1:acme-eu", json={"status": "suspended"})
     _, body = fake.puts[-1]
     assert body["name"] == "Acme EU" and body["parent"] == "acme" and body["status"] == "suspended"
-    assert body["plan"]["id"] == "pro"
+    assert body["plan"]["id"] == "free"
+
+
+def test_create_org_defaults_free(registered, fake):
+    tenant(registered)
+    out = registered.post("/api/orgs", json={"org_id": "acme-eu", "name": "Acme EU", "tenant": "acme"}).json()
+    assert out["plan_id"] == "free" and fake.orgs["acme-eu"]["plan"]["limits"]["spaces"] == 1
+    body = {"org_id": "acme-us", "name": "US", "tenant": "acme", "plan_id": "basic"}
+    chosen = registered.post("/api/orgs", json=body)
+    assert chosen.json()["plan_id"] == "basic"
 
 
 def test_a_taken_handle_is_refused(registered):

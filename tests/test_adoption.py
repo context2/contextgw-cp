@@ -9,7 +9,7 @@ from cp.app import build_app
 from cp.gateway import Gateway
 from cp.mailer import Mailer, MailSettings
 from cp.store import Store
-from tests.conftest import ISSUER, SECRET
+from tests.conftest import CONSOLE, ISSUER, SECRET
 from tests.test_mail import Recorder
 
 GATEWAY = {"gateway_id": "eu-1", "name": "F", "url": "http://gateway.test", "secret": SECRET}
@@ -35,7 +35,7 @@ def app(store, settings, fake, recorder):
     mailer = Mailer(MailSettings(), transport=recorder, store=store)
     built = build_app(store, settings=settings, mailer=mailer)
     built.state.mailer = mailer
-    with TestClient(built) as c:
+    with TestClient(built, headers=CONSOLE) as c:
         assert c.post("/api/gateways", json=GATEWAY).status_code == 201
         assert c.post("/api/gateways/eu-1/connect").status_code == 200
         c.app = built
@@ -199,3 +199,70 @@ def test_an_older_state_gains_the_free_plan_and_the_org_limit(tmp_path, settings
         assert plans["basic"]["limits"] == {"spaces": 3, "orgs": 3} and plans["free"]["price"] == 0
     with TestClient(build_app(Store(tmp_path / "cp.json"), settings=settings)) as cp:
         assert cp.get("/api/catalog").json()["plans"]["basic"]["limits"] == {"spaces": 3, "orgs": 3}
+
+
+def test_new_child_is_free(app, fake, store, settings):
+    fake.tenants = [row(children=())]
+    poll(store, settings, app)
+    app.patch(f"/api/orgs/eu-1:{TOP}", json={"plan_id": "pro"})
+    fake.tenants = [row(children=("ada-research",))]
+    poll(store, settings, app)
+    child = app.get("/api/orgs/eu-1:ada-research").json()
+    assert child["plan_id"] == "free" and child["plan"]["limits"]["spaces"] == 1
+    assert fake.orgs["ada-research"]["plan"]["id"] == "free"
+    assert app.get("/api/tenants").json()["tenants"][0]["plans"] == "Free 1 · Pro 1"
+
+
+def test_invite_mail_once(app, fake, store, settings, recorder):
+    invited = row()
+    invited["invites"] = [{"email": "linus@example.com", "org_id": "ada-research", "role": "developer",
+                           "invited_by": "Ada Lovelace", "expires_at": "2026-12-30T10:00:00+00:00"},
+                          {"email": "linus@example.com", "org_id": TOP, "role": "member"}]
+    fake.tenants = [invited]
+    poll(store, settings, app)
+    poll(store, settings, app)
+    app.app.state.mailer.drain()
+    invites = [m for m in recorder.messages if "invited you" in str(m["Subject"])]
+    assert [str(m["To"]) for m in invites] == ["linus@example.com", "linus@example.com"]
+    assert "http://gateway.test/account#invitations" in recorder.html()
+
+
+def test_billing_rows_per_org(app, fake, store, settings):
+    fake.tenants = [row()]
+    poll(store, settings, app)
+    store.data["orgs"]["eu-1:ada-research"]["billing"] = {"status": "active", "renews_at": "2027-01-23T00:00:00Z"}
+    store.data["orgs"]["eu-1:ada-research"]["plan_id"] = "basic"
+    rows = {r["key"]: r for r in app.get("/api/billing").json()["orgs"]}
+    assert set(rows) == {f"eu-1:{TOP}", "eu-1:ada-research"}
+    assert rows["eu-1:ada-research"]["billing"]["status"] == "active" and rows["eu-1:ada-research"]["plan"] == "Basic"
+    assert rows[f"eu-1:{TOP}"]["billing"]["status"] == "none" and rows[f"eu-1:{TOP}"]["main"] is True
+
+
+def test_mrr_counts_subscriptions(app, fake, store, settings):
+    fake.tenants = [row()]
+    poll(store, settings, app)
+    for key, plan, status in ((f"eu-1:{TOP}", "pro", "past_due"), ("eu-1:ada-research", "basic", "canceled")):
+        store.data["orgs"][key] |= {"plan_id": plan, "billing": {"status": status}}
+    over = app.get("/api/overview").json()
+    assert over["mrr"] == 399 and over["subscriptions"] == 1
+
+
+def test_billing_goes_only_to_a_gateway_that_takes_it(app, fake, store, settings):
+    fake.tenants = [row(children=())]
+    poll(store, settings, app)
+    app.patch(f"/api/orgs/eu-1:{TOP}", json={"status": "active"})
+    assert "billing" not in fake.puts[-1][1]
+    fake.adapter = 3
+    poll(store, settings, app)
+    app.patch(f"/api/orgs/eu-1:{TOP}", json={"status": "active"})
+    assert fake.puts[-1][1]["billing"] == {"status": "none"}
+
+
+def test_a_failed_push_is_retried_after_the_next_poll(app, fake, store, settings):
+    fake.tenants = [row(children=())]
+    poll(store, settings, app)
+    store.data["orgs"][f"eu-1:{TOP}"]["synced"] = False
+    puts = len(fake.puts)
+    poll(store, settings, app)
+    app.app.state.after_poll()
+    assert len(fake.puts) > puts and store.data["orgs"][f"eu-1:{TOP}"]["synced"] is True

@@ -6,19 +6,27 @@ PLANS = {
              "limits": {"orgs": 3, "spaces": 1, "tokens": 3, "documents": 200, "requests_per_minute": 30,
                         "searches_per_day": 200, "context_tokens_per_day": 50000, "intelligence_calls_per_day": 0},
              "features": {"intelligence": False, "memory": True, "connectors": ["files"]},
-             "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"}},
+             "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"},
+             "enabled": True, "public": True, "order": 0, "currency": "usd", "description": "Try it on your own.",
+             "highlights": ["1 space", "200 documents", "200 searches a day"]},
     "basic": {"name": "Basic", "price": 49, "searches_per_1k_cents": 0,
               "limits": {"orgs": 3, "spaces": 3, "tokens": 10, "documents": 2000, "requests_per_minute": 60,
                          "searches_per_day": 2000, "context_tokens_per_day": 500000, "intelligence_calls_per_day": 0},
               "features": {"intelligence": False, "memory": True, "connectors": ["files"]},
-              "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"}},
+              "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"},
+              "enabled": True, "public": True, "order": 1, "currency": "usd", "description": "For small teams.",
+              "highlights": ["3 spaces", "2,000 documents", "2,000 searches a day"]},
     "pro": {"name": "Pro", "price": 399, "searches_per_1k_cents": 20,
             "limits": {"orgs": 3, "spaces": 50, "tokens": 200, "documents": 100000, "requests_per_minute": 600,
                        "searches_per_day": 100000, "context_tokens_per_day": 20000000,
                        "intelligence_calls_per_day": 5000},
             "features": {"intelligence": True, "memory": True, "connectors": "*"},
-            "models": {"embedder": "Xenova/bge-base-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-12-v2"}},
+            "models": {"embedder": "Xenova/bge-base-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-12-v2"},
+            "enabled": True, "public": True, "order": 2, "currency": "usd", "description": "For teams in production.",
+            "highlights": ["50 spaces", "100,000 searches a day", "Intelligence"]},
 }
+# Plan fields added in 0.5: a stored plan gains them at start
+FIELDS = ("enabled", "public", "order", "description", "highlights", "currency")
 
 LIMITS = ("orgs", "spaces", "tokens", "documents", "requests_per_minute", "searches_per_day", "context_tokens_per_day",
           "intelligence_calls_per_day")
@@ -28,4 +36,12 @@ DEFAULT_PLAN = "free"  # the plan a sign-up or an adopted tenant starts on
 MODELS = {
     "embedder": ["Xenova/bge-small-en-v1.5", "Xenova/bge-base-en-v1.5", "Xenova/bge-large-en-v1.5"],
     "reranker": ["Xenova/ms-marco-MiniLM-L-6-v2", "Xenova/ms-marco-MiniLM-L-12-v2", "BAAI/bge-reranker-base"],
+}
+
+# The intelligence features a plan or an organization can switch, with the label the console shows
+INTELLIGENCE_FEATURES = {
+    "context_discovery": "Context discovery", "document_classification": "Document classification",
+    "retrieval_scoring": "Retrieval scoring", "agent_routing": "Agent routing", "source_routing": "Source routing",
+    "query_rewrite": "Query rewrite", "rerank": "Rerank", "query_intent": "Query intent",
+    "memory_curation": "Memory curation", "personalization": "Personalization",
 }
