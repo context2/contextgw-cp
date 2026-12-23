@@ -1073,7 +1073,7 @@ def build_app(
         held = store.data["plugin_jobs"].get(gid, {})
         jobs = [{"job_id": k, **v} for k, v in held.items() if v["state"] not in JOB_DONE]
         try:
-            listed = gateway(gid).call("GET", "/modules")
+            listed = gateway(gid).call("GET", "/modules", timeout=90)
         except (GatewayError, HTTPException) as e:
             return {"error": getattr(e, "detail", str(e)), "wanted": wanted, "jobs": jobs}
         return {"extras": listed["extras"], "install_enabled": listed["install_enabled"], "wanted": wanted,
