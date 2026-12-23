@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Operator sign-in with OpenID Connect (code flow with PKCE); roles come from the identity provider's groups."""
+"""Sign-in with OpenID Connect (code flow with PKCE): operators by their groups, everyone else as a customer."""
 import base64
 import hashlib
 import os
@@ -15,7 +15,8 @@ from fastapi import HTTPException, Request
 COOKIE, FLOW = "cp_session", "cp_flow"
 SESSION_SECONDS = 8 * 3600
 FLOW_SECONDS = 600
-ROLES = ("admin", "viewer")
+ROLES = ("admin", "viewer", "customer")
+PERSON = ("uid", "iss", "email", "name")  # what a session keeps of the ID token
 
 
 @dataclass
@@ -29,6 +30,7 @@ class Auth:
     viewer_group: str = "cp-viewer"
     first_admin: bool = False
     enabled: bool = True
+    portal: bool = True  # someone in neither group signs in as a customer, else is refused
     client: httpx.Client | None = None
     _meta: dict | None = None
 
@@ -45,17 +47,19 @@ class Auth:
         return cls(env("CP_SESSION_SECRET"), env("CP_OIDC_ISSUER").rstrip("/"), env("CP_OIDC_CLIENT_ID"),
                    env("CP_OIDC_CLIENT_SECRET"), env("CP_BASE_URL", "http://127.0.0.1:8200").rstrip("/"),
                    env("CP_ADMIN_GROUP", "cp-admin"), env("CP_VIEWER_GROUP", "cp-viewer"),
-                   env("CP_FIRST_ADMIN", "").lower() in ("1", "true", "yes"))
+                   env("CP_FIRST_ADMIN", "").lower() in ("1", "true", "yes"), portal=env("CP_PORTAL") != "off")
 
     # Sessions
 
-    def issue(self, user: str, role: str) -> str:
+    def issue(self, user: str, role: str, **person) -> str:
         now = int(time.time())
-        return jwt.encode({"sub": user, "role": role, "iat": now, "exp": now + SESSION_SECONDS}, self.secret, "HS256")
+        claims = {"sub": user, "role": role, "iat": now, "exp": now + SESSION_SECONDS}
+        claims |= {k: person[k] for k in PERSON if person.get(k)}
+        return jwt.encode(claims, self.secret, "HS256")
 
     def user(self, request: Request) -> dict | None:
         if not self.enabled:
-            return {"sub": "local", "role": "admin"}
+            return {"sub": "local", "role": "admin", "local": True}
         try:
             return jwt.decode(request.cookies.get(COOKIE, ""), self.secret, algorithms=["HS256"])
         except jwt.PyJWTError:
@@ -120,6 +124,14 @@ class Auth:
         who, role = claims.get("email") or claims["sub"], self.role_of(claims)
         if role is None and self.first_admin and fallback:
             role = fallback(who)
+        if role is None and self.portal:
+            role = "customer"
         if role is None:
             raise HTTPException(403, f"{who} is not in {self.admin_group} or {self.viewer_group}")
-        return self.issue(who, role)
+        return self.issue(who, role, **person(claims))
+
+
+def person(claims: dict) -> dict:
+    """Who signed in, from the ID token: the portal finds their organizations by issuer and subject."""
+    name = claims.get("name") or " ".join(p for p in (claims.get("given_name"), claims.get("family_name")) if p)
+    return {"uid": str(claims["sub"]), "iss": claims.get("iss"), "email": claims.get("email"), "name": name or None}

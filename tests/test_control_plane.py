@@ -264,7 +264,7 @@ def test_a_viewer_reads_and_cannot_change(store, settings):
 def test_an_admin_changes_and_the_audit_names_them(store, settings):
     cp, token = signed_in(store, settings, "admin")
     cp.cookies.set(COOKIE, token)
-    assert cp.post("/api/gateways", json=GATEWAY).status_code == 201
+    assert cp.post("/api/gateways", json=GATEWAY, headers={"X-CP-Console": "1"}).status_code == 201
     assert store.data["audit"][0]["actor"] == "ops@example.com"
 
 
