@@ -32,7 +32,9 @@ function Add({ tenant, orgs }: { tenant: string; orgs: OrgDetail[] }) {
             <TextInput label="Handle" description="Lower case letters, digits and hyphens" value={draft.org_id}
               error={draft.org_id && !HANDLE.test(draft.org_id) ? 'Not a valid handle' : undefined}
               onChange={(e) => setDraft({ ...draft, org_id: e.currentTarget.value })} />
-            <Select label="Inside" data={orgs.map((o) => ({ value: o.org_id, label: o.name }))} value={draft.parent} allowDeselect={false}
+            <Select label="Inside" allowDeselect={false} value={draft.parent}
+              data={[...(orgs.some((o) => o.org_id === tenant) ? [] : [{ value: tenant, label: 'At the top' }]),
+                ...orgs.map((o) => ({ value: o.org_id, label: o.name }))]}
               onChange={(v) => setDraft({ ...draft, parent: v })} />
           </FormGrid>
         </Section>

@@ -10,7 +10,7 @@ import { Gauge, money, num, statusOf } from './shared';
 import { Accounts } from './Users';
 
 interface Bill {
-  tenant_id: string; total: number; lines: { description: string; amount: number }[];
+  tenant_id: string; org_key: string; org_name: string; total: number; lines: { description: string; amount: number }[];
   invoice: { id: string; status: string; url: string | null } | null;
 }
 
@@ -28,9 +28,8 @@ export default function Tenant({ id }: { id?: string }) {
   const agents = useApi<AgentData>(id ? `/agents?tenant=${encodeURIComponent(id)}` : null);
   const rows = orgs.data?.orgs ?? [];
   const tenant = tenants.data?.tenants.find((t) => t.tenant_id === id);
-  const bill = billing.data?.invoices.find((b) => b.tenant_id === id);
+  const bills = billing.data?.invoices.filter((b) => b.tenant_id === id) ?? [];
   const agentCount = agents.data ? agents.data.agents.length : '—';
-  const top = rows.find((o) => !o.parent);
   const depth = (o: OrgDetail): number => (o.parent && rows.some((x) => x.org_id === o.parent) ? 1 + depth(rows.find((x) => x.org_id === o.parent) as OrgDetail) : 0);
   const [tab, setTab] = useTab(TENANT_TABS);
   const list = useListing(rows, { search: (o) => [o.name, o.org_id], sorts: { name: (o) => o.name.toLowerCase() }, sort: ['name', 'asc'], pageSize: 25 });
@@ -51,10 +50,11 @@ export default function Tenant({ id }: { id?: string }) {
     { key: 'usage', title: 'Usage', render: (o) => <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>{usage(o)}</Text> },
   ];
 
-  const invoice = billing.error ? <ErrorBlock error={billing.error} /> : !billing.data ? <Loading /> : !bill
-    ? <Text size="sm" c="dimmed">Nothing to invoice for {billing.data.month}.</Text> : (
-      <>
-        <DataTable label="Invoice lines" rows={bill.lines} rowKey={(l) => l.description} columns={[
+  const invoice = billing.error ? <ErrorBlock error={billing.error} /> : !billing.data ? <Loading /> : !bills.length
+    ? <Text size="sm" c="dimmed">Nothing to invoice for {billing.data.month}.</Text> : bills.map((bill) => (
+      <div key={bill.org_key} style={{ marginBottom: 16 }}>
+        {bills.length > 1 && <Text size="sm" fw={600} mb={6}>{bill.org_name}</Text>}
+        <DataTable label={`Invoice lines of ${bill.org_name}`} rows={bill.lines} rowKey={(l) => l.description} columns={[
           { key: 'description', title: 'Line', render: (l) => l.description },
           { key: 'amount', title: 'Amount', align: 'right',
             render: (l) => <span className="tabular">{money(l.amount)}</span> },
@@ -66,11 +66,11 @@ export default function Tenant({ id }: { id?: string }) {
               : bill.invoice.id)
             : bill.total ? 'Not invoiced yet.' : 'Nothing to invoice.'}
         </Text>
-      </>
-    );
+      </div>
+    ));
   return (
-    <Page title={top?.name ?? ''} crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: top?.name ?? '' }]}
-      description={top ? `On ${top.gateway}. Organizations, usage and access.` : undefined}
+    <Page title={tenant?.name ?? ''} crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: tenant?.name ?? '' }]}
+      description={tenant ? `On ${tenant.gateway}. Organizations, usage and access.` : undefined}
       actions={(
         <Button leftSection={<Plus size={14} />} onClick={() => go('organization', `${id}/new`)}>
           Add organization
@@ -80,13 +80,13 @@ export default function Tenant({ id }: { id?: string }) {
         <Summary items={[
           { label: 'Plans', info: 'Each organization has its own plan.', value: tenant?.plans || '—' },
           { label: 'Status', info: 'A suspended organization refuses every call.',
-            value: top ? statusOf(top.status) : '—' },
-          { label: 'Organizations', info: 'Its organizations, against the main organization’s limit.',
+            value: tenant ? statusOf(tenant.status) : '—' },
+          { label: 'Organizations', info: 'Its organizations, against the tenant’s cap.',
             value: <Gauge used={rows.length} cap={tenant?.orgs_cap} of /> },
           { label: 'This month', info: 'Searches this month, its organizations included.',
             value: num(tenant?.usage_month.searches) },
-          { label: 'Monthly price', info: 'The main organization’s invoice this month.',
-            value: bill ? money(bill.total) : '—' },
+          { label: 'Monthly price', info: 'Its organizations’ invoices this month.',
+            value: bills.length ? money(bills.reduce((n, b) => n + b.total, 0)) : '—' },
           { label: 'Agents', info: 'Agents tied to this tenant, from both sources.', value: agentCount },
         ]} perRow={3} />
       )}

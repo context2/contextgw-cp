@@ -37,10 +37,10 @@ function Create() {
               onChange={(e) => setDraft({ ...draft, email: e.currentTarget.value })} />
           </FormGrid>
         </Section>
-        <Section split title="Placement and plan" description="Its gateway and its main organization’s plan.">
+        <Section split title="Placement and plan" description="Its gateway and its first organization’s plan.">
           <FormGrid>
             <Select label="Gateway" data={gatewayIds} value={gateway} onChange={(v) => setDraft({ ...draft, gateway: v })} />
-            <Select label="Main organization plan" data={plans} value={draft.plan_id} onChange={(v) => v && setDraft({ ...draft, plan_id: v })} />
+            <Select label="First organization plan" data={plans} value={draft.plan_id} onChange={(v) => v && setDraft({ ...draft, plan_id: v })} />
           </FormGrid>
         </Section>
       </div>

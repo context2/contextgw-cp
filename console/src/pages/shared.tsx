@@ -7,11 +7,11 @@ import { StatusBadge } from '../ui/status';
 export const num = (n?: number | null) => (n ?? 0).toLocaleString();
 export const money = (n: number) => `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 export const short = (model?: string) => (model ?? '').split('/').pop() ?? '';
-export const label = (key: string) => (key === 'orgs' ? 'organizations' : key.replaceAll('_', ' '));
+export const label = (key: string) => key.replaceAll('_', ' ');
 export const HANDLE = /^[a-z0-9][a-z0-9-]{0,39}$/;
-// Organizations to pick from, named 'Name (handle)' and grouped under their main organization; never a tenant
+// Organizations to pick from, named 'Name (handle)' and grouped under the tenant that owns them; never a tenant
 export const orgOptions = (orgs: Org[]) => {
-  const owner = (o: Org) => orgs.find((x) => x.tenant === o.tenant && !x.parent)?.name ?? o.name;
+  const owner = (o: Org) => o.tenant_name ?? o.tenant;
   const groups = new Map<string, { value: string; label: string }[]>();
   orgs.forEach((o) => {
     const item = { value: `${o.gateway}:${o.org_id}`, label: `${o.name} (${o.org_id})` };

@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 export interface PlanRef { id: string; name: string; price: number; currency: string }
 export interface OrgCard {
-  key: string; org_id: string; name: string; main: boolean; tenant: string; relation: 'owner' | 'member'; role: string;
+  key: string; org_id: string; name: string; tenant: string; relation: 'owner' | 'member'; role: string;
   status: string; plan: PlanRef; offered: boolean;
   billing: { status: string; renews_at: string | null; cancel_at: string | null; manager_email: string | null };
   usage_hint: Record<string, [number | null, number | null]>;

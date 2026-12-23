@@ -36,8 +36,7 @@ export function BillingStatus({ org }: { org: OrgCard }) {
 }
 
 export function Relation({ org }: { org: OrgCard }) {
-  if (org.relation === 'member') return <Badge color="gray" variant="light">Member</Badge>;
-  return org.main ? <Badge variant="light">Main</Badge> : null;
+  return org.relation === 'member' ? <Badge color="gray" variant="light">Member</Badge> : null;
 }
 
 export function usageLine(org: OrgCard) {

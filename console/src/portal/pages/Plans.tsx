@@ -10,7 +10,7 @@ import type { CustomerPlan, OrgCard } from '../types';
 
 const LIVE = ['active', 'trialing', 'past_due'];
 const ROWS: [string, string][] = [
-  ['orgs', 'Organizations'], ['spaces', 'Spaces'], ['tokens', 'Access tokens'], ['documents', 'Documents'],
+  ['spaces', 'Spaces'], ['tokens', 'Access tokens'], ['documents', 'Documents'],
   ['searches_per_day', 'Searches a day'], ['requests_per_minute', 'Requests a minute'],
 ];
 

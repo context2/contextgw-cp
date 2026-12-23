@@ -21,11 +21,11 @@ const BILL_TABS = [
 ];
 const LIST_TABS = [{ id: 'subscriptions', label: 'Subscriptions' }, { id: 'invoices', label: 'Invoice previews' }];
 
-function Tenant({ id }: { id: string }) {
+function Preview({ id }: { id: string }) {
   const view = useApi<Data>('/billing');
   const [tab, setTab] = useTab(BILL_TABS);
   const d = view.data;
-  const row = d?.invoices.find((r) => r.tenant_id === id);
+  const row = d?.invoices.find((r) => r.org_key === id);
   const usage: [string, string][] = [['requests', 'Requests'], ['searches', 'Searches'], ['reads', 'Reads'], ['writes', 'Writes'], ['errors', 'Errors']];
   const lines: Column<Row['lines'][number]>[] = [
     { key: 'description', title: 'Line', render: (l) => l.description },
@@ -36,14 +36,14 @@ function Tenant({ id }: { id: string }) {
     { key: 'n', title: 'Total', align: 'right', render: (u) => <span className="tabular">{num(u.n)}</span> },
   ];
   return (
-    <Page title={row?.name ?? ''} crumbs={[{ label: 'Billing', to: ['billing'] }, { label: row?.name ?? '' }]}
+    <Page title={row?.org_name ?? ''} crumbs={[{ label: 'Billing', to: ['billing'] }, { label: row?.org_name ?? '' }]}
       description={d ? `Invoice preview for ${d.month}.` : undefined}>
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : !row ? <ErrorBlock error={`There is no tenant called ${id}.`} /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : !row ? <ErrorBlock error={`There is no invoice preview for ${id}.`} /> : (
         <>
           <Summary perRow={3} items={[
-            { label: 'Organization', info: 'The main organization this invoice is for.', value: row.org_name },
+            { label: 'Tenant', info: 'The tenant that owns this organization.', value: row.name },
             { label: 'Status', info: 'A suspended organization is not invoiced.', value: statusOf(row.status) },
-            { label: 'Organizations', info: 'Its organizations; their usage is billed here.', value: row.orgs },
+            { label: 'Organizations', info: 'It and the ones inside it; usage billed here.', value: row.orgs },
             { label: 'Contact', info: 'Where the invoice goes.', value: row.email ?? 'No billing contact' },
             { label: 'Total', info: 'Plan price plus priced usage for the month.', value: money(row.total) },
           ]} />
@@ -80,7 +80,7 @@ function Tenant({ id }: { id: string }) {
 }
 
 interface OrgRow {
-  key: string; org_id: string; name: string; tenant: string; main: boolean; plan_id: string; plan: string; price: number;
+  key: string; org_id: string; name: string; tenant: string; tenant_name: string; top: boolean; plan_id: string; plan: string; price: number;
   status: string; billing: { status: string | null; renews_at: string | null; cancel_at: string | null };
   subscription: { id: string; status: string | null } | null; manual_invoice: Row['invoice'];
 }
@@ -92,11 +92,11 @@ const subscription = (o: OrgRow) => {
 };
 
 export default function Billing({ id }: { id?: string }) {
-  return id ? <Tenant id={id} /> : <Overview />;
+  return id ? <Preview id={id} /> : <Overview />;
 }
 
 const LIST = {
-  search: (r: OrgRow) => [r.name, r.org_id, r.tenant, r.plan],
+  search: (r: OrgRow) => [r.name, r.org_id, r.tenant, r.tenant_name, r.plan],
   sorts: { name: (r: OrgRow) => r.name.toLowerCase(), price: (r: OrgRow) => r.price },
   sort: ['name', 'asc'] as [string, 'asc'],
 };
@@ -147,8 +147,8 @@ function Overview() {
                 empty={{ art: 'users', title: 'No billing yet', description: 'Paid organizations appear here.',
                   action: <Button variant="default" onClick={() => go('plans')}>Open plans</Button> }}>
                 <DataTable label="Organizations" columns={columns} rows={rows} listing={list} rowKey={(r) => r.key}
-                  onRowClick={(r) => (r.main
-                    ? go('billing', r.tenant) : go('organization', `${r.tenant}/${r.org_id}`))} />
+                  onRowClick={(r) => (r.top && r.manual_invoice
+                    ? go('billing', r.key) : go('organization', `${r.tenant}/${r.org_id}`))} />
               </ListShell>
             )}
             {tab === 'invoices' && (
@@ -157,7 +157,7 @@ function Overview() {
                 empty={{ art: 'documents', title: 'No invoices yet', description: 'Previews appear once usage counts.',
                   action: <Button variant="default" onClick={() => go('tenants')}>Open tenants</Button> }}>
                 <DataTable label="Invoice previews" columns={previewColumns} rows={previews} listing={shown}
-                  rowKey={(r) => r.tenant_id} onRowClick={(r) => go('billing', r.tenant_id)} />
+                  rowKey={(r) => r.org_key} onRowClick={(r) => go('billing', r.org_key)} />
               </ListShell>
             )}
           </TabPanel>

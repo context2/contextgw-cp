@@ -98,7 +98,8 @@ export interface Plan {
 }
 export interface Catalog { plans: Record<string, Plan>; models: Record<string, string[]>; limits: string[] }
 export interface Org {
-  gateway: string; org_id: string; tenant: string; name: string; parent: string | null; status: 'active' | 'suspended';
+  gateway: string; org_id: string; tenant: string; tenant_name?: string; name: string; parent: string | null;
+  status: 'active' | 'suspended';
   plan_id: string; plan_name: string;
   plan: { limits: Record<string, number>; models: Record<string, string>; features: Plan['features'] };
   synced: boolean; error: string | null; origin?: 'gateway' | 'control';
@@ -107,7 +108,7 @@ export interface Org {
 }
 export interface TenantRow {
   tenant_id: string; name: string; gateway: string; email?: string; origin: 'gateway' | 'control'; created_at?: string | null;
-  owner?: { sub?: string; name?: string | null }; orgs: number; orgs_cap: number | null; status: string; main_org: string;
+  owner?: { sub?: string; name?: string | null }; orgs: number; orgs_cap: number | null; status: string;
   plans: string; synced: boolean; usage_month: Record<string, number>;
 }
 export interface Agent {
