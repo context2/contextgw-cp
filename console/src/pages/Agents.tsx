@@ -45,7 +45,8 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
       <Group gap={10} wrap="nowrap"><Orb name={a.name} size={26} /><div><Text size="sm" fw={500}>{a.name}</Text>
         <Text size="xs" c="dimmed" className="mono">{a.id}</Text></div></Group>) },
     { key: 'source', title: 'Source', render: (a) => (
-      <Group gap={4} wrap="nowrap">{a.sources.map((s) => <Badge key={s} variant="light" color={s === 'identity' ? 'blue' : 'teal'}>{s === 'identity' ? 'Identity' : 'Gateway'}</Badge>)}</Group>) },
+      <Stack gap={2}><Group gap={4} wrap="nowrap">{a.sources.map((s) => <Badge key={s} variant="light" color={s === 'identity' ? 'blue' : 'teal'}>{s === 'identity' ? 'Identity' : 'Gateway'}</Badge>)}</Group>
+        {a.identity_id && <Text size="xs" c="dimmed" className="mono" title="Identity id">{a.identity_id}</Text>}</Stack>) },
     { key: 'tenant', title: 'Tenant', render: (a) => (a.tenant
       ? <a href={`/tenant/${a.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', a.tenant!); }}>{a.tenant}</a>
       : <Text size="sm" c="dimmed">Not in a tenant</Text>) },
@@ -78,11 +79,19 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
   );
 }
 
+// One line on how gateway agents reach the identity directory
+function identityLine(data?: Data) {
+  const ident = data?.sources.identity;
+  if (!ident?.configured || ident.sync === 'off' || !ident.message) return null;
+  const color = ident.sync === 'synced' ? 'teal' : ident.sync === 'pending' ? 'gray' : ident.sync === 'read-only' ? 'yellow' : 'red';
+  return <Group gap={6}><Badge variant="light" color={color}>Identity</Badge><Text size="sm" c="dimmed">{ident.message}</Text></Group>;
+}
+
 export default function Agents() {
   const view = useApi<Data>('/agents');
   const agents = view.data?.agents ?? [];
   return (
-    <Page title="Agents" description="Agents from identity and every gateway.">
+    <Page title="Agents" description="Agents from identity and every gateway." actions={identityLine(view.data)}>
       {agents.length > 0 && (
         <Summary perRow={3} items={[
           { label: 'Agents', info: 'Every agent, from ThunderID and the gateways.', value: agents.length },

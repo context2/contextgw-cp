@@ -113,10 +113,11 @@ export interface TenantRow {
 export interface Agent {
   key: string; id: string; name: string; sources: ('identity' | 'gateway')[]; tenant: string | null; org: string | null;
   gateway: string | null; status: string; tokens_active: number | null; tokens_total?: number | null;
-  last_active: string | null; type: string | null; kind: string | null; owner: string | null;
+  last_active: string | null; type: string | null; kind: string | null; owner: string | null; identity_id?: string;
 }
 export interface Agents {
-  sources: { identity: { configured: boolean; allowed: boolean; error: string | null };
+  sources: { identity: { configured: boolean; allowed: boolean; error: string | null;
+    sync: 'off' | 'pending' | 'synced' | 'read-only' | 'error'; write: boolean | null; message: string | null };
     gateways: Record<string, { ok: boolean; error: string | null }> };
   agents: Agent[]; types: unknown[];
 }
