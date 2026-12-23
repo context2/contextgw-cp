@@ -3,8 +3,12 @@ import { Button, Group, NumberInput, SegmentedControl, Select, Text, TextInput }
 import { useEffect, useState } from 'react';
 import { type Catalog, type OrgDetail, api, useApi } from '../api';
 import { Lock, Play, Trash } from '../icons';
-import { ActionButton, CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, FormGrid, Page, Section, Summary, notify, useGo } from '../ui';
+import {
+  ActionButton, CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, FormGrid, Page, Section, Summary, notify,
+  toast, useGo,
+} from '../ui';
 import { PageLoading } from '../ui/Loading';
+import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { Gauge, HANDLE, label, statusOf } from './shared';
 
 const key = (o: { gateway: string; org_id: string }) => `${o.gateway}:${o.org_id}`;
@@ -73,6 +77,11 @@ function Overrides({ org, onSaved }: { org: OrgDetail; onSaved: () => void }) {
   );
 }
 
+const ORG_TABS = [
+  { id: 'usage', label: 'Usage' }, { id: 'plan', label: 'Plan and models' }, { id: 'billing', label: 'Billing' },
+  { id: 'access', label: 'Access' }, { id: 'features', label: 'Feature overrides' },
+];
+
 function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail; catalog: Catalog; reload: () => void }) {
   const go = useGo();
   const [plan, setPlan] = useState(org.plan_id);
@@ -81,6 +90,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
   const [role, setRole] = useState('admin');
   const [token, setToken] = useState('');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [tab, setTab] = useTab(ORG_TABS);
   useEffect(() => {
     setPlan(org.plan_id);
     setLimits(Object.fromEntries(catalog.limits.map((l) => [l, org.plan.limits[l] ?? ''])));
@@ -102,72 +112,105 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
   const remove = () => setConfirm({
     title: 'Delete this organization?', label: 'Delete', danger: true,
     body: `${org.name} is removed from the gateway with its spaces and their documents. It must have no organizations inside it.`,
-    run: async () => { await notify(api(`/orgs/${key(org)}`, 'DELETE'), `Deleted ${org.name}`); go('tenant', tenant); },
+    run: async () => {
+      await api(`/orgs/${key(org)}`, 'DELETE');
+      toast('success', `Deleted ${org.name}`);
+      go('tenant', tenant);
+    },
   });
+  const crumbs = [
+    { label: 'Tenants', to: ['tenants'] as [string] }, { label: tenant, to: ['tenant', tenant] as [string, string] },
+    { label: org.name },
+  ];
+  const plans = Object.entries(catalog.plans).map(([value, p]) => ({ value, label: p.name }));
   return (
-    <Page title={org.name} crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: tenant, to: ['tenant', tenant] }, { label: org.name }]}
-      description={`${org.org_id} on ${org.gateway}.`}
+    <Page title={org.name} crumbs={crumbs} description={`${org.org_id} on ${org.gateway}.`}
       actions={(
         <>
-          <ActionButton variant="default" leftSection={org.status === 'active' ? <Lock size={14} /> : <Play size={14} />} onClick={flip}>
+          <ActionButton variant="default" onClick={flip}
+            leftSection={org.status === 'active' ? <Lock size={14} /> : <Play size={14} />}>
             {org.status === 'active' ? 'Suspend' : 'Reactivate'}
           </ActionButton>
           <Button variant="default" color="red" leftSection={<Trash size={14} />} onClick={remove}>Delete</Button>
         </>
-      )}>
-      <Summary perRow={4} items={[
-        { label: 'Plan', info: 'The plan this organization uses.', value: org.plan_name },
-        { label: 'Status', info: 'A suspended organization refuses every call.', value: statusOf(org.status) },
-        { label: 'Subscription', info: 'Its subscription state, set by Stripe.', value: bill.status === 'none' ? 'None' : bill.status },
-        { label: 'Sync', info: 'Whether the last push to the gateway worked.', value: org.synced ? 'Synced' : 'Not synced' },
-      ]} />
-      <div className="split-form">
-        <Section split title="Usage" description="What it holds now, against its plan.">
-          <div style={{ display: 'grid', gap: 14 }}>
-            {org.live.error && <Text size="sm" c="dimmed">The gateway did not answer: {org.live.error}</Text>}
-            {[['spaces', 'Spaces'], ['documents', 'Documents'], ['tokens', 'Tokens']].map(([k, name]) => (
-              <div key={k}><Text size="sm" mb={4}>{name}</Text><Gauge used={g[k]} cap={org.plan.limits[k]} /></div>
-            ))}
-            <div><Text size="sm" mb={4}>Searches today</Text><Gauge used={org.live.today?.searches} cap={org.plan.limits.searches_per_day} /></div>
+      )}
+      lead={(
+        <Summary perRow={4} items={[
+          { label: 'Plan', info: 'The plan this organization uses.', value: org.plan_name },
+          { label: 'Status', info: 'A suspended organization refuses every call.', value: statusOf(org.status) },
+          { label: 'Subscription', info: 'Its subscription state, set by Stripe.',
+            value: bill.status === 'none' ? 'None' : bill.status },
+          { label: 'Sync', info: 'Whether the last push to the gateway worked.',
+            value: org.synced ? 'Synced' : 'Not synced' },
+        ]} />
+      )}
+      tabs={<PageTabs id="organization" tabs={ORG_TABS} value={tab} onChange={setTab} />}>
+      <TabPanel id="organization" value={tab}>
+        {tab === 'usage' && (
+          <Section title="Usage" description="What it holds now, against its plan.">
+            <div style={{ display: 'grid', gap: 14 }}>
+              {org.live.error && <Text size="sm" c="dimmed">The gateway did not answer: {org.live.error}</Text>}
+              {[['spaces', 'Spaces'], ['documents', 'Documents'], ['tokens', 'Tokens']].map(([k, name]) => (
+                <div key={k}><Text size="sm" mb={4}>{name}</Text><Gauge used={g[k]} cap={org.plan.limits[k]} /></div>
+              ))}
+              <div>
+                <Text size="sm" mb={4}>Searches today</Text>
+                <Gauge used={org.live.today?.searches} cap={org.plan.limits.searches_per_day} />
+              </div>
+            </div>
+          </Section>
+        )}
+        {tab === 'plan' && (
+          <div className="split-form">
+            <Section split title="Plan and limits" description="Limits set here override the plan.">
+              <FormGrid>
+                <Select label="Plan" data={plans} value={plan} allowDeselect={false}
+                  onChange={(v) => v && setPlan(v)} />
+              </FormGrid>
+              <div className="limit-grid" style={{ marginTop: 16 }}>
+                {catalog.limits.map((l) => (
+                  <NumberInput key={l} label={label(l)} min={0} value={limits[l] ?? ''}
+                    onChange={(v) => setLimits({ ...limits, [l]: v === '' ? '' : Number(v) })} />
+                ))}
+              </div>
+              <Group justify="flex-end" mt="md"><ActionButton onClick={savePlan}>Save</ActionButton></Group>
+            </Section>
+            <Section split title="Models" description="What it embeds and reranks with.">
+              <Facts items={[['Embedder', <span key="e" className="mono">{org.plan.models.embedder}</span>],
+                ['Reranker', <span key="r" className="mono">{org.plan.models.reranker}</span>]]} />
+            </Section>
           </div>
-        </Section>
-        <Section split title="Plan and limits" description="Limits set here override the plan.">
-          <FormGrid>
-            <Select label="Plan" data={Object.entries(catalog.plans).map(([value, p]) => ({ value, label: p.name }))} value={plan}
-              allowDeselect={false} onChange={(v) => v && setPlan(v)} />
-          </FormGrid>
-          <div className="limit-grid" style={{ marginTop: 16 }}>
-            {catalog.limits.map((l) => (
-              <NumberInput key={l} label={label(l)} min={0} value={limits[l] ?? ''} onChange={(v) => setLimits({ ...limits, [l]: v === '' ? '' : Number(v) })} />
-            ))}
-          </div>
-          <Group justify="flex-end" mt="md"><ActionButton onClick={savePlan}>Save</ActionButton></Group>
-        </Section>
-        <Section split title="Access" description="A token for an administrator. Shown once.">
-          <FormGrid>
-            <TextInput label="Subject" value={subject} onChange={(e) => setSubject(e.currentTarget.value)} />
-            <Select label="Role" data={['admin', 'developer', 'member']} value={role} allowDeselect={false} onChange={(v) => v && setRole(v)} />
-          </FormGrid>
-          {token && <div style={{ marginTop: 16 }}><CodeBlock code={token} /></div>}
-          <Group justify="flex-end" mt="md">
-            <ActionButton disabled={!/^[A-Za-z0-9._@-]{1,128}$/.test(subject)} onClick={mint}>Mint a token</ActionButton>
-          </Group>
-        </Section>
-        <Section split title="Billing" description="Its subscription, as Stripe last said.">
-          <Facts items={[
-            ['Status', bill.status === 'none' ? 'No subscription' : bill.status],
-            ['Renews', bill.renews_at ? new Date(bill.renews_at).toLocaleDateString() : '—'],
-            ['Ends', bill.cancel_at ? new Date(bill.cancel_at).toLocaleDateString() : '—'],
-          ]} />
-        </Section>
-        <Section split title="Models" description="What it embeds and reranks with.">
-          <Facts items={[['Embedder', <span key="e" className="mono">{org.plan.models.embedder}</span>],
-            ['Reranker', <span key="r" className="mono">{org.plan.models.reranker}</span>]]} />
-        </Section>
-        <Section split title="Feature overrides" description="Switches set here win over its plan.">
-          <Overrides org={org} onSaved={reload} />
-        </Section>
-      </div>
+        )}
+        {tab === 'billing' && (
+          <Section title="Billing" description="Its subscription, as Stripe last said.">
+            <Facts items={[
+              ['Status', bill.status === 'none' ? 'No subscription' : bill.status],
+              ['Renews', bill.renews_at ? new Date(bill.renews_at).toLocaleDateString() : '—'],
+              ['Ends', bill.cancel_at ? new Date(bill.cancel_at).toLocaleDateString() : '—'],
+            ]} />
+          </Section>
+        )}
+        {tab === 'access' && (
+          <Section title="Access" description="A token for an administrator. Shown once.">
+            <FormGrid>
+              <TextInput label="Subject" value={subject} onChange={(e) => setSubject(e.currentTarget.value)} />
+              <Select label="Role" data={['admin', 'developer', 'member']} value={role} allowDeselect={false}
+                onChange={(v) => v && setRole(v)} />
+            </FormGrid>
+            {token && <div style={{ marginTop: 16 }}><CodeBlock code={token} /></div>}
+            <Group justify="flex-end" mt="md">
+              <ActionButton disabled={!/^[A-Za-z0-9._@-]{1,128}$/.test(subject)} onClick={mint}>
+                Mint a token
+              </ActionButton>
+            </Group>
+          </Section>
+        )}
+        {tab === 'features' && (
+          <Section title="Feature overrides" description="Switches set here win over its plan.">
+            <Overrides org={org} onSaved={reload} />
+          </Section>
+        )}
+      </TabPanel>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </Page>
   );
