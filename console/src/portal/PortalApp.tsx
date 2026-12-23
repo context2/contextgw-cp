@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Menu, Text, UnstyledButton } from '@mantine/core';
+import { Button, Group, Menu, Text, UnstyledButton } from '@mantine/core';
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { session, useApi } from '../api';
 import { ChevronDown, ExternalLink, LogOut } from '../icons';
@@ -87,7 +87,7 @@ function AccountMenu({ account, compact, onGo }: { account: Account; compact: bo
 }
 
 export default function PortalApp() {
-  const { data, error, loading, refresh } = useApi<Account>('/account');
+  const { data, error, loading, refresh, reload } = useApi<Account>('/account');
   const small = useMediaQuery('(max-width:900px)');
   const rail = useRail();
   const [route, setRoute] = useState<Route>(readRoute);
@@ -109,7 +109,17 @@ export default function PortalApp() {
   const active = route.page === 'org' ? 'organizations' : route.page;
   const context = useMemo(() => (data ? { account: data, reload: refresh } : null), [data, refresh]);
   if (loading && !data) return <BootLoading />;
-  if (error || !context) return <div className="page"><ErrorBlock error={error ?? 'The account did not load.'} /></div>;
+  if (error || !context) {
+    return (
+      <div className="page">
+        <ErrorBlock error={error ?? 'Your account did not load.'} />
+        <Group mt="md" gap={8}>
+          <Button onClick={reload}>Try again</Button>
+          <Button variant="default" leftSection={<LogOut size={14} />} onClick={session.signOut}>Sign out</Button>
+        </Group>
+      </div>
+    );
+  }
   const Current = entry.page;
   const ready = context.account.tenant.status === 'ready' || context.account.orgs.length > 0;
   return (
