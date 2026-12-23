@@ -19,12 +19,18 @@ export const count = (n?: number | null) => (n === null || n === undefined ? 'â€
 const BILLING: Record<string, [Tone, string]> = {
   active: ['success', 'Active'], trialing: ['success', 'Trial'], past_due: ['warning', 'Payment failed'],
   unpaid: ['danger', 'Unpaid'], canceled: ['neutral', 'Cancelled'], incomplete: ['warning', 'Incomplete'],
-  none: ['neutral', 'No subscription'],
+  none: ['neutral', 'No subscription'], incomplete_expired: ['neutral', 'Expired'], paused: ['warning', 'Paused'],
 };
+const INVOICE: Record<string, [Tone, string]> = {
+  paid: ['success', 'Paid'], open: ['warning', 'Due'], draft: ['neutral', 'Draft'], void: ['neutral', 'Void'],
+  uncollectible: ['danger', 'Unpaid'],
+};
+// A state this page has no word for still reads as words, never as a raw code
+const human = (code: string) => (code.charAt(0).toUpperCase() + code.slice(1)).replaceAll('_', ' ');
 
 export function BillingStatus({ org }: { org: OrgCard }) {
   if (org.status === 'suspended') return <StatusBadge tone="danger">Suspended</StatusBadge>;
-  const [tone, label] = BILLING[org.billing.status] ?? ['neutral', org.billing.status];
+  const [tone, label] = BILLING[org.billing.status] ?? ['neutral', human(org.billing.status)];
   const ends = org.billing.cancel_at ? ` Â· ends ${date(org.billing.cancel_at)}` : '';
   return <StatusBadge tone={tone}>{label}{ends}</StatusBadge>;
 }
@@ -88,7 +94,10 @@ export function InvoiceTable({ invoices }: { invoices: Invoice[] }) {
     { key: 'created', title: 'Date', render: (i) => date(i.created) },
     { key: 'org', title: 'Organization', render: (i) => i.org_name },
     { key: 'amount', title: 'Amount', align: 'right', render: (i) => <span className="tabular">{money(i.amount, i.currency)}</span> },
-    { key: 'status', title: 'Status', render: (i) => <StatusBadge tone={i.status === 'paid' ? 'success' : 'warning'}>{i.status === 'paid' ? 'Paid' : i.status}</StatusBadge> },
+    { key: 'status', title: 'Status', render: (i) => {
+      const [tone, label] = INVOICE[i.status] ?? ['warning', human(i.status)];
+      return <StatusBadge tone={tone}>{label}</StatusBadge>;
+    } },
     { key: 'open', title: '', align: 'right', render: (i) => i.url && (
       <Button size="xs" variant="subtle" component="a" href={i.url} target="_blank" rel="noreferrer" rightSection={<ExternalLink size={12} />}>Open</Button>
     ) },
