@@ -84,7 +84,12 @@ function identityLine(data?: Data) {
   const ident = data?.sources.identity;
   if (!ident?.configured || ident.sync === 'off' || !ident.message) return null;
   const color = ident.sync === 'synced' ? 'teal' : ident.sync === 'pending' ? 'gray' : ident.sync === 'read-only' ? 'yellow' : 'red';
-  return <Group gap={6}><Badge variant="light" color={color}>Identity</Badge><Text size="sm" c="dimmed">{ident.message}</Text></Group>;
+  return (
+    <Group gap={8} wrap="nowrap" align="center" className="identity-line">
+      <Badge variant="light" color={color}>Identity</Badge>
+      <Text size="sm" c="dimmed" component="span" lh="20px">{ident.message}</Text>
+    </Group>
+  );
 }
 
 export default function Agents() {

@@ -61,8 +61,12 @@
 .page { max-width: var(--app-content); margin: 0 auto; padding: 44px 56px 80px; }
 @media (max-width: 700px) { .page, .main > .page { padding: 24px 16px calc(56px + env(safe-area-inset-bottom, 0px)); } }
 .page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 36px; }
+/* The actions slot: badges, text and buttons centred on one line, never pushed by the description's margin */
+.page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; line-height: 20px; }
+.page-actions p { margin: 0; line-height: 20px; }
+.identity-line > span { white-space: nowrap; }
 .page-head h1 { margin: 0; font-size: 34px; font-weight: 500; line-height: 1.1; color: var(--app-title); letter-spacing: -0.035em; }
-.page-head p { margin: 10px 0 0; color: var(--app-muted); font-size: 15px; line-height: 1.55; max-width: 660px; }
+.page-head > div:first-child > p { margin: 10px 0 0; color: var(--app-muted); font-size: 15px; line-height: 1.55; max-width: 660px; }
 .page-tabs { margin: -12px 0 28px; }
 .page-lead { display: grid; gap: 16px; margin-bottom: 28px; }
 .page-lead + .page-tabs { margin-top: 0; }

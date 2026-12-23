@@ -64,7 +64,7 @@ export function Page(props: {
           <h1>{props.title || loading(props.title, 26, 220)}</h1>
           {props.description && <p>{props.description}</p>}
         </div>
-        {props.actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{props.actions}</div>}
+        {props.actions && <div className="page-actions">{props.actions}</div>}
       </header>
       <div className="page-rule" aria-hidden="true" />
       {props.lead && <div className="page-lead">{props.lead}</div>}
