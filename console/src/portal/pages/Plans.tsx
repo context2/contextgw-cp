@@ -3,7 +3,7 @@ import { Alert, Button, Card, List, Select, SimpleGrid, Stack, Table, Text, Titl
 import { useState } from 'react';
 import { api, useApi } from '../../api';
 import { Check } from '../../icons';
-import { ErrorBlock, Page, Section, notify } from '../../ui';
+import { EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../../ui';
 import { Loading } from '../../ui/Loading';
 import { TestBanner, count, date, price, useAccount } from '../shared';
 import type { CustomerPlan, OrgCard } from '../types';
@@ -25,6 +25,7 @@ function action(org: OrgCard | undefined, plan: CustomerPlan) {
 }
 
 export default function Plans() {
+  const go = useGo();
   const { account } = useAccount();
   const { data, error } = useApi<{ plans: CustomerPlan[] }>('/account/plans');
   const owned = account.orgs.filter((o) => o.relation === 'owner');
@@ -34,6 +35,14 @@ export default function Plans() {
   const org = owned.find((o) => o.key === key);
   if (error) return <Page title="Plans"><ErrorBlock error={error} /></Page>;
   if (!data) return <Page title="Plans"><Loading /></Page>;
+  if (data.plans.length === 0) {
+    return (
+      <Page title="Plans" description="Pick the plan for each organization.">
+        <EmptyBlock art="documents" title="No plans yet" description="Plans appear here once offered."
+          action={<Button variant="default" onClick={() => go('overview')}>Back to Overview</Button>} />
+      </Page>
+    );
+  }
   const pick = async (plan: CustomerPlan, path: string) => {
     setBusy(plan.id);
     const out = await notify(api<{ url: string }>(`/account/orgs/${encodeURIComponent(org!.key)}/${path}`, 'POST',

@@ -1,17 +1,37 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+// What a person reads when the server gives no message of its own; never a status code or a parser error
+const FALLBACK: Record<number, string> = {
+  400: 'That request was not valid.', 403: 'You do not have access to this.', 404: 'This was not found.',
+  409: 'This changed meanwhile. Reload and try again.', 413: 'That is too large.',
+  422: 'Some fields are not valid. Check them and try again.', 429: 'Too many requests. Wait a moment and try again.',
+};
+const failed = (status: number) => FALLBACK[status]
+  ?? (status >= 500 ? 'The service is busy. Try again shortly.' : 'That did not work. Try again.');
+
 export async function api<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const reply = await fetch(`/api${path}`, {
-    method, headers: { 'content-type': 'application/json', 'x-cp-console': '1' }, body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let reply: Response;
+  try {
+    reply = await fetch(`/api${path}`, {
+      method, headers: { 'content-type': 'application/json', 'x-cp-console': '1' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('No connection. Check your network and try again.');
+  }
   if (reply.status === 401) {
     window.location.assign('/auth/login');
     throw new Error('Sign in again');
   }
   const text = await reply.text();
-  const data = text ? JSON.parse(text) : {};
-  if (!reply.ok) throw new Error(typeof data.detail === 'string' ? data.detail : reply.statusText);
+  let data: { detail?: unknown } = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    if (reply.ok) throw new Error('The reply could not be read. Reload the page.');
+  }
+  if (!reply.ok) throw new Error(typeof data.detail === 'string' && data.detail ? data.detail : failed(reply.status));
   return data as T;
 }
 
