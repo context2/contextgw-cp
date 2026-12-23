@@ -467,6 +467,8 @@ def build_app(
                 "created_at": row.get("created_at"),
                 "owner": {k: owner.get(k) for k in ("sub", "iss", "user_id", "name")},
                 **({"email": owner["email"]} if owner.get("email") else {}),
+                "people": sorted({v for m in row.get("members") or [] for v in (m.get("email"), m.get("sub"),
+                                                                                 m.get("user_id")) if v}),
             }
             orgs = row.get("orgs") or [{**row, "parent": None}]
             if not any(o["org_id"] == tid for o in orgs):
@@ -671,7 +673,7 @@ def build_app(
                     held = rows.get((gid, a["agent"], org)) or rows.setdefault((gid, a["agent"], org), {
                         "name": a["agent"], "id": a["agent"], "sources": ["gateway"], "org": org, "gateway": gid,
                         "status": "active", "tokens_active": 0, "tokens_total": 0, "last_active": None,
-                        "type": None, "kind": None, "owner_uid": None})
+                        "type": None, "kind": None, "owner_uid": None, "seen_only": True})
                     held["last_active"] = max(filter(None, (held["last_active"], a.get("last_seen"))), default=None)
                     if held["status"] == "idle":
                         held["status"] = "active"
@@ -683,6 +685,12 @@ def build_app(
             row["tenant"] = record["tenant"] if record else None
             found.append(row)
         return found, state
+
+    def people() -> set[str]:
+        """Every name a known person goes by: tenant owners and members, by email and identity provider id."""
+        return {str(v).lower() for t in store.data["tenants"].values() for v in (
+            t.get("email"), (t.get("owner") or {}).get("sub"), (t.get("owner") or {}).get("user_id"),
+            *(t.get("people") or ())) if v}
 
     @app.get("/api/agents")
     def agents(tenant: str | None = None, source: Literal["identity", "gateway"] | None = None):
@@ -723,6 +731,10 @@ def build_app(
                 "sources": ["identity"], "tenant": tid, "org": org, "gateway": gid, "status": status,
                 "tokens_active": None, "tokens_total": None, "last_active": a["last_login"], "type": a["type"],
                 "kind": a["kind"], "owner": store.data["tenants"].get(tid or "", {}).get("email")}
+        known = people()
+        for key, row in list(merged.items()):  # a person seen calling is no agent; tokens and ThunderID agents stay
+            if row.pop("seen_only", False) and row["sources"] == ["gateway"] and str(row["id"]).lower() in known:
+                del merged[key]
         shown = [r for r in merged.values() if (tenant is None or r["tenant"] == tenant)
                  and (source is None or source in r["sources"])]
         shown.sort(key=lambda r: (r["name"].lower(), r["key"]))
@@ -862,7 +874,7 @@ def build_app(
             rows.append(
                 {
                     "tenant_id": tid,
-                    **{k: v for k, v in t.items() if k != "stripe_customer"},
+                    **{k: v for k, v in t.items() if k not in ("stripe_customer", "people")},
                     "origin": t.get("origin", "control"),
                     "orgs": len(members),
                     "orgs_cap": org_cap(top),

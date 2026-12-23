@@ -136,3 +136,21 @@ def test_a_failing_gateway_is_a_source_error(store, settings, thunder, fake):
 def test_agents_say_so_when_no_identity_provider_is_connected(cp):
     out = cp.get("/api/agents").json()
     assert out["sources"]["identity"]["configured"] is False and out["agents"] == []
+
+
+def test_a_person_seen_calling_is_never_an_agent(store, settings, thunder, fake):
+    fake.adapter = 3
+    fake.tenants = [{**row(), "members": [{"user_id": "u_7f", "sub": "77aa", "email": "linus@example.com",
+                                           "org": TOP, "role": "member", "relation": "member"}]}]
+    fake.registered = [token("wefwe")]
+    seen = "2026-12-23T09:58:12+00:00"
+    fake.seen_agents = [{"agent": who, "orgs": [TOP], "last_seen": seen}
+                        for who in ("ada@example.com", "Linus@example.com", "e1b6", "wefwe", "svc-bot")]
+    with with_idp(store, settings, thunder) as cp:
+        connected(cp, store, settings, fake)
+        out = cp.get("/api/agents").json()["agents"]
+        assert sorted(a["name"] for a in out) == ["svc-bot", "wefwe"]  # the registered token and a service caller
+        assert all("seen_only" not in a for a in out)
+        assert sorted(a["name"] for a in cp.get("/api/agents", params={"tenant": TOP}).json()["agents"]) == [
+            "svc-bot", "wefwe"]
+        assert "people" not in cp.get("/api/tenants").json()["tenants"][0]
