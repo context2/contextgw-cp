@@ -1221,6 +1221,8 @@ def build_app(
             raise HTTPException(503, "Stripe is not configured: set CP_STRIPE_KEY")
         if tenant_id not in store.data["tenants"]:
             raise HTTPException(404, f"tenant '{tenant_id}' not found")
+        if app.state.subscribed(key_of(store.data["tenants"][tenant_id]["gateway"], tenant_id)):
+            raise HTTPException(409, "this organization pays by subscription: its invoices come from Stripe")
         if held := store.data["invoices"].get(f"{tenant_id}|{month}"):
             raise HTTPException(409, f"{month} is already invoiced: {held['id']}")
         tenant, lines = invoice_lines(tenant_id, month)

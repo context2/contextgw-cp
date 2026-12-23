@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Text } from '@mantine/core';
+import { Anchor, Button, Text } from '@mantine/core';
 import { useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, Section, Summary, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
@@ -53,36 +53,46 @@ function Tenant({ id }: { id: string }) {
   );
 }
 
+interface OrgRow {
+  key: string; org_id: string; name: string; tenant: string; main: boolean; plan_id: string; plan: string; price: number;
+  status: string; billing: { status: string | null; renews_at: string | null; cancel_at: string | null };
+  subscription: { id: string; status: string | null } | null; manual_invoice: Row['invoice'];
+}
+
+const subscription = (o: OrgRow) => {
+  const s = o.billing.status ?? 'none';
+  if (s === 'none') return o.manual_invoice ? <StatusBadge tone="neutral">Manual</StatusBadge> : <Text size="sm" c="dimmed">None</Text>;
+  return <StatusBadge tone={s === 'active' || s === 'trialing' ? 'success' : s === 'past_due' ? 'warning' : 'danger'} upper>{s.replace('_', ' ')}</StatusBadge>;
+};
+
 export default function Billing({ id }: { id?: string }) {
   const go = useGo();
-  const view = useApi<Data>('/billing');
+  const view = useApi<Data & { orgs: OrgRow[] }>('/billing');
   const d = view.data;
-  const rows = d?.invoices ?? [];
-  const list = useListing(rows, { search: (r) => [r.name, r.tenant_id, r.plan], sorts: { name: (r) => r.name.toLowerCase(), total: (r) => r.total }, sort: ['name', 'asc'] });
+  const rows = (d?.orgs ?? []).filter((o) => o.price > 0 || (o.billing.status ?? 'none') !== 'none' || o.manual_invoice);
+  const list = useListing(rows, { search: (r) => [r.name, r.org_id, r.tenant, r.plan], sorts: { name: (r) => r.name.toLowerCase(), price: (r) => r.price }, sort: ['name', 'asc'] });
   if (id) return <Tenant id={id} />;
-  const columns: Column<Row>[] = [
-    { key: 'name', title: 'Tenant', sortable: true, render: (r) => (<><Text size="sm" fw={500}>{r.name}</Text><Text size="xs" c="dimmed" className="mono">{r.tenant_id}</Text></>) },
-    { key: 'contact', title: 'Contact', render: (r) => r.email ?? <Text size="sm" c="dimmed">No billing contact</Text> },
+  const columns: Column<OrgRow>[] = [
+    { key: 'name', title: 'Organization', sortable: true, render: (r) => (<><Text size="sm" fw={600}>{r.name}</Text><Text size="xs" c="dimmed" className="mono">{r.org_id}</Text></>) },
     { key: 'plan', title: 'Plan', render: (r) => r.plan },
-    { key: 'orgs', title: 'Organizations', align: 'right', render: (r) => <span className="tabular">{r.orgs}</span> },
-    { key: 'status', title: 'Status', render: (r) => statusOf(r.status) },
-    { key: 'base', title: 'Plan price', align: 'right', render: (r) => <span className="tabular">{money(r.base)}</span> },
-    { key: 'searches', title: 'Searches', align: 'right', render: (r) => <span className="tabular">{num(r.usage.searches)}</span> },
-    { key: 'total', title: 'Total', sortable: true, align: 'right', render: (r) => <b className="tabular">{r.total || r.base ? money(r.total) : 'Free'}</b> },
-    { key: 'invoice', title: 'Invoice', render: invoiced },
+    { key: 'subscription', title: 'Subscription', render: subscription },
+    { key: 'price', title: 'Price', sortable: true, align: 'right', render: (r) => <span className="tabular">{money(r.price)}</span> },
   ];
+  const live = rows.filter((o) => ['active', 'past_due'].includes(o.billing.status ?? ''));
   return (
-    <Page title="Billing" description={d ? `Invoice preview for ${d.month}.` : undefined}>
+    <Page title="Billing" description="Subscriptions and invoices of every organization.">
       {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading compact /> : (
         <>
           <Summary perRow={3} items={[
-            { label: 'Expected this month', info: 'Plan prices and priced usage of every active tenant.', value: money(d.total) },
-            { label: 'Tenants', info: 'Tenants that can be invoiced.', value: d.invoices.length },
-            { label: 'Invoiced', info: 'Tenants with an invoice for this month.', value: d.invoices.filter((r) => r.invoice).length },
+            { label: 'Subscribed', info: 'Organizations with a live subscription.', value: live.length },
+            { label: 'Monthly', info: 'Plan prices of the live subscriptions.', value: money(live.reduce((n, o) => n + o.price, 0)) },
+            { label: 'Past due', info: 'Subscriptions whose last payment failed.', value: rows.filter((o) => o.billing.status === 'past_due').length },
           ]} />
           <ListShell state={{ loading: false, count: rows.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
-            placeholder="Search tenants" empty={{ art: 'users', title: 'No tenants yet', description: 'Tenants appear here once they are created.' }}>
-            <DataTable label="Tenants" columns={columns} rows={rows} listing={list} rowKey={(r) => r.tenant_id} onRowClick={(r) => go('billing', r.tenant_id)} />
+            placeholder="Search organizations" empty={{ art: 'users', title: 'No billing yet', description: 'Paid organizations appear here.',
+              action: <Button variant="default" onClick={() => go('plans')}>Open plans</Button> }}>
+            <DataTable label="Organizations" columns={columns} rows={rows} listing={list} rowKey={(r) => r.key}
+              onRowClick={(r) => (r.main ? go('billing', r.tenant) : go('organization', `${r.tenant}/${r.org_id}`))} />
           </ListShell>
         </>
       )}

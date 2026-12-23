@@ -23,6 +23,7 @@ const Usage = lazy(() => import('./pages/Usage'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
 const Mail = lazy(() => import('./pages/Mail'));
 const Signup = lazy(() => import('./pages/Signup'));
+const Intelligence = lazy(() => import('./pages/Intelligence'));
 const PortalApp = lazy(() => import('./portal/PortalApp'));
 
 const PAGES: { id: string; label: string; page: ComponentType<{ id?: string }>; group: string; hidden?: boolean }[] = [
@@ -36,6 +37,7 @@ const PAGES: { id: string; label: string; page: ComponentType<{ id?: string }>; 
   { id: 'plans', label: 'Plans', page: Plans, group: 'catalog' },
   { id: 'models', label: 'Models', page: Models, group: 'catalog' },
   { id: 'plugins', label: 'Plugins', page: Plugins, group: 'catalog' },
+  { id: 'intelligence', label: 'Intelligence', page: Intelligence, group: 'catalog' },
   { id: 'billing', label: 'Billing', page: Billing, group: 'finance' },
   { id: 'usage', label: 'Usage', page: Usage, group: 'finance' },
   { id: 'mail', label: 'Mail', page: Mail, group: 'system' },

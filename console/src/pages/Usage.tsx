@@ -1,12 +1,14 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+import { Button } from '@mantine/core';
 import { useApi } from '../api';
-import { type Column, DataTable, ErrorBlock, ListShell, Page, useListing } from '../ui';
+import { type Column, DataTable, ErrorBlock, ListShell, Page, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { num } from './shared';
 
 interface Row { gateway: string; org: string; day: string; counts: Record<string, number> }
 
 export default function Usage() {
+  const go = useGo();
   const view = useApi<{ usage: Row[] }>('/usage');
   const rows = view.data?.usage ?? [];
   const list = useListing(rows, {
@@ -29,7 +31,8 @@ export default function Usage() {
     <Page title="Usage" description="Daily counts from every gateway. No content.">
       {view.error ? <ErrorBlock error={view.error} /> : view.loading && !view.data ? <Loading compact /> : (
         <ListShell state={{ loading: false, count: rows.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
-          placeholder="Search by organization or day" empty={{ art: 'traces', title: 'No usage yet', description: 'It appears once an organization on a connected gateway is used.' }}>
+          placeholder="Search by organization or day" empty={{ art: 'traces', title: 'No usage yet', description: 'Usage appears after first calls.',
+            action: <Button variant="default" onClick={() => go('gateways')}>View gateways</Button> }}>
           <DataTable label="Usage" columns={columns} rows={rows} listing={list} rowKey={(r) => `${r.gateway}|${r.org}|${r.day}`} />
         </ListShell>
       )}

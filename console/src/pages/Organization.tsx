@@ -1,8 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, NumberInput, Select, Text, TextInput } from '@mantine/core';
+import { Button, Group, NumberInput, SegmentedControl, Select, Text, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { type Catalog, type OrgDetail, api, useApi } from '../api';
-import { CodeBlock, Confirm, type ConfirmState, ErrorBlock, FormGrid, Page, Section, Summary, notify, useGo } from '../ui';
+import { Lock, Play, Trash } from '../icons';
+import { CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, FormGrid, Page, Section, Summary, notify, useGo } from '../ui';
 import { Loading } from '../ui/Loading';
 import { Gauge, HANDLE, label, statusOf } from './shared';
 
@@ -40,6 +41,38 @@ function Add({ tenant, orgs }: { tenant: string; orgs: OrgDetail[] }) {
   );
 }
 
+// This organization's own intelligence switches; a switch left on Plan follows the plan
+function Overrides({ org, onSaved }: { org: OrgDetail; onSaved: () => void }) {
+  const info = useApi<{ labels: Record<string, string> }>('/intelligence');
+  const own = org.features ?? {};
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  useEffect(() => {
+    setDraft({ intelligence: own.intelligence === undefined ? 'plan' : String(own.intelligence),
+      ...Object.fromEntries(Object.keys(info.data?.labels ?? {}).map((k) => [k, own.intelligence_features?.[k] === undefined ? 'plan' : String(own.intelligence_features[k])])) });
+  // own is read from org, which is the dependency
+  // oxlint-disable-next-line react/exhaustive-deps
+  }, [org, info.data]);
+  const save = async () => {
+    const pick = (v: string) => v === 'true';
+    const switches = Object.fromEntries(Object.entries(draft).filter(([k, v]) => k !== 'intelligence' && v !== 'plan').map(([k, v]) => [k, pick(v)]));
+    const body = { features: { reset: true, ...(draft.intelligence !== 'plan' ? { intelligence: pick(draft.intelligence) } : {}),
+      ...(Object.keys(switches).length ? { intelligence_features: switches } : {}) } };
+    if (await notify(api(`/orgs/${key(org)}`, 'PATCH', body), `Saved overrides for ${org.name}`)) onSaved();
+  };
+  const choice = (k: string, name: string) => (
+    <SegmentedControl key={k} size="xs" value={draft[k] ?? 'plan'} onChange={(v) => setDraft({ ...draft, [k]: v })} aria-label={name}
+      data={[{ value: 'plan', label: 'Plan' }, { value: 'true', label: 'On' }, { value: 'false', label: 'Off' }]} />
+  );
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      {[['intelligence', 'Intelligence'] as [string, string], ...Object.entries(info.data?.labels ?? {})].map(([k, name]) => (
+        <Group key={k} justify="space-between" wrap="nowrap"><Text size="sm">{name}</Text>{choice(k, name)}</Group>
+      ))}
+      <Group justify="flex-end" mt="sm"><Button onClick={save}>Save overrides</Button></Group>
+    </div>
+  );
+}
+
 function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail; catalog: Catalog; reload: () => void }) {
   const go = useGo();
   const [plan, setPlan] = useState(org.plan_id);
@@ -53,6 +86,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
     setLimits(Object.fromEntries(catalog.limits.map((l) => [l, org.plan.limits[l] ?? ''])));
   }, [org, catalog]);
   const g = org.live.gauges ?? {};
+  const bill = { status: 'none', renews_at: null as string | null, cancel_at: null as string | null, ...(org.billing ?? {}) };
   const savePlan = async () => {
     const body = { plan_id: plan, limits: Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== '').map(([k, v]) => [k, Number(v)])) };
     if (await notify(api(`/orgs/${key(org)}`, 'PATCH', body), `Saved ${org.name}`)) reload();
@@ -72,15 +106,25 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
   });
   return (
     <Page title={org.name} crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: tenant, to: ['tenant', tenant] }, { label: org.name }]}
-      description={`${org.org_id} on ${org.gateway}.`}>
-      <Summary perRow={3} items={[
+      description={`${org.org_id} on ${org.gateway}.`}
+      actions={(
+        <>
+          <Button variant="default" leftSection={org.status === 'active' ? <Lock size={14} /> : <Play size={14} />} onClick={flip}>
+            {org.status === 'active' ? 'Suspend' : 'Reactivate'}
+          </Button>
+          <Button variant="default" color="red" leftSection={<Trash size={14} />} onClick={remove}>Delete</Button>
+        </>
+      )}>
+      <Summary perRow={4} items={[
         { label: 'Plan', info: 'The plan this organization uses.', value: org.plan_name },
         { label: 'Status', info: 'A suspended organization refuses every call.', value: statusOf(org.status) },
+        { label: 'Subscription', info: 'Its subscription state, set by Stripe.', value: bill.status === 'none' ? 'None' : bill.status },
         { label: 'Sync', info: 'Whether the last push to the gateway worked.', value: org.synced ? 'Synced' : 'Not synced' },
       ]} />
       <div className="split-form">
         <Section split title="Usage" description="What it holds now, against its plan.">
           <div style={{ display: 'grid', gap: 14 }}>
+            {org.live.error && <Text size="sm" c="dimmed">The gateway did not answer: {org.live.error}</Text>}
             {[['spaces', 'Spaces'], ['documents', 'Documents'], ['tokens', 'Tokens']].map(([k, name]) => (
               <div key={k}><Text size="sm" mb={4}>{name}</Text><Gauge used={g[k]} cap={org.plan.limits[k]} /></div>
             ))}
@@ -109,11 +153,19 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
             <Button disabled={!/^[A-Za-z0-9._@-]{1,128}$/.test(subject)} onClick={mint}>Mint a token</Button>
           </Group>
         </Section>
-        <Section split title="Status" description="Suspend keeps data. Delete removes it.">
-          <Group gap={8}>
-            <Button variant="default" onClick={flip}>{org.status === 'active' ? 'Suspend' : 'Reactivate'}</Button>
-            <Button variant="default" color="red" onClick={remove}>Delete organization</Button>
-          </Group>
+        <Section split title="Billing" description="Its subscription, as Stripe last said.">
+          <Facts items={[
+            ['Status', bill.status === 'none' ? 'No subscription' : bill.status],
+            ['Renews', bill.renews_at ? new Date(bill.renews_at).toLocaleDateString() : '—'],
+            ['Ends', bill.cancel_at ? new Date(bill.cancel_at).toLocaleDateString() : '—'],
+          ]} />
+        </Section>
+        <Section split title="Models" description="What it embeds and reranks with.">
+          <Facts items={[['Embedder', <span key="e" className="mono">{org.plan.models.embedder}</span>],
+            ['Reranker', <span key="r" className="mono">{org.plan.models.reranker}</span>]]} />
+        </Section>
+        <Section split title="Feature overrides" description="Switches set here win over its plan.">
+          <Overrides org={org} onSaved={reload} />
         </Section>
       </div>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />

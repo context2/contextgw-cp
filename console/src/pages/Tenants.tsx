@@ -65,7 +65,7 @@ export default function Tenants({ id }: { id?: string }) {
     { key: 'owner', title: 'Owner', render: (t) => t.email ?? <span style={{ opacity: 0.6 }}>No contact</span> },
     { key: 'source', title: 'Source', render: (t) => (t.origin === 'gateway' ? 'Signed up' : 'Created here') },
     { key: 'gateway', title: 'Gateway', render: (t) => t.gateway },
-    { key: 'plan', title: 'Plan', render: (t) => t.plan_name },
+    { key: 'plans', title: 'Plans', render: (t) => <span style={{ whiteSpace: 'nowrap' }}>{t.plans || t.plan_name}</span> },
     { key: 'orgs', title: 'Organizations', sortable: true, render: (t) => <Gauge used={t.orgs} cap={t.orgs_cap} of /> },
     { key: 'month', title: 'This month', sortable: true, align: 'right', render: (t) => <span className="tabular">{num(t.usage_month.searches)}</span> },
     { key: 'status', title: 'Status', render: (t) => statusOf(t.status) },
@@ -77,7 +77,8 @@ export default function Tenants({ id }: { id?: string }) {
       actions={<Button leftSection={<Plus size={14} />} onClick={() => go('tenants', 'new')}>New tenant</Button>}>
       {view.error ? <ErrorBlock error={view.error} /> : view.loading && !view.data ? <Loading compact /> : (
         <ListShell state={{ loading: false, count: rows.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
-          placeholder="Search tenants" empty={{ art: 'users', title: 'No tenants yet', description: 'Create the first customer.' }}>
+          placeholder="Search tenants" empty={{ art: 'users', title: 'No tenants yet', description: 'They appear when people sign up.',
+            action: <Button leftSection={<Plus size={14} />} onClick={() => go('tenants', 'new')}>New tenant</Button> }}>
           <DataTable label="Tenants" columns={columns} rows={rows} listing={list} rowKey={(t) => t.tenant_id} onRowClick={(t) => go('tenant', t.tenant_id)} />
         </ListShell>
       )}

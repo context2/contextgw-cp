@@ -1,16 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Text } from '@mantine/core';
-import { type Agents, type Gateway, type Overview as Data, api, useApi } from '../api';
-import { type Column, DataTable, ErrorBlock, Page, Section, Summary, notify } from '../ui';
+import { Text } from '@mantine/core';
+import { type Agents, type Gateway, type Overview as Data, useApi } from '../api';
+import { type Column, DataTable, ErrorBlock, Page, Section, Summary, useGo } from '../ui';
 import { Loading } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
 import { AuditTable, money } from './shared';
 
-export function GatewayTable({ rows, onChange }: { rows: Gateway[]; onChange: () => void }) {
-  const toggle = async (g: Gateway) => {
-    await notify(api(`/gateways/${g.gateway_id}/connect?on=${!g.connected}`, 'POST'), g.connected ? `Disconnected ${g.name}` : `Connected ${g.name}`);
-    onChange();
-  };
+export function GatewayTable({ rows }: { rows: Gateway[] }) {
+  const go = useGo();
   const columns: Column<Gateway>[] = [
     { key: 'name', title: 'Gateway', render: (g) => (<><Text size="sm" fw={500}>{g.name}</Text><Text size="xs" c="dimmed" className="mono">{g.gateway_id}</Text></>) },
     { key: 'url', title: 'Address', render: (g) => <span className="mono">{g.url}</span> },
@@ -20,10 +17,8 @@ export function GatewayTable({ rows, onChange }: { rows: Gateway[]; onChange: ()
     { key: 'managed', title: 'Managed', render: (g) => (g.connected
       ? <StatusBadge tone="success">Connected</StatusBadge> : <StatusBadge tone="warning">Not connected</StatusBadge>) },
     { key: 'orgs', title: 'Organizations', align: 'right', render: (g) => <span className="tabular">{g.orgs}</span> },
-    { key: 'actions', title: <span className="sr-only">Actions</span>, align: 'right', render: (g) => (g.up
-      ? <Button variant="default" size="xs" onClick={() => toggle(g)}>{g.connected ? 'Disconnect' : 'Connect'}</Button> : null) },
   ];
-  return <DataTable label="Gateways" columns={columns} rows={rows} rowKey={(g) => g.gateway_id} />;
+  return <DataTable label="Gateways" columns={columns} rows={rows} rowKey={(g) => g.gateway_id} onRowClick={(g) => go('gateways', g.gateway_id)} />;
 }
 
 export default function Overview() {
@@ -40,12 +35,12 @@ export default function Overview() {
             { label: 'Tenants', info: 'Customers, each with organizations under it.', value: d.tenants },
             { label: 'Signed up', info: 'Tenants made by people who signed in to a gateway.', value: d.adopted },
             { label: 'Organizations', info: 'Every organization on every gateway.', value: d.orgs },
-            { label: 'MRR', info: 'The price of each active tenant’s plan; a signed-up tenant counts once invoiced.', value: money(d.mrr) },
+            { label: 'MRR', info: 'Plan prices of organizations with a live subscription, plus this month’s manual invoices.', value: money(d.mrr) },
             { label: 'Suspended', info: 'Organizations that refuse every call.', value: d.suspended },
             { label: 'Out of sync', info: 'Organizations whose last push to a gateway failed.', value: d.unsynced },
-            { label: 'Agents', info: 'Agents in ThunderID, when it allows listing them.', value: a?.configured && a.allowed ? a.agents.length : '—' },
+            { label: 'Agents', info: 'Agents from ThunderID and the gateways.', value: a ? a.agents.length : '—' },
           ]} perRow={4} />
-          <Section title="Gateways"><GatewayTable rows={d.gateways} onChange={view.reload} /></Section>
+          <Section title="Gateways"><GatewayTable rows={d.gateways} /></Section>
           <Section title="Recent activity"><AuditTable rows={d.audit} /></Section>
         </>
       )}

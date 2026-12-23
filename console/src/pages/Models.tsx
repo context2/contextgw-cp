@@ -11,7 +11,7 @@ import { short, statusOf } from './shared';
 // The empty state both tabs show while no organization exists
 function NoOrgs() {
   const go = useGo();
-  return <EmptyBlock art="orgs" title="No organizations yet" description="They appear when a tenant signs up."
+  return <EmptyBlock art="orgs" title="No organizations yet" description="They appear when people sign up."
     action={<Button leftSection={<Plus size={14} />} onClick={() => go('tenants', 'new')}>New tenant</Button>} />;
 }
 
@@ -25,17 +25,16 @@ function Organizations({ orgs }: { orgs: Org[] }) {
     { key: 'name', title: 'Organization', sortable: true, render: (o) => (<><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.org_id}</Text></>) },
     { key: 'tenant', title: 'Tenant', sortable: true, render: (o) => (
       <a href={`/tenant/${o.tenant}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); go('tenant', o.tenant); }}>{o.tenant}</a>) },
-    { key: 'gateway', title: 'Gateway', render: (o) => o.gateway },
     { key: 'plan', title: 'Plan', sortable: true, render: (o) => o.plan_name },
-    { key: 'embedder', title: 'Embedder', render: (o) => <span className="mono">{short(o.plan.models.embedder)}</span> },
-    { key: 'reranker', title: 'Reranker', render: (o) => <span className="mono">{short(o.plan.models.reranker)}</span> },
-    { key: 'status', title: 'Status', render: (o) => statusOf(o.status) },
-    { key: 'sync', title: 'Synced', render: (o) => <StatusBadge tone={o.synced ? 'success' : 'danger'}>{o.synced ? 'Synced' : 'Error'}</StatusBadge> },
+    { key: 'models', title: 'Models', render: (o) => (
+      <Text size="xs" className="mono" style={{ whiteSpace: 'nowrap' }}>{short(o.plan.models.embedder)} · {short(o.plan.models.reranker)}</Text>) },
+    { key: 'status', title: 'Status', render: (o) => (o.synced ? statusOf(o.status) : <StatusBadge tone="danger">Not synced</StatusBadge>) },
   ];
   if (!orgs.length) return <NoOrgs />;
   return (
     <ListShell state={{ loading: false, count: orgs.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
-      placeholder="Search organizations" empty={{ art: 'orgs', title: 'No organizations yet' }}>
+      placeholder="Search organizations" empty={{ art: 'orgs', title: 'No organizations yet', description: 'They appear when people sign up.',
+        action: <Button leftSection={<Plus size={14} />} onClick={() => go('tenants', 'new')}>New tenant</Button> }}>
       <DataTable label="Organizations" columns={columns} rows={orgs} listing={list} rowKey={(o) => `${o.gateway}:${o.org_id}`}
         onRowClick={(o) => go('organization', `${o.tenant}/${o.org_id}`)} />
     </ListShell>

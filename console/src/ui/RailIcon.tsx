@@ -14,7 +14,7 @@ const ART: Record<string, Icon> = {
   marketplace: Storefront, models: Cpu, settings: Gear, docs: BookOpen, users: Users, apps: AppWindow, mine: User,
   gateways: HardDrives, tenants: Buildings, tenant: Buildings, plans: Tag, plugins: PlugsConnected, billing: CreditCard,
   mail: Envelope, usage: ChartBar, 'section-fleet': Globe, 'section-catalog': Stack, 'section-finance': Wallet,
-  memories: Brain, runtime: SlidersHorizontal, 'section-knowledge': Folders, 'section-agents': Link, 'section-security': LockKey,
+  memories: Brain, intelligence: Brain, runtime: SlidersHorizontal, 'section-knowledge': Folders, 'section-agents': Link, 'section-security': LockKey,
   'section-observe': Eye, 'section-system': HardDrives,
 };
 

@@ -15,7 +15,7 @@ export function Logo({ size = 20 }: { size?: number }) {
   return (
     <span className="logo" style={{ fontSize: size * 0.8 }}>
       <Mark size={size} />
-      <span className="logo-word">Context Gateway</span>
+      <span className="logo-word">Context Gateway Control</span>
     </span>
   );
 }

@@ -11,11 +11,21 @@ import { Loading } from './ui/Loading';
 
 export const useGo = () => useContext(Navigation);
 
+// The product's one name, in the tab, the logo and the page title
+export const PRODUCT = 'Context Gateway Control';
+const LANDING = ['Overview', 'Sign in', 'Account'];
+
+// The words the console uses for the things it manages; the operator-only ones are marked
+export const TERMS = {
+  tenant: 'tenant', organization: 'organization', member: 'member', owner: 'owner', plan: 'plan',
+  subscription: 'subscription', provider: 'provider (operator only)', model: 'model (operator only)',
+} as const;
+
 export function useTitle(title: string) {
   useEffect(() => {
     if (!title) return;  // still loading: keep the tab's title until the real name arrives
     // The landing pages carry the product name; every other tab carries only its page
-    document.title = title === 'Overview' || title === 'Sign in' ? 'Context Gateway' : title;
+    document.title = LANDING.includes(title) ? PRODUCT : title;
   }, [title]);
 }
 
@@ -228,14 +238,18 @@ interface ListState { loading: boolean; error?: string; count: number; filtered:
 
 export function ListShell(props: {
   state: ListState; search?: string; onSearch?: (value: string) => void; placeholder?: string; empty: EmptyState;
-  toolbar?: ReactNode; children: ReactNode;
+  toolbar?: ReactNode; children: ReactNode; onClear?: () => void;
 }) {
+  const clear = () => { props.onSearch?.(''); props.onClear?.(); };
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
   if (error) body = <ErrorBlock error={error} />;
   else if (loading) body = <Loading />;
   else if (count === 0) body = <EmptyBlock {...props.empty} />;
-  else if (filtered === 0) body = <EmptyBlock art="noMatches" title="No matches" description="Try another keyword, or clear the filters." />;
+  else if (filtered === 0) {
+    body = <EmptyBlock art="noMatches" title="No matches" description="Try another search or filter."
+      action={<Button variant="default" onClick={clear}>Clear filters</Button>} />;
+  }
   return (
     <div className="list-box">
       {(loading || error || count > 0) && (

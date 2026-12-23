@@ -1,71 +1,145 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, NumberInput, Select, Switch, Tabs, TagsInput, Text } from '@mantine/core';
-import { useEffect, useState } from 'react';
-import { type Catalog, type Plan, api, useApi } from '../api';
-import { ErrorBlock, FormGrid, Page, Section, notify, useGo } from '../ui';
+import { Button, Group, NumberInput, Select, Switch, TagsInput, Text, TextInput, Textarea } from '@mantine/core';
+import { type SyntheticEvent, useEffect, useState } from 'react';
+import { type Catalog, type Org, type Plan, api, useApi } from '../api';
+import { Plus, RefreshCw, Trash } from '../icons';
+import { type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, FormGrid, Page, Section, notify, useGo } from '../ui';
 import { Loading } from '../ui/Loading';
-import { label } from './shared';
+import { StatusBadge } from '../ui/status';
+import { HANDLE, label, money } from './shared';
 
-function PlanCard({ id, plan, catalog, onSaved }: { id: string; plan: Plan; catalog: Catalog; onSaved: () => void }) {
+interface Stripe { configured?: boolean; plans?: Record<string, { price?: string; synced_at?: string }> }
+interface Labels { labels: Record<string, string> }
+
+const BLANK: Plan = {
+  name: '', price: 0, searches_per_1k_cents: 0, limits: {}, features: { intelligence: false, memory: true, connectors: ['files'] },
+  models: {}, enabled: true, public: true, description: '', highlights: [], order: 9, currency: 'usd',
+};
+
+function Editor({ id, plan, catalog, isNew, onSaved }: { id: string; plan: Plan; catalog: Catalog; isNew: boolean; onSaved: (id: string) => void }) {
+  const go = useGo();
+  const labels = useApi<Labels>('/intelligence');
   const [draft, setDraft] = useState<Plan>(plan);
+  const [handle, setHandle] = useState(isNew ? '' : id);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   useEffect(() => setDraft(plan), [plan]);
   const connectors = draft.features.connectors === '*' ? ['*'] : draft.features.connectors;
+  const switches = draft.features.intelligence_features ?? {};
+  const feature = (patch: Partial<Plan['features']>) => setDraft({ ...draft, features: { ...draft.features, ...patch } });
   const save = async () => {
-    const done = await notify<{ updated: number; failed: number }>(api(`/plans/${id}`, 'PUT', draft), `Saved ${draft.name}`);
-    if (done) onSaved();
+    const done = isNew
+      ? await notify(api('/plans', 'POST', { ...draft, id: handle }), `Created ${draft.name}`)
+      : await notify(api(`/plans/${id}`, 'PUT', draft), `Saved ${draft.name}`);
+    if (done) onSaved(handle);
   };
+  const remove = () => setConfirm({
+    title: 'Delete this plan?', label: 'Delete', danger: true, body: `${plan.name} leaves the catalog. Only a plan nobody uses can go.`,
+    run: async () => { await api(`/plans/${id}`, 'DELETE'); go('plans'); },
+  });
   return (
-    <div>
-      <Text fw={500} mb={2}>{plan.name} plan</Text>
-      <Text size="sm" c="dimmed" mb="md">A change is pushed to every organization on this plan, on every gateway.</Text>
-      <FormGrid>
-        <NumberInput label="Price per month ($)" min={0} value={draft.price} onChange={(v) => setDraft({ ...draft, price: Number(v) })} />
-        <NumberInput label="Cents per 1000 searches" min={0} value={draft.searches_per_1k_cents}
-          onChange={(v) => setDraft({ ...draft, searches_per_1k_cents: Number(v) })} />
-        {catalog.limits.map((l) => (
-          <NumberInput key={l} label={label(l)} min={0} value={draft.limits[l] ?? ''}
-            onChange={(v) => {
-              const limits = { ...draft.limits };
-              if (v === '') delete limits[l]; else limits[l] = Number(v);
-              setDraft({ ...draft, limits });
-            }} />
-        ))}
-        <Select label="Embedder" data={catalog.models.embedder} value={draft.models.embedder} onChange={(v) => v && setDraft({ ...draft, models: { ...draft.models, embedder: v } })} />
-        <Select label="Reranker" data={catalog.models.reranker} value={draft.models.reranker} onChange={(v) => v && setDraft({ ...draft, models: { ...draft.models, reranker: v } })} />
-        <TagsInput label="Connectors" description="Connector types, or * for all" value={connectors}
-          onChange={(v) => setDraft({ ...draft, features: { ...draft.features, connectors: v.includes('*') ? '*' : v } })} />
-        <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-          <Switch label="Intelligence" checked={draft.features.intelligence} onChange={(e) => setDraft({ ...draft, features: { ...draft.features, intelligence: e.currentTarget.checked } })} />
-          <Switch label="Memory" checked={draft.features.memory} onChange={(e) => setDraft({ ...draft, features: { ...draft.features, memory: e.currentTarget.checked } })} />
-        </div>
-      </FormGrid>
-      <div className="dialog-foot" style={{ marginTop: 16 }}>
-        <Button variant="default" onClick={() => setDraft(plan)}>Reset</Button>
-        <Button onClick={save}>Save</Button>
+    <Page title={isNew ? 'New plan' : plan.name} crumbs={[{ label: 'Plans', to: ['plans'] }, { label: isNew ? 'New plan' : plan.name }]}
+      description={isNew ? 'Its price, limits and features.' : 'A change reaches every organization on it.'}
+      actions={!isNew && <Button variant="default" color="red" leftSection={<Trash size={14} />} onClick={remove}>Delete</Button>}>
+      <div className="split-form">
+        <Section split title="Offer" description="What customers see when they compare.">
+          <FormGrid>
+            {isNew && <TextInput label="Handle" description="Lower case letters, digits and hyphens" value={handle}
+              error={handle && !HANDLE.test(handle) ? 'Not a valid handle' : undefined} onChange={(e) => setHandle(e.currentTarget.value)} />}
+            <TextInput label="Name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.currentTarget.value })} />
+            <NumberInput label="Price per month ($)" min={0} value={draft.price} onChange={(v) => setDraft({ ...draft, price: Number(v) })} />
+            <NumberInput label="Cents per 1000 searches" min={0} value={draft.searches_per_1k_cents}
+              onChange={(v) => setDraft({ ...draft, searches_per_1k_cents: Number(v) })} />
+            <NumberInput label="Order" description="Lower comes first" value={draft.order} onChange={(v) => setDraft({ ...draft, order: Number(v) })} />
+            <Textarea label="Description" maxLength={140} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.currentTarget.value })} />
+            <TagsInput label="Highlights" description="Up to 6, each under 60 characters" maxTags={6} value={draft.highlights}
+              onChange={(v) => setDraft({ ...draft, highlights: v.map((h) => h.slice(0, 60)) })} />
+            <Switch label="Enabled" description="Off: no new subscribers, current ones keep it" checked={draft.enabled}
+              onChange={(e) => setDraft({ ...draft, enabled: e.currentTarget.checked })} />
+            <Switch label="Public" description="Shown on the customers' plans page" checked={draft.public}
+              onChange={(e) => setDraft({ ...draft, public: e.currentTarget.checked })} />
+          </FormGrid>
+        </Section>
+        <Section split title="Limits" description="What each organization on it may use.">
+          <div className="limit-grid">
+            {catalog.limits.map((l) => (
+              <NumberInput key={l} label={label(l)} min={0} value={draft.limits[l] ?? ''}
+                onChange={(v) => {
+                  const limits = { ...draft.limits };
+                  if (v === '') delete limits[l]; else limits[l] = Number(v);
+                  setDraft({ ...draft, limits });
+                }} />
+            ))}
+          </div>
+        </Section>
+        <Section split title="Features" description="Intelligence, memory and the allowed connectors.">
+          <div style={{ display: 'grid', gap: 10 }}>
+            <Switch label="Intelligence" checked={draft.features.intelligence} onChange={(e) => feature({ intelligence: e.currentTarget.checked })} />
+            <Switch label="Memory" checked={draft.features.memory} onChange={(e) => feature({ memory: e.currentTarget.checked })} />
+            <TagsInput label="Connectors" description="Connector types, or * for all" value={connectors}
+              onChange={(v) => feature({ connectors: v.includes('*') ? '*' : v })} />
+            {draft.features.intelligence && Object.entries(labels.data?.labels ?? {}).map(([k, name]) => (
+              <Switch key={k} label={name} checked={switches[k] !== false}
+                onChange={(e) => feature({ intelligence_features: { ...switches, [k]: e.currentTarget.checked } })} />
+            ))}
+          </div>
+        </Section>
+        <Section split title="Models" description="Operators only. Customers never see these.">
+          <FormGrid>
+            <Select label="Embedder" data={catalog.models.embedder} value={draft.models.embedder ?? null} onChange={(v) => v && setDraft({ ...draft, models: { ...draft.models, embedder: v } })} />
+            <Select label="Reranker" data={catalog.models.reranker} value={draft.models.reranker ?? null} onChange={(v) => v && setDraft({ ...draft, models: { ...draft.models, reranker: v } })} />
+          </FormGrid>
+        </Section>
       </div>
-    </div>
+      <Group justify="flex-end" gap={8}>
+        <Button variant="default" onClick={() => (isNew ? go('plans') : setDraft(plan))}>{isNew ? 'Cancel' : 'Reset'}</Button>
+        <Button disabled={!draft.name.trim() || (isNew && !HANDLE.test(handle))} onClick={save}>{isNew ? 'Create plan' : 'Save'}</Button>
+      </Group>
+      <Confirm state={confirm} onClose={() => setConfirm(null)} />
+    </Page>
   );
 }
+
+interface Row { id: string; plan: Plan; subscribers: number }
 
 export default function Plans({ id }: { id?: string }) {
   const go = useGo();
   const view = useApi<Catalog>('/catalog');
-  const ids = Object.keys(view.data?.plans ?? {});
-  const current = id && ids.includes(id) ? id : ids[0];
-  const tabs = view.data && (
-    <Tabs value={current} onChange={(v) => v && go('plans', v)}>
-      <Tabs.List>
-        {Object.entries(view.data.plans).map(([key, plan]) => <Tabs.Tab key={key} value={key}>{plan.name}</Tabs.Tab>)}
-      </Tabs.List>
-    </Tabs>
-  );
+  const orgs = useApi<{ orgs: Org[] }>('/orgs');
+  const stripe = useApi<Stripe>('/billing/stripe');
+  if (view.error) return <Page title="Plans"><ErrorBlock error={view.error} /></Page>;
+  if (!view.data) return <Page title=""><Loading compact /></Page>;
+  const catalog = view.data;
+  if (id === 'new') return <Editor id="" plan={{ ...BLANK, models: { embedder: catalog.models.embedder[0], reranker: catalog.models.reranker[0] } }} catalog={catalog} isNew onSaved={(h) => go('plans', h)} />;
+  if (id && catalog.plans[id]) return <Editor key={id} id={id} plan={catalog.plans[id]} catalog={catalog} isNew={false} onSaved={view.refresh} />;
+  const used = (pid: string) => (orgs.data?.orgs ?? []).filter((o) => o.plan_id === pid).length;
+  const rows: Row[] = Object.entries(catalog.plans).map(([pid, plan]) => ({ id: pid, plan, subscribers: used(pid) }))
+    .sort((a, b) => a.plan.order - b.plan.order);
+  const flip = async (r: Row, field: 'enabled' | 'public', value: boolean) => {
+    if (await notify(api(`/plans/${r.id}`, 'PUT', { ...r.plan, [field]: value }), `${r.plan.name} ${field === 'enabled' ? (value ? 'enabled' : 'disabled') : value ? 'shown' : 'hidden'}`)) view.refresh();
+  };
+  const sync = async () => { if (await notify(api('/billing/stripe/sync', 'POST'), 'Plans synced with Stripe')) stripe.reload(); };
+  const synced = (r: Row) => {
+    if (r.plan.price === 0) return <Text size="sm" c="dimmed">Free</Text>;
+    return stripe.data?.plans?.[r.id]?.price ? <StatusBadge tone="success">Synced</StatusBadge> : <StatusBadge tone="neutral">Not synced</StatusBadge>;
+  };
+  const stop = (e: SyntheticEvent) => e.stopPropagation();
+  const columns: Column<Row>[] = [
+    { key: 'name', title: 'Plan', render: (r) => (<><Text size="sm" fw={600}>{r.plan.name}</Text><Text size="xs" c="dimmed" className="mono">{r.id}</Text></>) },
+    { key: 'price', title: 'Price', align: 'right', render: (r) => <span className="tabular">{r.plan.price ? `${money(r.plan.price)} / month` : 'Free'}</span> },
+    { key: 'enabled', title: 'Enabled', render: (r) => <span onClick={stop}><Switch aria-label={`Enable ${r.plan.name}`} checked={r.plan.enabled} onChange={(e) => flip(r, 'enabled', e.currentTarget.checked)} /></span> },
+    { key: 'public', title: 'Public', render: (r) => <span onClick={stop}><Switch aria-label={`Show ${r.plan.name}`} checked={r.plan.public} onChange={(e) => flip(r, 'public', e.currentTarget.checked)} /></span> },
+    { key: 'subscribers', title: 'Organizations', align: 'right', render: (r) => <span className="tabular">{orgs.data ? r.subscribers : '—'}</span> },
+    { key: 'stripe', title: 'Stripe', render: synced },
+  ];
   return (
-    <Page title="Plans" description="What each plan costs and allows." tabs={tabs}>
-      {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading compact /> : (
-        <Section key={current}>
-          <PlanCard id={current} plan={view.data.plans[current]} catalog={view.data} onSaved={view.refresh} />
-        </Section>
-      )}
+    <Page title="Plans" description="What each plan costs and allows."
+      actions={(
+        <>
+          <Button variant="default" leftSection={<RefreshCw size={14} />} onClick={sync}>Sync with Stripe</Button>
+          <Button leftSection={<Plus size={14} />} onClick={() => go('plans', 'new')}>New plan</Button>
+        </>
+      )}>
+      <Section><DataTable label="Plans" columns={columns} rows={rows} rowKey={(r) => r.id} onRowClick={(r) => go('plans', r.id)} /></Section>
     </Page>
   );
 }

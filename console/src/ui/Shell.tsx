@@ -109,7 +109,7 @@ export function MobileMenu(props: Omit<NavProps, 'wide'>) {
 
 export function Brand() {
   return (
-    <a className="brand" href={routeHref('overview')} aria-label="Context Gateway home">
+    <a className="brand" href={routeHref('overview')} aria-label="Context Gateway Control home">
       <Logo size={24} />
     </a>
   );

@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Group, Select, Text } from '@mantine/core';
+import { Button, Group, Select, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useApi } from '../api';
 import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Summary, TimeAgo, useGo, useListing } from '../ui';
@@ -48,8 +48,8 @@ export function Accounts({ tenant }: { tenant?: string }) {
   if (view.error) return <ErrorBlock error={view.error} />;
   if (!view.data) return <Loading compact />;
   if (!view.data.configured) {
-    return <EmptyBlock art="users" title="No identity provider is connected"
-      description="Connect ThunderID to list accounts." />;
+    return <EmptyBlock art="users" title="Identity not connected" description="Set the ThunderID client first."
+      action={<Button variant="default" component="a" href="https://github.com/context2/contextgw-cp#identity" target="_blank" rel="noreferrer">Read setup guide</Button>} />;
   }
   return (
     <>
@@ -61,7 +61,8 @@ export function Accounts({ tenant }: { tenant?: string }) {
         ]} />
       )}
       <ListShell state={{ loading: false, count: view.data.users.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
-        placeholder="Search accounts" empty={{ art: 'users', title: 'No accounts yet', description: 'Accounts appear once people are added in the identity provider.' }}
+        placeholder="Search accounts" empty={{ art: 'users', title: 'No accounts yet', description: 'Accounts appear after sign-up.',
+          action: <Button variant="default" component="a" href="/signup" target="_blank">Open sign-up page</Button> }}
         toolbar={(
           <>
             {!tenant && <Select aria-label="Tenant" w={190} value={owner} onChange={(v) => v && setOwner(v)}

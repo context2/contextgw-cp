@@ -100,7 +100,8 @@ export default function AuditLog() {
       )}>
       <ListShell state={{ loading: records.loading && !records.data, error: records.error, count: Math.max(all.length, 1), filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search who, action, subject"
-        empty={{ art: 'audit', title: 'No events', description: 'Every change made here is recorded.' }}
+        empty={{ art: 'audit', title: 'No events yet', description: 'Every change here is recorded.',
+          action: <Button variant="default" onClick={() => { setRange('all'); setAnchor(new Date()); setSlot(null); }}>Show all time</Button> }}
         toolbar={(
           <>
             <Select value={range} onChange={(v) => { if (v) { setRange(v); setAnchor(new Date()); setSlot(null); } }} aria-label="Time range" w={150} data={RANGES} />

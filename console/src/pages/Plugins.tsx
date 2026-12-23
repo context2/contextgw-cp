@@ -153,7 +153,8 @@ function Modules({ gateway }: { gateway: string }) {
       ]} />
       {d.install_enabled === false && <Alert color="gray" variant="light">Installing is turned off on this gateway, so modules can only be removed or updated.</Alert>}
       <ListShell state={{ loading: false, count: extras.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
-        placeholder="Search modules" empty={{ art: 'marketplace', title: 'No modules', description: 'The gateway reports no modules.' }}
+        placeholder="Search modules" empty={{ art: 'marketplace', title: 'No modules yet', description: 'The gateway reports no modules.',
+          action: <Button variant="default" leftSection={<RefreshCw size={14} />} onClick={view.reload}>Refresh</Button> }}
         toolbar={<Select aria-label="Show" w={190} value={filter} data={FILTERS} onChange={(v) => v && setFilter(v)} />}>
         <div className="mlist">
           {list.filtered.map((m) => (
@@ -180,7 +181,8 @@ export default function Plugins({ id }: { id?: string }) {
       )}>
       {gateways.error ? <ErrorBlock error={gateways.error} />
         : !gateways.data ? <Loading compact />
-          : !current ? <EmptyBlock art="marketplace" title="No gateways yet" description="Register a gateway to see modules." />
+          : !current ? <EmptyBlock art="marketplace" title="No gateways yet" description="Register a gateway first."
+            action={<Button onClick={() => go('gateways', 'new')}>Register gateway</Button>} />
             : <Modules key={current} gateway={current} />}
     </Page>
   );
