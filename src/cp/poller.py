@@ -20,7 +20,10 @@ def abilities(manifest: dict) -> dict:
     return {"adapter": manifest.get("adapter", 1),
             "limits": sorted(limits) if isinstance(limits, dict | list) else list(ADAPTER1_LIMITS),
             "plan_keys": manifest.get("plan_keys"), "module_jobs": bool(manifest.get("module_jobs")),
-            "tenants": bool(manifest.get("tenants")), "agents": bool(manifest.get("agents"))}
+            "tenants": bool(manifest.get("tenants")), "agents": bool(manifest.get("agents")),
+            **{k: bool(manifest.get(k)) for k in ("people", "org_billing", "agents_registered", "intelligence")},
+            "intelligence_features": list(manifest.get("intelligence_features") or []),
+            "counters": list(manifest.get("counters") or [])}
 
 
 def poll_once(
