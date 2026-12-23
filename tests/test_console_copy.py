@@ -114,3 +114,11 @@ def test_customer_mails_carry_no_jargon():
     shown = [next(w for w in group if w) for group in words if any(group)]
     assert len(shown) >= 30
     assert [s for s in shown if JARGON.search(s.replace("Context Gateway", ""))] == []
+
+
+def test_pickers_offer_organizations_never_tenants():
+    shown = {p.relative_to(ROOT).as_posix(): p.read_text() for p in SOURCES}
+    assert "label: 'A tenant'" not in shown["pages/Models.tsx"]  # a rollout names organizations, a plan or a gateway
+    assert "data={orgOptions(" in shown["pages/Intelligence.tsx"] and "org: orgOptions(" in shown["pages/Models.tsx"]
+    tenant_choices = re.compile(r"o\.tenant\)\)\]\.map\(\(value\) => \(\{ value, label: value \}\)\)")
+    assert [name for name, text in shown.items() if tenant_choices.search(text)] == []
