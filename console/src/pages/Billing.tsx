@@ -38,7 +38,7 @@ function Tenant({ id }: { id: string }) {
             { label: 'Status', info: 'A suspended tenant is not invoiced.', value: statusOf(row.status) },
             { label: 'Organizations', info: 'Its organizations; their usage is billed here.', value: row.orgs },
             { label: 'Contact', info: 'Where the invoice goes.', value: row.email ?? 'No billing contact' },
-            { label: 'Total', info: 'Plan price plus priced usage for the month.', value: row.total ? money(row.total) : `${money(0)}, Free` },
+            { label: 'Total', info: 'Plan price plus priced usage for the month.', value: money(row.total) },
           ]} />
           <Section title="Invoice lines"><DataTable label="Invoice lines" columns={lines} rows={row.lines} rowKey={(l) => l.description} /></Section>
           <Section title="Usage"><DataTable label="Usage" columns={counts} rows={usage.map(([key, label]) => ({ key, label, n: row.usage[key] ?? 0 }))} rowKey={(u) => u.key} /></Section>

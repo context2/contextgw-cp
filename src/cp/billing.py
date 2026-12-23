@@ -307,7 +307,7 @@ class Billing:
         if pid not in self.plans or not self.offered(pid):
             raise HTTPException(400, "this plan is not offered")
         if self.plans[pid]["price"] <= 0:
-            raise HTTPException(400, "the Free plan needs no payment")
+            raise HTTPException(400, f"the {self.plans[pid]['name']} plan needs no payment")
         if self.live(record):
             raise HTTPException(409, "this organization already pays for a plan: change it instead")
         s = self.stripe()

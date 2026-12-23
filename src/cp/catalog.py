@@ -2,21 +2,21 @@
 """What the control plane offers: plans, the models an organization may use and the plugins a gateway may carry."""
 
 PLANS = {
-    "free": {"name": "Free", "price": 0, "searches_per_1k_cents": 0,
+    "free": {"name": "Basic", "price": 0, "searches_per_1k_cents": 0,
              "limits": {"orgs": 3, "spaces": 1, "tokens": 3, "documents": 200, "requests_per_minute": 30,
                         "searches_per_day": 200, "context_tokens_per_day": 50000, "intelligence_calls_per_day": 0},
              "features": {"intelligence": False, "memory": True, "connectors": ["files"]},
              "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"},
              "enabled": True, "public": True, "order": 0, "currency": "usd", "description": "Try it on your own.",
              "highlights": ["1 space", "200 documents", "200 searches a day"]},
-    "basic": {"name": "Basic", "price": 49, "searches_per_1k_cents": 0,
+    "basic": {"name": "Standard", "price": 49, "searches_per_1k_cents": 0,
               "limits": {"orgs": 3, "spaces": 3, "tokens": 10, "documents": 2000, "requests_per_minute": 60,
                          "searches_per_day": 2000, "context_tokens_per_day": 500000, "intelligence_calls_per_day": 0},
               "features": {"intelligence": False, "memory": True, "connectors": ["files"]},
               "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"},
               "enabled": True, "public": True, "order": 1, "currency": "usd", "description": "For small teams.",
               "highlights": ["3 spaces", "2,000 documents", "2,000 searches a day"]},
-    "pro": {"name": "Pro", "price": 399, "searches_per_1k_cents": 20,
+    "pro": {"name": "Ultimate", "price": 399, "searches_per_1k_cents": 20,
             "limits": {"orgs": 3, "spaces": 50, "tokens": 200, "documents": 100000, "requests_per_minute": 600,
                        "searches_per_day": 100000, "context_tokens_per_day": 20000000,
                        "intelligence_calls_per_day": 5000},
@@ -25,6 +25,8 @@ PLANS = {
             "enabled": True, "public": True, "order": 2, "currency": "usd", "description": "For teams in production.",
             "highlights": ["50 spaces", "100,000 searches a day", "Intelligence"]},
 }
+# Default names before 0.6: a stored plan still named so gets the new default once, at start
+OLD_NAMES = {"free": "Free", "basic": "Basic", "pro": "Pro"}
 # Plan fields added in 0.5: a stored plan gains them at start
 FIELDS = ("enabled", "public", "order", "description", "highlights", "currency")
 

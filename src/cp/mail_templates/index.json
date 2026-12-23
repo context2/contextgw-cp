@@ -112,7 +112,7 @@
       "pay_url": "https://invoice.stripe.com/i/acct_demo/test_invoice",
       "lines": [
         {
-          "description": "Pro plan",
+          "description": "Ultimate plan",
           "detail": "December 2026",
           "amount": "$399.00"
         },
@@ -177,8 +177,8 @@
     "preheader": "The change starts {{ effective }}.",
     "sample": {
       "tenant_name": "Acme Corp",
-      "plan": "Pro",
-      "old_plan": "Basic",
+      "plan": "Ultimate",
+      "old_plan": "Standard",
       "price": "$399 a month",
       "effective": "now",
       "plans_url": "https://console.cxt2.xyz/billing",
@@ -216,7 +216,7 @@
       "used": "80,000",
       "limit": "100,000",
       "org_name": "Acme Corp",
-      "plan": "Pro",
+      "plan": "Ultimate",
       "resets": "00:00 UTC",
       "plans_url": "https://console.cxt2.xyz/billing"
     }
@@ -230,7 +230,7 @@
       "percent": "100",
       "limit": "100,000",
       "org_name": "Acme Corp",
-      "plan": "Pro",
+      "plan": "Ultimate",
       "resets": "00:00 UTC",
       "plans_url": "https://console.cxt2.xyz/billing"
     }

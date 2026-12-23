@@ -25,7 +25,7 @@ export default function Overview() {
         : <OrgTable orgs={account.orgs} />}
       {owned.length > 0 && (
         <Panel title="Billing" aside={account.billing.enabled && <ActionButton variant="default" onClick={() => notify(openBilling('/account'), 'Opening billing')}>Manage billing</ActionButton>}>
-          {paid.length === 0 ? <Text size="sm" c="dimmed">Every organization is on the Free plan.</Text> : paid.map((o) => (
+          {paid.length === 0 ? <Text size="sm" c="dimmed">No organization is on a paid plan.</Text> : paid.map((o) => (
             <Group key={o.key} justify="space-between" py={4}>
               <Text size="sm">{o.name} · {o.plan.name} · {price(o.plan.price, o.plan.currency)}</Text>
               <Group gap={8}><BillingStatus org={o} /><Text size="xs" c="dimmed">{o.billing.renews_at ? `Renews ${date(o.billing.renews_at)}` : ''}</Text></Group>

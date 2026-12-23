@@ -12,7 +12,7 @@ export const useAccount = () => useContext(AccountContext)!;
 
 export const money = (cents: number, currency = 'usd') =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency: currency.toUpperCase(), maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
-export const price = (cents: number, currency = 'usd') => (cents ? `${money(cents, currency)} / month` : 'Free');
+export const price = (cents: number, currency = 'usd') => (cents ? `${money(cents, currency)} / month` : 'No charge');
 export const date = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 export const count = (n?: number | null) => (n === null || n === undefined ? '—' : n.toLocaleString());
 

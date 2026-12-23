@@ -13,7 +13,7 @@ from tests.conftest import ISSUER, SECRET
 
 @pytest.fixture
 def three(registered, fake, store, settings):
-    """A control plane whose gateway is at adapter 3, with one tenant on Pro and a Free child."""
+    """A control plane whose gateway is at adapter 3, with one tenant on Ultimate and a Basic child."""
     fake.adapter = 3
     make = lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client)  # noqa: E731
     poller.poll_once(store, make)

@@ -6,7 +6,7 @@ import { Logo } from '../ui/Logo';
 import { notice } from '../ui/notices';
 import { HANDLE } from './shared';
 
-// The public sign-up page: a Basic organization and its first admin token, with no operator sign-in
+// The public sign-up page: an organization on the default plan and its first admin token, with no operator sign-in
 export default function Signup() {
   const [form, setForm] = useState({ tenant_id: '', name: '', email: '' });
   const [busy, setBusy] = useState(false);
@@ -38,7 +38,7 @@ export default function Signup() {
             </Stack>
           ) : (
             <Stack gap="md">
-              <div><Text fw={500}>Create your account</Text><Text size="sm" c="dimmed">You get a Basic organization and a first admin token.</Text></div>
+              <div><Text fw={500}>Create your account</Text><Text size="sm" c="dimmed">You get an organization and a first admin token.</Text></div>
               <TextInput label="Organization handle" description="Lower case letters, digits and hyphens" value={form.tenant_id}
                 error={form.tenant_id && !HANDLE.test(form.tenant_id) ? 'Not a valid handle' : undefined}
                 onChange={(e) => setForm({ ...form, tenant_id: e.currentTarget.value })} data-autofocus />

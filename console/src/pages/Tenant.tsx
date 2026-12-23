@@ -57,7 +57,7 @@ export default function Tenant({ id }: { id?: string }) {
             { label: 'Organizations', info: 'The tenant’s organizations, including itself, against its plan’s limit.',
               value: <Gauge used={rows.length} cap={tenant?.orgs_cap} of /> },
             { label: 'This month', info: 'Searches this month, its organizations included.', value: num(tenant?.usage_month.searches) },
-            { label: 'Monthly price', info: 'What the plan adds to the month’s invoice.', value: !bill ? '—' : bill.total ? money(bill.total) : 'Free' },
+            { label: 'Monthly price', info: 'What the plan adds to the month’s invoice.', value: !bill ? '—' : bill.total ? money(bill.total) : money(0) },
             { label: 'Agents', info: 'Agents tied to this tenant, from both sources.', value: agentCount },
           ]} perRow={3} />
           <Section title="Organizations"><DataTable label="Organizations" columns={columns} rows={rows} listing={list} rowKey={(o) => key(o)} onRowClick={(o) => go('organization', `${id}/${o.org_id}`)} /></Section>
@@ -72,7 +72,7 @@ export default function Tenant({ id }: { id?: string }) {
                 ]} />
                 <Text size="sm" mt="sm" c="dimmed">
                   {bill.invoice ? (bill.invoice.url ? <Anchor href={bill.invoice.url} target="_blank" rel="noreferrer">Open the invoice</Anchor> : bill.invoice.id)
-                    : bill.total ? 'Not invoiced yet.' : 'Free: nothing to invoice.'}
+                    : bill.total ? 'Not invoiced yet.' : 'Nothing to invoice.'}
                 </Text>
               </>
             )}

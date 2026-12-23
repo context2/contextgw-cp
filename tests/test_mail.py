@@ -288,7 +288,7 @@ def test_a_plan_change_mails_what_changed(mcp, mailer, recorder):
     tenant(mcp, plan="basic")
     mcp.patch("/api/orgs/eu-1:acme", json={"plan_id": "pro"})
     mailer.drain()
-    assert recorder.subjects() == ["Acme is now on the Pro plan"]
+    assert recorder.subjects() == ["Acme is now on the Ultimate plan"]
     assert "Spaces: <b" in recorder.html() and "was 3" in recorder.html() and "$399 a month" in recorder.html()
 
 

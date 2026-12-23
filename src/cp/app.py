@@ -32,6 +32,7 @@ from cp.catalog import (
     LIMIT_NAMES,
     LIMITS,
     MODELS,
+    OLD_NAMES,
     PLANS,
 )
 from cp.core import Core
@@ -227,7 +228,12 @@ def build_app(
             plan.setdefault(name, copy.deepcopy(PLANS.get(pid, PLANS[DEFAULT_PLAN]).get(name)) if pid in PLANS
                             else {"enabled": True, "public": True, "order": 9, "currency": "usd", "description": "",
                                   "highlights": []}[name])
-    store.data["catalog"] = {"plans": sorted({*held["plans"], *PLANS}), "limits": list(LIMITS), "fields": list(FIELDS)}
+    if not held.get("renamed"):  # the 0.6 plan names; a name an operator chose stays
+        for pid, old in OLD_NAMES.items():
+            if pid in plans and plans[pid].get("name") == old:
+                plans[pid]["name"] = PLANS[pid]["name"]
+    store.data["catalog"] = {"plans": sorted({*held["plans"], *PLANS}), "limits": list(LIMITS), "fields": list(FIELDS),
+                             "renamed": True}
     store.save()
     adopt_plan = settings.adopt_plan if settings.adopt_plan in plans else DEFAULT_PLAN
     signup_plan = settings.signup_plan if settings.signup_plan in plans else DEFAULT_PLAN
@@ -871,7 +877,7 @@ def build_app(
         return {"tenants": rows, "incomplete": incomplete}
 
     def plan_mix(records: list[dict]) -> str:
-        """How many organizations are on each plan, cheapest first, as in "Free 2 · Pro 1"."""
+        """How many organizations are on each plan, cheapest first, as in "Basic 2 · Ultimate 1"."""
         count: dict[str, int] = {}
         for r in records:
             count[r["plan_id"]] = count.get(r["plan_id"], 0) + 1

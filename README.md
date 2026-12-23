@@ -35,12 +35,20 @@ In a cluster it is one service of the [SaaS chart](https://github.com/context2/c
 ## What it does
 
 - **Gateways.** Register a gateway, connect it (turns managed mode on), watch its health and version.
-- **Tenants and organizations.** Every person who signs in to a gateway is a tenant: the poller adopts it, and its organizations, on the Free plan. Create customers here too; change plan, limits and status; mint a first admin token; delete.
+- **Tenants and organizations.** Every person who signs in to a gateway is a tenant: the poller adopts it and puts its organizations on the Basic plan. Create customers here too; change plan, limits and status; mint a first admin token; delete.
 - **Plans and models.** Edit a plan's price, limits and features, and roll an embedder or reranker out to an organization, a tenant, a plan, a gateway or everything. Customers never see the models.
+
+  | Plan id | Name | Price |
+  |---|---|---|
+  | `free` | Basic | $0 |
+  | `basic` | Standard | $49 a month |
+  | `pro` | Ultimate | $399 a month |
+
+  The ids stay as they are; a state saved before keeps any name an operator chose.
 - **Plugins.** Each gateway's own module list, installed, updated and removed from here only; a gateway that runs module jobs installs in the background.
 - **Accounts and agents.** The people and agents in ThunderID, tied to the tenant they own or the organization whose handle is their unit.
 - **Usage and billing.** A poller keeps each gateway's daily counts, and a tenant's page shows its invoice; with Stripe set, invoices are made once per tenant and month.
-- **Sign-up.** An optional page that makes a Free tenant and its first token.
+- **Sign-up.** An optional page that makes a tenant, its organization on the Basic plan, and its first token.
 - **Mail.** Invoices, plan and usage notices, suspensions, token notices and welcome mail go out over Resend, in 15 plain templates with a plain-text twin. The Mail page previews each one and sends a test.
 - **Audit.** Every change names the operator who made it.
 
@@ -59,8 +67,8 @@ In a cluster it is one service of the [SaaS chart](https://github.com/context2/c
 | `CP_ISSUER` | The `iss` of the tokens signed for gateways; a gateway's `control.issuer` must match it (default `control.cxt2.xyz`) |
 | `CP_POLL_SECONDS` | Seconds between usage and health pulls (default 60) |
 | `CP_SIGNUP_GATEWAY` | A registered gateway id; setting it opens `/signup` |
-| `CP_SIGNUP_PLAN` | The plan a tenant made on `/signup` starts on (default `free`) |
-| `CP_ADOPT_PLAN` | The plan a tenant that signed in to a gateway gets when the control plane adopts it (default `free`) |
+| `CP_SIGNUP_PLAN` | The plan a tenant made on `/signup` starts on (default `free`, the Basic plan) |
+| `CP_ADOPT_PLAN` | The plan a tenant that signed in to a gateway gets when the control plane adopts it (default `free`, the Basic plan) |
 | `CP_STRIPE_KEY` | A Stripe secret key; turns invoice creation on |
 | `CP_IDP_URL`, `CP_IDP_CLIENT_ID`, `CP_IDP_CLIENT_SECRET` | ThunderID, for the accounts and agents: a client with the `system` scope |
 | `CP_RESEND_API_KEY` | A Resend API key. Mail is off until it is set |

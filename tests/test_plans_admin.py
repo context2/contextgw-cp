@@ -70,6 +70,26 @@ def test_an_older_state_gains_the_new_plan_fields_and_keeps_its_edits(tmp_path, 
         assert plans["pro"]["description"] == "For teams in production."
 
 
+def test_the_free_plan_is_shown_as_basic(registered):
+    plans = registered.get("/api/catalog").json()["plans"]
+    assert [plans[p]["name"] for p in ("free", "basic", "pro")] == ["Basic", "Standard", "Ultimate"]
+    assert registered.get("/api/intelligence").json()["plans"]["free"]["name"] == "Basic"
+
+
+def test_old_default_names_are_renamed_once_and_custom_names_stay(tmp_path, settings):
+    old = Store(tmp_path / "cp.json")
+    names = {"free": "Free", "basic": "Team", "pro": "Pro"}
+    old.data["plans"] = {pid: {**p, "name": names[pid]} for pid, p in PLANS.items()}
+    old.data["catalog"] = {"plans": ["free", "basic", "pro"], "limits": list(PLANS["pro"]["limits"])}
+    old.save()
+    with TestClient(build_app(Store(tmp_path / "cp.json"), settings=settings), headers=CONSOLE) as cp:
+        plans = cp.get("/api/catalog").json()["plans"]
+        assert [plans[p]["name"] for p in ("free", "basic", "pro")] == ["Basic", "Team", "Ultimate"]
+        cp.put("/api/plans/pro", json={**plans["pro"], "name": "Pro"})
+    with TestClient(build_app(Store(tmp_path / "cp.json"), settings=settings), headers=CONSOLE) as cp:
+        assert cp.get("/api/catalog").json()["plans"]["pro"]["name"] == "Pro"  # chosen after the rename: kept
+
+
 def test_a_subscribed_plan_follows_its_subscription_unless_forced(registered):
     tenant(registered)
     registered.app.state.subscribed = lambda key: key == "eu-1:acme"

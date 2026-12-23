@@ -53,11 +53,11 @@ def test_a_tenant_made_at_sign_in_is_adopted_with_its_children_and_only_plan_and
     poll(store, settings, app)
     tenants = app.get("/api/tenants").json()["tenants"]
     assert [(t["tenant_id"], t["origin"], t["plan_name"], t["email"], t["orgs"], t["orgs_cap"]) for t in tenants] \
-        == [(TOP, "gateway", "Free", "ada@example.com", 2, 3)]
+        == [(TOP, "gateway", "Basic", "ada@example.com", 2, 3)]
     assert {o for o, _ in fake.puts} == {TOP, "ada-research"}
     assert all(set(body) == {"status", "plan"} for _, body in fake.puts)
     assert fake.orgs[TOP]["plan"]["id"] == "free" and fake.orgs[TOP]["plan"]["limits"]["orgs"] == 3
-    assert fake.orgs[TOP]["plan"]["name"] == "Free"
+    assert fake.orgs[TOP]["plan"]["name"] == "Basic"
     child = app.get("/api/orgs/eu-1:ada-research").json()
     assert child["plan_id"] == "free" and child["parent"] == TOP and child["origin"] == "gateway"
     app.app.state.mailer.drain()
@@ -128,7 +128,7 @@ def test_an_adopted_tenant_is_billed_with_its_children_and_a_free_one_is_zero(ap
                                                          "counts": {"searches": 1000}}
     billed = app.get("/api/billing").json()["invoices"]
     assert [(r["tenant_id"], r["plan"], r["total"], r["usage"]["searches"], r["origin"], r["orgs"]) for r in billed] \
-        == [(TOP, "Free", 0, 2000, "gateway", 2)]
+        == [(TOP, "Basic", 0, 2000, "gateway", 2)]
     app.patch(f"/api/orgs/eu-1:{TOP}", json={"plan_id": "pro"})
     pro = app.get("/api/billing").json()["invoices"][0]
     assert pro["total"] == 399 + 0.4 and pro["email"] == "ada@example.com"
@@ -150,7 +150,7 @@ def test_an_organization_past_the_plan_limit_is_refused(app):
     for n in (1, 2):
         assert app.post("/api/orgs", json={"org_id": f"acme-{n}", "name": "x", "tenant": "acme"}).status_code == 201
     third = app.post("/api/orgs", json={"org_id": "acme-3", "name": "x", "tenant": "acme"})
-    assert third.status_code == 409 and third.json()["detail"] == "the Free plan allows 3 organizations"
+    assert third.status_code == 409 and third.json()["detail"] == "the Basic plan allows 3 organizations"
     listed = app.get("/api/tenants").json()["tenants"][0]
     assert (listed["orgs"], listed["orgs_cap"]) == (3, 3)
 
@@ -210,7 +210,7 @@ def test_new_child_is_free(app, fake, store, settings):
     child = app.get("/api/orgs/eu-1:ada-research").json()
     assert child["plan_id"] == "free" and child["plan"]["limits"]["spaces"] == 1
     assert fake.orgs["ada-research"]["plan"]["id"] == "free"
-    assert app.get("/api/tenants").json()["tenants"][0]["plans"] == "Free 1 · Pro 1"
+    assert app.get("/api/tenants").json()["tenants"][0]["plans"] == "Basic 1 · Ultimate 1"
 
 
 def test_invite_mail_once(app, fake, store, settings, recorder):
@@ -234,7 +234,8 @@ def test_billing_rows_per_org(app, fake, store, settings):
     store.data["orgs"]["eu-1:ada-research"]["plan_id"] = "basic"
     rows = {r["key"]: r for r in app.get("/api/billing").json()["orgs"]}
     assert set(rows) == {f"eu-1:{TOP}", "eu-1:ada-research"}
-    assert rows["eu-1:ada-research"]["billing"]["status"] == "active" and rows["eu-1:ada-research"]["plan"] == "Basic"
+    research = rows["eu-1:ada-research"]
+    assert research["billing"]["status"] == "active" and research["plan"] == "Standard"
     assert rows[f"eu-1:{TOP}"]["billing"]["status"] == "none" and rows[f"eu-1:{TOP}"]["main"] is True
 
 

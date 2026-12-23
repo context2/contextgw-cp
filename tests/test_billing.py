@@ -19,7 +19,8 @@ def test_sync_makes_one_product_and_price_per_paid_plan(world):
     pro = next(p for p in world.stripe.prices.values() if p["metadata"]["plan"] == "pro")
     assert pro["unit_amount"] == 39900 and pro["lookup_key"] == "cx-control.test-pro-39900-usd-month"
     product = world.stripe.products[pro["product"]]
-    assert product["metadata"] == {"cp": "control.test", "plan": "pro"} and product["name"] == "Context Gateway Pro"
+    assert product["metadata"] == {"cp": "control.test", "plan": "pro"}
+    assert product["name"] == "Context Gateway Ultimate"
     assert out["portal_config"].startswith("bpc_")
     assert "sk_test" not in str(out) and "whsec" not in str(out)
 
@@ -40,7 +41,16 @@ def test_a_price_change_makes_a_new_price_and_keeps_the_old(world):
     admin.post("/api/billing/stripe/sync")
     new = world.store.data["stripe"]["test"]["plans"]["pro"]["price"]
     assert new != old and world.stripe.prices[old]["active"] and world.stripe.prices[new]["unit_amount"] == 49900
-    assert world.store.data["stripe"]["test"]["prices"][old] == "pro"  # its subscribers still map to Pro
+    assert world.store.data["stripe"]["test"]["prices"][old] == "pro"  # its subscribers still map to Ultimate
+
+
+def test_a_renamed_plan_renames_its_product(world):
+    admin = world.client("admin")
+    admin.post("/api/billing/stripe/sync")
+    product = world.store.data["stripe"]["test"]["plans"]["pro"]["product"]
+    world.store.data["plans"]["pro"]["name"] = "Enterprise"
+    admin.post("/api/billing/stripe/sync")
+    assert world.stripe.products[product]["name"] == "Context Gateway Enterprise" and len(world.stripe.products) == 2
 
 
 def test_a_disabled_plan_stays_in_stripe_but_leaves_the_portal(world):
