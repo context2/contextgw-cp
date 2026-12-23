@@ -217,18 +217,20 @@ def test_an_invoice_is_created_once_per_tenant_and_month(store, fake, settings):
         month = time.strftime("%Y-%m")
         store.data["usage"]["eu-1|acme|x"] = {"gateway": "eu-1", "org": "acme", "day": f"{month}-01",
                                               "counts": {"searches": 5000}}
-        made = cp.post("/api/billing/acme/invoice")
+        made = cp.post("/api/orgs/eu-1:acme/invoice")
         assert made.status_code == 201 and made.json()["url"] == "https://pay.test/in_1"
         items = [c for c in calls if c[0] == "/v1/invoiceitems"]
         assert "amount=39900" in items[0][1] and "amount=100" in items[1][1]  # $399 plan, 5000 searches at 20 cents
         assert {c[2] for c in calls if c[0] == "/v1/invoiceitems"} == {f"item-acme-{month}-0", f"item-acme-{month}-1"}
-        assert cp.post("/api/billing/acme/invoice").status_code == 409
+        assert cp.post("/api/orgs/eu-1:acme/invoice").status_code == 409
         assert cp.get("/api/billing").json()["invoices"][0]["invoice"]["id"] == "in_1"
 
 
 def test_an_invoice_needs_stripe(registered):
     tenant(registered)
-    assert registered.post("/api/billing/acme/invoice").status_code == 503
+    assert registered.post("/api/orgs/eu-1:acme/invoice").status_code == 503
+    registered.post("/api/orgs", json={"org_id": "acme-eu", "name": "Acme EU", "tenant": "acme"})
+    assert registered.post("/api/orgs/eu-1:acme-eu/invoice").status_code == 409  # billed on its main organization
 
 
 def test_sign_up_creates_a_free_tenant_and_a_first_token(registered, fake):

@@ -357,7 +357,7 @@ def test_an_invoice_mail_carries_the_pay_link(store, settings, mailer, recorder)
     with TestClient(build_app(store, settings=settings, mailer=mailer)) as cp:
         cp.post("/api/gateways", json=GATEWAY)
         tenant(cp)
-        assert cp.post("/api/billing/acme/invoice").status_code == 201
+        assert cp.post("/api/orgs/eu-1:acme/invoice").status_code == 201
     mailer.drain()
     assert recorder.subjects() == ["Invoice in_1 from Context Gateway"]
     assert "https://pay.test/in_1" in recorder.html() and "$399.00" in recorder.html()
