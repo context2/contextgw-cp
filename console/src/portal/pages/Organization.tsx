@@ -117,7 +117,7 @@ export default function Organization({ id }: { id?: string }) {
           </Section>
         )}
         {tab === 'billing' && owner && (
-          <Section title="Invoices" description="Every payment for this organization, newest first."
+          <Section title="Invoices" description="Every payment made for this organization."
             actions={account.billing.enabled && (
               <ActionButton variant="default"
                 onClick={() => notify(openBilling(`/account/orgs/${data.key}?tab=billing`), 'Opening billing')}>
