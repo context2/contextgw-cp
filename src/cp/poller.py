@@ -24,6 +24,9 @@ def poll_once(
         try:
             g = gateway(gid)
             manifest = g.call("GET", "/manifest")
+            if not manifest["connected"] and (join := store.data["gateways"][gid].get("connect")):
+                g.call("POST", "/connect", join)  # a gateway this deployment registered joins on its own
+                manifest = g.call("GET", "/manifest")
             health = {"up": True, "connected": manifest["connected"], "version": manifest["version"], "at": now}
             if manifest["connected"]:
                 for row in g.call("GET", "/usage", query={"since": since})["usage"]:
