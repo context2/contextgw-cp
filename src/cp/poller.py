@@ -6,10 +6,21 @@ import threading
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+from cp.catalog import ADAPTER1_LIMITS
 from cp.gateway import Gateway, GatewayError
 from cp.store import Store
 
 LOOKBACK_DAYS = 3  # re-read recent days: a replica's count for a day only ever grows
+Adopt = Callable[[str, list[dict]], None]
+
+
+def abilities(manifest: dict) -> dict:
+    """What a gateway's manifest says it can do, as the control plane keeps it in its health record."""
+    limits = manifest.get("limits")
+    return {"adapter": manifest.get("adapter", 1),
+            "limits": sorted(limits) if isinstance(limits, dict | list) else list(ADAPTER1_LIMITS),
+            "plan_keys": manifest.get("plan_keys"), "module_jobs": bool(manifest.get("module_jobs")),
+            "tenants": bool(manifest.get("tenants")), "agents": bool(manifest.get("agents"))}
 
 
 def poll_once(
@@ -17,6 +28,7 @@ def poll_once(
     gateway: Callable[[str], Gateway],
     only: list[str] | None = None,
     after: Callable[[], None] | None = None,
+    adopt: Adopt | None = None,
 ) -> None:
     since = (datetime.now(UTC) - timedelta(days=LOOKBACK_DAYS)).strftime("%Y-%m-%d")
     for gid in only or list(store.data["gateways"]):
@@ -27,10 +39,16 @@ def poll_once(
             if not manifest["connected"] and (join := store.data["gateways"][gid].get("connect")):
                 g.call("POST", "/connect", join)  # a gateway this deployment registered joins on its own
                 manifest = g.call("GET", "/manifest")
-            health = {"up": True, "connected": manifest["connected"], "version": manifest["version"], "at": now}
+            health = {"up": True, "connected": manifest["connected"], "version": manifest["version"], "at": now,
+                      **abilities(manifest)}
             if manifest["connected"]:
                 for row in g.call("GET", "/usage", query={"since": since})["usage"]:
                     store.data["usage"][f"{gid}|{row['org']}|{row['day']}"] = {"gateway": gid, **row}
+                if adopt and manifest.get("tenants"):
+                    try:  # a failed adoption never costs the usage already read
+                        adopt(gid, g.call("GET", "/tenants")["tenants"])
+                    except (GatewayError, KeyError, TypeError, ValueError) as e:
+                        health["adopt_error"] = str(e)
         except (GatewayError, ValueError) as e:
             health = {"up": False, "connected": False, "error": str(e), "at": now}
         store.data["health"][gid] = health
@@ -40,14 +58,15 @@ def poll_once(
 
 
 def start(
-    store: Store, gateway: Callable[[str], Gateway], every: int, after: Callable[[], None] | None = None
+    store: Store, gateway: Callable[[str], Gateway], every: int, after: Callable[[], None] | None = None,
+    adopt: Adopt | None = None,
 ) -> threading.Event:
     stop = threading.Event()
 
     def loop() -> None:
         while True:
             try:
-                poll_once(store, gateway, after=after)
+                poll_once(store, gateway, after=after, adopt=adopt)
             except Exception:
                 logging.getLogger("cp").exception("usage poll failed")
             if stop.wait(every):

@@ -10,9 +10,13 @@ KEPT = 5000  # the most accounts the console lists
 
 
 class IdpError(Exception):
-    def __init__(self, status: int, detail: str):
+    def __init__(self, status: int, detail: str, upstream: int | None = None):
         super().__init__(detail)
-        self.status, self.detail = status, detail
+        self.status, self.detail, self.upstream = status, detail, upstream  # upstream: ThunderID's own status
+
+    @property
+    def denied(self) -> bool:
+        return self.upstream in (401, 403)
 
 
 class ThunderID:
@@ -50,7 +54,7 @@ class ThunderID:
         except httpx.HTTPError as e:
             raise IdpError(502, f"the identity provider is unreachable: {e}") from None
         if reply.status_code >= 400:
-            raise IdpError(502, f"the identity provider refused the call ({reply.status_code})")
+            raise IdpError(502, f"the identity provider refused the call ({reply.status_code})", reply.status_code)
         return reply
 
     def get(self, path: str, params: dict | None = None) -> dict:
@@ -65,6 +69,32 @@ class ThunderID:
             if not page.get("users") or len(found) >= page.get("totalResults", 0):
                 break
         return found[:KEPT]
+
+    def agents(self) -> list[dict]:
+        """Every agent in every project (ThunderID lists only agents outside projects without includeAll)."""
+        found: list[dict] = []
+        while len(found) < KEPT:
+            page = self.get("/agents", {"include": "display", "includeAll": "true", "limit": PAGE,
+                                        "offset": len(found)})
+            found.extend(page.get("agents", []))
+            if not page.get("agents") or len(found) >= page.get("totalResults", 0):
+                break
+        return found[:KEPT]
+
+    def agent_types(self) -> list[dict]:
+        page = self.get("/agent-types", {"limit": PAGE})
+        return page.get("agentTypes") or page.get("types") or page.get("agent_types") or []
+
+
+def agent(a: dict) -> dict:
+    """One agent as the console shows it."""
+    attrs = a.get("attributes") or {}
+    owner = a.get("owner") or {}
+    status = a.get("status") or {}
+    return {"id": a["id"], "name": a.get("display") or attrs.get("name") or a.get("clientId") or a["id"],
+            "type": a.get("type"), "kind": a.get("kind"), "client_id": a.get("clientId"),
+            "status": status.get("value", "ACTIVE") if isinstance(status, dict) else str(status),
+            "owner_id": owner.get("id"), "ou": a.get("ouHandle"), "last_login": a.get("lastLoginAt")}
 
 
 def account(user: dict) -> dict:

@@ -2,21 +2,28 @@
 """What the control plane offers: plans, the models an organization may use and the plugins a gateway may carry."""
 
 PLANS = {
+    "free": {"name": "Free", "price": 0, "searches_per_1k_cents": 0,
+             "limits": {"orgs": 3, "spaces": 1, "tokens": 3, "documents": 200, "requests_per_minute": 30,
+                        "searches_per_day": 200, "context_tokens_per_day": 50000, "intelligence_calls_per_day": 0},
+             "features": {"intelligence": False, "memory": True, "connectors": ["files"]},
+             "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"}},
     "basic": {"name": "Basic", "price": 49, "searches_per_1k_cents": 0,
-              "limits": {"spaces": 3, "tokens": 10, "documents": 2000, "requests_per_minute": 60,
+              "limits": {"orgs": 3, "spaces": 3, "tokens": 10, "documents": 2000, "requests_per_minute": 60,
                          "searches_per_day": 2000, "context_tokens_per_day": 500000, "intelligence_calls_per_day": 0},
               "features": {"intelligence": False, "memory": True, "connectors": ["files"]},
               "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"}},
     "pro": {"name": "Pro", "price": 399, "searches_per_1k_cents": 20,
-            "limits": {"spaces": 50, "tokens": 200, "documents": 100000, "requests_per_minute": 600,
+            "limits": {"orgs": 3, "spaces": 50, "tokens": 200, "documents": 100000, "requests_per_minute": 600,
                        "searches_per_day": 100000, "context_tokens_per_day": 20000000,
                        "intelligence_calls_per_day": 5000},
             "features": {"intelligence": True, "memory": True, "connectors": "*"},
             "models": {"embedder": "Xenova/bge-base-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-12-v2"}},
 }
 
-LIMITS = ("spaces", "tokens", "documents", "requests_per_minute", "searches_per_day", "context_tokens_per_day",
+LIMITS = ("orgs", "spaces", "tokens", "documents", "requests_per_minute", "searches_per_day", "context_tokens_per_day",
           "intelligence_calls_per_day")
+ADAPTER1_LIMITS = LIMITS[1:]  # what a gateway knows when its manifest lists no limits; it predates `orgs`
+DEFAULT_PLAN = "free"  # the plan a sign-up or an adopted tenant starts on
 
 MODELS = {
     "embedder": ["Xenova/bge-small-en-v1.5", "Xenova/bge-base-en-v1.5", "Xenova/bge-large-en-v1.5"],

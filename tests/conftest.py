@@ -2,9 +2,11 @@
 import jwt
 import pytest
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
 from cp.app import Settings, build_app
+from cp.catalog import ADAPTER1_LIMITS
 from cp.store import Store
 
 SECRET = "a-shared-secret-of-at-least-32-characters"
@@ -17,6 +19,8 @@ class FakeGateway:
     def __init__(self):
         self.connected, self.orgs, self.puts, self.rows, self.modules = False, {}, [], [], True
         self.module_calls, self.purges, self.refuse = [], [], None
+        self.adapter, self.tenants, self.tenants_fail, self.jobs, self.module_headers = 1, [], False, {}, []
+        self.seen_agents: list[dict] = []
         self.app = FastAPI()
         api = self.app
 
@@ -30,7 +34,31 @@ class FakeGateway:
         @api.get("/cx/v1/control/manifest")
         def manifest(authorization: str | None = Header(None)):
             check(authorization)
-            return {"adapter": 1, "version": "0.9.5", "connected": self.connected}
+            if self.adapter < 2:
+                return {"adapter": 1, "version": "0.9.5", "connected": self.connected}
+            limits = {name: name for name in (*ADAPTER1_LIMITS, "orgs")}
+            return {"adapter": 2, "version": "0.12.0", "connected": self.connected, "limits": limits,
+                    "plan_keys": ["id", "name", "limits", "features", "models"], "tenants": True,
+                    "module_jobs": True, "agents": True}
+
+        @api.get("/cx/v1/control/tenants")
+        def tenants(authorization: str | None = Header(None)):
+            check(authorization)
+            if self.tenants_fail:
+                raise HTTPException(500, "tenants are broken")
+            return {"tenants": self.tenants}
+
+        @api.get("/cx/v1/control/agents")
+        def agents(authorization: str | None = Header(None)):
+            check(authorization)
+            return {"agents": self.seen_agents}
+
+        @api.get("/cx/v1/control/modules/jobs/{job_id}")
+        def job(job_id: str, authorization: str | None = Header(None)):
+            check(authorization)
+            if job_id not in self.jobs:
+                raise HTTPException(404, "no such job")
+            return self.jobs[job_id]
 
         @api.post("/cx/v1/control/connect")
         def connect(authorization: str | None = Header(None)):
@@ -48,6 +76,11 @@ class FakeGateway:
         async def put_org(org_id: str, request: Request, authorization: str | None = Header(None)):
             check(authorization)
             body = await request.json()
+            known = set(ADAPTER1_LIMITS) | ({"orgs"} if self.adapter >= 2 else set())
+            if unknown := set((body.get("plan") or {}).get("limits", {})) - known:
+                raise HTTPException(400, f"plan limit {min(unknown)} is not known")
+            if self.adapter < 2 and "name" in (body.get("plan") or {}):
+                raise HTTPException(400, "plan has no name")
             self.puts.append((org_id, body))
             self.orgs[org_id] = body
             return {"org_id": org_id, **body}
@@ -95,6 +128,14 @@ class FakeGateway:
             if "extra" not in body:
                 raise HTTPException(422, "extra is required")
             self.module_calls.append((action, body))
+            self.module_headers.append(dict(request.headers))
+            if self.adapter >= 2 and request.headers.get("prefer") == "respond-async":
+                job_id = request.headers.get("idempotency-key") or "job-1"
+                self.jobs[job_id] = {"job_id": job_id, "operation": action, "extra": body["extra"],
+                                     "version": body.get("version"), "state": "queued", "result": None, "error": None,
+                                     "started_at": "2026-12-23T10:10:00+00:00", "finished_at": None}
+                return JSONResponse(self.jobs[job_id], status_code=202,
+                                    headers={"Location": f"/cx/v1/control/modules/jobs/{job_id}"})
             return {"ok": True, "action": action, **body}
 
 
@@ -133,6 +174,8 @@ class FakeThunderID:
 
     def __init__(self, users: list[dict] | None = None):
         self.users, self.calls, self.tokens = users or [], [], 0
+        self.agents: list[dict] = []
+        self.deny_agents = False
         self.app = FastAPI()
 
         @self.app.post("/oauth2/token")
@@ -152,6 +195,19 @@ class FakeThunderID:
                 raise HTTPException(401, "no token")
             page = self.users[offset:offset + limit]
             return {"totalResults": len(self.users), "startIndex": offset + 1, "count": len(page), "users": page}
+
+        @self.app.get("/agents")
+        def agents(limit: int = 30, offset: int = 0, include: str | None = None, includeAll: str | None = None,
+                   authorization: str | None = Header(None)):
+            self.calls.append(("agents", offset, limit, include, includeAll))
+            if self.deny_agents:
+                raise HTTPException(403, "insufficient permissions")
+            page = self.agents[offset:offset + limit]
+            return {"totalResults": len(self.agents), "startIndex": offset + 1, "count": len(page), "agents": page}
+
+        @self.app.get("/agent-types")
+        def agent_types(authorization: str | None = Header(None)):
+            return {"totalResults": 1, "agentTypes": [{"id": "t1", "handle": "default", "name": "Default"}]}
 
 
 @pytest.fixture

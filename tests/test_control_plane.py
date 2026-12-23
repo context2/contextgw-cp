@@ -221,10 +221,10 @@ def test_an_invoice_needs_stripe(registered):
     assert registered.post("/api/billing/acme/invoice").status_code == 503
 
 
-def test_sign_up_creates_a_basic_tenant_and_a_first_token(registered, fake):
+def test_sign_up_creates_a_free_tenant_and_a_first_token(registered, fake):
     reply = registered.post("/api/public/signup", json={"tenant_id": "initech", "name": "Initech", "email": "a@b.co"})
     assert reply.status_code == 201 and reply.json()["token"] == "token-for-initech"
-    assert fake.orgs["initech"]["plan"]["id"] == "basic"
+    assert fake.orgs["initech"]["plan"]["id"] == "free"
     again = registered.post("/api/public/signup", json={"tenant_id": "initech", "name": "x", "email": "a@b.co"})
     assert again.status_code == 409
 

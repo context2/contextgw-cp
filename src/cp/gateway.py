@@ -26,10 +26,16 @@ class Gateway:
                   "scope": "control"}
         return jwt.encode(claims, self.secret, "HS256")
 
-    def call(self, method: str, path: str, body: dict | None = None, query: dict | None = None) -> dict:
+    def call(self, method: str, path: str, body: dict | None = None, query: dict | None = None,
+             timeout: float | None = None, headers: dict | None = None) -> dict:
+        """The reply's JSON; a 202 also carries `accepted` and the job's `location`."""
+        options = {"timeout": timeout} if timeout is not None else {}
         try:
             reply = self.client.request(method, f"{self.url}/cx/v1/control{path}", json=body, params=query,
-                                        headers={"Authorization": f"Bearer {self.token()}"})
+                                        headers={**(headers or {}), "Authorization": f"Bearer {self.token()}"},
+                                        **options)
+        except httpx.TimeoutException:
+            raise GatewayError(504, "the gateway did not answer in time: it may still be working") from None
         except httpx.HTTPError as e:
             raise GatewayError(502, f"gateway unreachable: {e}") from None
         if reply.status_code >= 400:
@@ -38,4 +44,7 @@ class Gateway:
             except ValueError:
                 detail = reply.text
             raise GatewayError(reply.status_code, str(detail))
-        return reply.json()
+        out = reply.json()
+        if reply.status_code == 202 and isinstance(out, dict):
+            out = {**out, "accepted": True, "location": reply.headers.get("location")}
+        return out
