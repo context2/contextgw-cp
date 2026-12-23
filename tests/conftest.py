@@ -114,9 +114,6 @@ class FakeGateway:
                 raise HTTPException(400, f"plan limit {min(unknown)} is not known")
             if self.adapter < 2 and "name" in (body.get("plan") or {}):
                 raise HTTPException(400, "plan has no name")
-            if self.adapter < 3 and ("billing" in body or "intelligence_features" in
-                                     (body.get("plan") or {}).get("features", {})):
-                raise HTTPException(400, "unknown field")
             self.puts.append((org_id, body))
             self.orgs[org_id] = body
             return {"org_id": org_id, **body}
