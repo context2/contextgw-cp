@@ -27,7 +27,7 @@ function Organizations({ orgs }: { orgs: Org[] }) {
       <a href={`/tenant/${o.tenant}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); go('tenant', o.tenant); }}>{o.tenant}</a>) },
     { key: 'plan', title: 'Plan', sortable: true, render: (o) => o.plan_name },
     { key: 'models', title: 'Models', render: (o) => (
-      <Text size="xs" className="mono" style={{ whiteSpace: 'nowrap' }}>{short(o.plan.models.embedder)} · {short(o.plan.models.reranker)}</Text>) },
+      <div><Text size="xs" className="mono" style={{ whiteSpace: 'nowrap' }}>{short(o.plan.models.embedder)}</Text><Text size="xs" c="dimmed" className="mono" style={{ whiteSpace: 'nowrap' }}>{short(o.plan.models.reranker)}</Text></div>) },
     { key: 'status', title: 'Status', render: (o) => (o.synced ? statusOf(o.status) : <StatusBadge tone="danger">Not synced</StatusBadge>) },
   ];
   if (!orgs.length) return <NoOrgs />;

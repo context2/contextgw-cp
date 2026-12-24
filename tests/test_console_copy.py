@@ -140,3 +140,16 @@ def test_every_status_label_reads_in_capitals():
     css = (ROOT / "styles/components.css").read_text()
     assert re.search(r"\.status, \.badge-status \.mantine-Badge-label \{[^}]*text-transform: uppercase", css)
     assert "upper" not in (ROOT / "ui/status.tsx").read_text()
+
+
+def test_no_middle_dot_separators():
+    """The middle dot is not a separator in this product: lines use commas or separate elements."""
+    root = Path(__file__).resolve().parent.parent
+    found = []
+    for base in ("console/src", "emails", "src/cp/mail_templates"):
+        for path in (root / base).rglob("*"):
+            if path.suffix in (".tsx", ".ts", ".html", ".json", ".css") and path.is_file():
+                text = path.read_text(encoding="utf-8", errors="ignore")
+                if "·" in text or "&middot;" in text:
+                    found.append(str(path.relative_to(root)))
+    assert not found, f"middle dot found in: {found}"

@@ -34,7 +34,7 @@ const human = (code: string) => (code.charAt(0).toUpperCase() + code.slice(1)).r
 export function BillingStatus({ org }: { org: OrgCard }) {
   if (org.status === 'suspended') return <StatusBadge tone="danger">Suspended</StatusBadge>;
   const [tone, label] = BILLING[org.billing.status] ?? ['neutral', human(org.billing.status)];
-  const ends = org.billing.cancel_at ? ` · ends ${date(org.billing.cancel_at)}` : '';
+  const ends = org.billing.cancel_at ? `, ends ${date(org.billing.cancel_at)}` : '';
   return <StatusBadge tone={tone}>{label}{ends}</StatusBadge>;
 }
 
@@ -48,7 +48,7 @@ export function usageLine(org: OrgCard) {
     if (used === null) return null;
     return `${count(used)}${cap ? `/${count(cap)}` : ''} ${label}`;
   };
-  return [pair('spaces', 'spaces'), pair('documents', 'docs'), pair('searches_today', 'searches today')].filter(Boolean).join(' · ') || '—';
+  return [pair('spaces', 'spaces'), pair('documents', 'docs'), pair('searches_today', 'searches today')].filter(Boolean).join(', ') || '—';
 }
 
 export function consoleLink(account: Account, org?: string) {

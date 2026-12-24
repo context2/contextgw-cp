@@ -200,7 +200,7 @@ function OverridesTab({ data, gid }: { data: Data; gid: string }) {
   const on = (f: Org['features']) => [
     ...(f?.intelligence !== undefined ? [`Intelligence ${f.intelligence ? 'on' : 'off'}`] : []),
     ...Object.entries(f?.intelligence_features ?? {}).map(([k, v]) => `${data.labels[k] ?? k} ${v ? 'on' : 'off'}`),
-  ].join(' · ');
+  ].join(', ');
   const target = here.find((o) => `${o.gateway}:${o.org_id}` === pick);
   const columns: Column<Data['overrides'][number]>[] = [
     { key: 'name', title: 'Organization', render: (o) => <><Text size="sm" fw={600}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.key.split(':')[1]}</Text></> },

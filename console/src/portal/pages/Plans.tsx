@@ -55,7 +55,7 @@ export default function Plans() {
     <Page title="Plans" description="Pick the plan for each organization."
       actions={owned.length > 1 && (
         <Select aria-label="Organization" value={key} onChange={setKey} allowDeselect={false} w={260}
-          data={owned.map((o) => ({ value: o.key, label: `${o.name} (${o.org_id}) · ${o.plan.name}` }))} />
+          data={owned.map((o) => ({ value: o.key, label: `${o.name} (${o.org_id}), ${o.plan.name}` }))} />
       )}>
       <TestBanner />
       {owned.length === 0 && <Alert variant="light" title="Only the owner can change plans.">You can still compare them here.</Alert>}

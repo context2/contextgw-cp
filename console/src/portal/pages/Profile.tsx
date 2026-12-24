@@ -34,7 +34,7 @@ function DeleteAccount({ confirmWith }: { confirmWith: string }) {
         {paying.length > 0 && (
           <Alert color="yellow" variant="light" title="Cancel paid plans first.">
             <List size="sm" spacing={2}>
-              {paying.map((o) => <List.Item key={o.key}>{o.name} · {o.plan.name}</List.Item>)}
+              {paying.map((o) => <List.Item key={o.key}>{o.name}, {o.plan.name}</List.Item>)}
             </List>
             <Button mt="sm" size="xs" variant="default" onClick={() => go('billing')}>Open billing</Button>
           </Alert>

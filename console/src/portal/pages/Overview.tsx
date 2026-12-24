@@ -27,7 +27,7 @@ export default function Overview() {
         <Panel title="Billing" aside={account.billing.enabled && <ActionButton variant="default" onClick={() => notify(openBilling('/account'), 'Opening billing')}>Manage billing</ActionButton>}>
           {paid.length === 0 ? <Text size="sm" c="dimmed">No organization is on a paid plan.</Text> : paid.map((o) => (
             <Group key={o.key} justify="space-between" py={4}>
-              <Text size="sm">{o.name} · {o.plan.name} · {price(o.plan.price, o.plan.currency)}</Text>
+              <Group gap={12}><Text size="sm" fw={600}>{o.name}</Text><Text size="sm" c="dimmed">{o.plan.name}</Text><Text size="sm" c="dimmed">{price(o.plan.price, o.plan.currency)}</Text></Group>
               <Group gap={8}><BillingStatus org={o} /><Text size="xs" c="dimmed">{o.billing.renews_at ? `Renews ${date(o.billing.renews_at)}` : ''}</Text></Group>
             </Group>
           ))}

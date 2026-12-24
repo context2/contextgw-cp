@@ -39,7 +39,7 @@ export default function Tenant({ id }: { id?: string }) {
     const g = o.live.gauges ?? {};
     const l = o.plan.limits;
     const of = (used: number | undefined, cap: number | undefined, what: string) => `${num(used)}${cap !== undefined ? `/${num(cap)}` : ''} ${what}`;
-    return o.live.error ? 'Usage unavailable' : [of(g.spaces, l.spaces, 'spaces'), of(g.documents, l.documents, 'docs'), `${num(o.live.today?.searches)} searches today`].join(' · ');
+    return o.live.error ? 'Usage unavailable' : [of(g.spaces, l.spaces, 'spaces'), of(g.documents, l.documents, 'docs'), `${num(o.live.today?.searches)} searches today`].join(', ');
   };
   const columns: Column<OrgDetail>[] = [
     { key: 'name', title: 'Organization', sortable: true, render: (o) => (

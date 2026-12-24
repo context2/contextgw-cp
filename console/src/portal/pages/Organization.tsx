@@ -94,7 +94,7 @@ export default function Organization({ id }: { id?: string }) {
       <TabPanel id="org" value={tab}>
         {tab === 'overview' && (
           <Section title="Plan"
-            description={owner ? `${data.plan.name} · ${price(data.plan.price, data.plan.currency)}` : data.plan.name}
+            description={owner ? `${data.plan.name}, ${price(data.plan.price, data.plan.currency)}` : data.plan.name}
             actions={owner && account.billing.enabled && (
               <Button onClick={() => go('plans', `?org=${data.key}`)}>Change plan</Button>
             )}>
