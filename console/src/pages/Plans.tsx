@@ -163,7 +163,7 @@ export default function Plans({ id }: { id?: string }) {
   };
   const stop = (e: SyntheticEvent) => e.stopPropagation();
   const columns: Column<Row>[] = [
-    { key: 'name', title: 'Plan', render: (r) => (<><Text size="sm" fw={600}>{r.plan.name}</Text><Text size="xs" c="dimmed" className="mono">{r.id}</Text></>) },
+    { key: 'name', title: 'Plan', render: (r) => <Text size="sm" fw={600}>{r.plan.name}</Text> },
     { key: 'price', title: 'Price', align: 'right', render: (r) => <span className="tabular">{r.plan.price ? `${money(r.plan.price)} / month` : 'No charge'}</span> },
     { key: 'enabled', title: 'Enabled', render: (r) => <span onClick={stop}><Switch aria-label={`Enable ${r.plan.name}`} checked={r.plan.enabled} onChange={(e) => flip(r, 'enabled', e.currentTarget.checked)} /></span> },
     { key: 'public', title: 'Public', render: (r) => <span onClick={stop}><Switch aria-label={`Show ${r.plan.name}`} checked={r.plan.public} onChange={(e) => flip(r, 'public', e.currentTarget.checked)} /></span> },
