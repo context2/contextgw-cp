@@ -65,7 +65,7 @@ export function useApi<T>(path: string | null) {
   return { ...state, reload, refresh };
 }
 
-export interface Me { sub?: string; name?: string; email?: string; role?: string; auth: boolean; stripe: boolean }
+interface Me { sub?: string; name?: string; email?: string; role?: string; auth: boolean; stripe: boolean }
 
 // Who is signed in, for the account menu; the server owns the session cookie
 let me: Me = { auth: false, stripe: false };

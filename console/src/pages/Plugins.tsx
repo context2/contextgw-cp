@@ -38,7 +38,7 @@ function follow(gateway: string, job: Job, title: string, onEnd: () => void) {
   const known = watched.has(key);
   watched.set(key, onEnd);  // a page opened again takes over the end of a job already followed
   if (known) return;
-  const toast = notice({ kind: 'loading', quiet: true, text: `${DOING[job.action]} ${title} on ${gateway} (this can take a few minutes)` });
+  const toast = notice({ kind: 'loading', text: `${DOING[job.action]} ${title} on ${gateway} (this can take a few minutes)` });
   const started = Date.now();
   const tick = async () => {
     try {

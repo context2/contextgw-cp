@@ -14,7 +14,7 @@ from cp.app import Settings, build_app
 from cp.auth import COOKIE, Auth
 from cp.gateway import Gateway
 from cp.vault import Vault
-from tests.conftest import ISSUER, SECRET
+from tests.conftest import ISSUER, SECRET, reach
 
 GATEWAY = {"gateway_id": "eu-1", "name": "F", "url": "http://gateway.test", "secret": SECRET}
 
@@ -177,9 +177,9 @@ def month_row(org, day, **counts):
 def test_usage_is_polled_into_history_and_survives_the_gateway_going_away(registered, fake, store, settings):
     tenant(registered)
     fake.rows = [month_row("acme", time.strftime("%Y-%m-%d"), requests=10, searches=4)]
-    poller.poll_once(store, lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client))
+    poller.poll_once(store, reach(settings))
     fake.app.router.routes.clear()
-    poller.poll_once(store, lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client))
+    poller.poll_once(store, reach(settings))
     assert registered.get("/api/usage").json()["usage"][0]["counts"]["searches"] == 4
     assert registered.get("/api/overview").json()["gateways"][0]["up"] is False
 
@@ -187,7 +187,7 @@ def test_usage_is_polled_into_history_and_survives_the_gateway_going_away(regist
 def test_a_days_count_is_replaced_not_added_when_read_again(registered, fake, store, settings):
     tenant(registered)
     day = time.strftime("%Y-%m-%d")
-    make = lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client)  # noqa: E731
+    make = reach(settings)
     fake.rows = [month_row("acme", day, requests=5)]
     poller.poll_once(store, make)
     fake.rows = [month_row("acme", day, requests=9)]
@@ -607,7 +607,7 @@ def test_a_seeded_gateway_is_registered_once_and_joins_by_itself(fake, store, se
     with TestClient(build_app(store, settings=settings)):
         assert store.data["gateways"]["eu-1"] == record and len(store.data["gateways"]) == 1
     assert fake.connected is False
-    poller.poll_once(store, lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client))
+    poller.poll_once(store, reach(settings))
     assert fake.connected is True and store.data["health"]["eu-1"]["connected"] is True
 
 

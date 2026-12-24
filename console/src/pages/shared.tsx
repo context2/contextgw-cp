@@ -34,7 +34,7 @@ export const billingStatus = (s: string) => {
 const bareId = (a: Audit) => a.action.startsWith('agent.identity.') && !!a.detail && !a.detail.startsWith('identity ');
 export const auditDetail = (a: Audit) => (bareId(a) ? `identity ${a.detail}` : a.detail);
 
-export function AuditTable({ rows, searchable }: { rows: Audit[]; searchable?: boolean }) {
+export function AuditTable({ rows }: { rows: Audit[] }) {
   const list = useListing(rows, {
     search: (a) => [a.actor, a.action, a.subject, a.detail], sorts: { at: (a) => a.at }, sort: ['at', 'desc'], pageSize: 10,
   });
@@ -46,6 +46,5 @@ export function AuditTable({ rows, searchable }: { rows: Audit[]; searchable?: b
       <><span className="mono">{a.subject}</span>
         {auditDetail(a) && <Text size="xs" c="dimmed">{auditDetail(a)}</Text>}</>) },
   ];
-  void searchable;
   return <DataTable label="Audit log" columns={columns} rows={rows} listing={list} rowKey={(a) => a.at + a.action + a.subject + a.detail} />;
 }

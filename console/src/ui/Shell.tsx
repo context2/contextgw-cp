@@ -128,17 +128,6 @@ export function ThemeToggle() {
   );
 }
 
-export function DocsLink() {
-  return (
-    <Tooltip label="Documentation">
-      <ActionIcon component="a" href={DOCS_URL} target="_blank"
-        rel="noreferrer" aria-label="Documentation">
-        <RailIcon name="docs" size={18} />
-      </ActionIcon>
-    </Tooltip>
-  );
-}
-
 const ROLES: Record<string, string> = { admin: 'Admin', developer: 'Developer', member: 'Member', user: 'Member', owner: 'Admin' };
 
 export function AccountMenu({ compact }: { compact: boolean }) {

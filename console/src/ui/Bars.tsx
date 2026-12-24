@@ -2,7 +2,7 @@
 // Stacked bars, one per day, one colour per series, with a legend under them.
 import { Group, Text, Tooltip } from '@mantine/core';
 
-export const SERIES = ['#3b6cf6', '#14b8a6', '#f59e0b', '#a855f7', '#ef4444', '#94a3b8'];
+const SERIES = ['#3b6cf6', '#14b8a6', '#f59e0b', '#a855f7', '#ef4444', '#94a3b8'];
 
 export interface Stack { label: string; parts: Record<string, number> }
 

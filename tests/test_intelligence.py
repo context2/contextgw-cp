@@ -4,18 +4,17 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from cp import access, poller
+from cp import poller
 from cp.app import build_app
 from cp.auth import COOKIE, Auth
-from cp.gateway import Gateway
-from tests.conftest import ISSUER, SECRET
+from tests.conftest import reach
 
 
 @pytest.fixture
 def three(registered, fake, store, settings):
     """A control plane whose gateway is at adapter 3, with one tenant on Ultimate and a Basic child."""
     fake.adapter = 3
-    make = lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client)  # noqa: E731
+    make = reach(settings)
     poller.poll_once(store, make)
     registered.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1", "plan_id": "pro"})
     registered.post("/api/orgs", json={"org_id": "acme-eu", "name": "Acme EU", "tenant": "acme"})
@@ -61,8 +60,6 @@ def test_an_older_gateway_says_it_is_not_available(registered):
     assert registered.put("/api/intelligence/eu-1/features", json={"features": {"rerank": True}}).status_code == 409
 
 
-@pytest.mark.skipif(access.decide({"sub": "x", "role": "customer"}, "GET", "/api/intelligence", {}) is None,
-                    reason="the role model is not in this build yet")
 def test_a_customer_cannot_read_intelligence(three, store, settings):
     auth = Auth(secret="s" * 40, issuer="https://idp.test", client_id="cp", client_secret="x", base_url="https://c.test")
     with TestClient(build_app(store, auth, settings)) as cp:

@@ -2,8 +2,7 @@
 """Agents a gateway issued tokens to become ThunderID agents, and leave it once their tokens are gone."""
 from cp import poller
 from cp.agentsync import MARK, MESSAGES, WRITES
-from cp.gateway import Gateway
-from tests.conftest import ISSUER, SECRET
+from tests.conftest import reach
 from tests.test_adoption import TOP, row
 from tests.test_agents import bot, connected, token, with_idp
 
@@ -11,7 +10,7 @@ NAME = f"eu-1:{TOP}:wefwe"
 
 
 def poll(cp, store, settings):
-    make = lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client)  # noqa: E731
+    make = reach(settings)
     poller.poll_once(store, make, adopt=cp.app.state.adopt, agents=cp.app.state.sync_agents)
 
 

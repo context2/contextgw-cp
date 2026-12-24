@@ -6,7 +6,6 @@ organization answers 404, so the portal never tells whether it exists. Every rep
 short list, so model, provider and Stripe details never reach a customer.
 """
 import hashlib
-import re
 import threading
 import time
 from datetime import UTC, datetime
@@ -16,6 +15,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from cp.auth import COOKIE
+from cp.billing import SESSION_ID
 from cp.catalog import LIMIT_NAMES
 from cp.core import Core
 from cp.gateway import GatewayError
@@ -24,8 +24,6 @@ from cp.idp import IdpError
 SCOPE_SECONDS = 30
 REFRESH_SECONDS = 5  # a person's gateways are asked again at most this often, even when a page asks for fresh
 RETURNS_PER_MINUTE = 10  # checkout returns a person may check with Stripe in a minute
-SESSION_ID = re.compile(r"^cs_(test|live)_[A-Za-z0-9]{10,}$")
-LABELS = LIMIT_NAMES
 FEATURES = {"intelligence": "Intelligence", "memory": "Memory"}
 USAGE = ("requests", "searches", "reads", "writes", "context_tokens", "intelligence_calls")
 NOT_FOUND = "organization not found"
@@ -56,6 +54,11 @@ def masked(email: str | None) -> str | None:
         return None
     name, domain = email.split("@", 1)
     return f"{name[:1]}•••@{domain}"
+
+
+def limit_rows(limits: dict) -> list[dict]:
+    """A plan's limits as a customer reads them, in the catalog's order."""
+    return [{"key": k, "label": label, "value": limits[k]} for k, label in LIMIT_NAMES.items() if k in limits]
 
 
 def mount(app: FastAPI, core: Core) -> None:
@@ -159,7 +162,7 @@ def mount(app: FastAPI, core: Core) -> None:
             out = core.gateway(record["gateway"]).call("GET", f"/orgs/{record['org_id']}/usage")
         except (GatewayError, HTTPException):
             return {}
-        return {"gauges": {k: int(v) for k, v in (out.get("gauges") or {}).items() if k in LABELS},
+        return {"gauges": {k: int(v) for k, v in (out.get("gauges") or {}).items() if k in LIMIT_NAMES},
                 "today": {k: int(v) for k, v in (out.get("today") or {}).items() if k in USAGE}}
 
     def plan_card(pid: str) -> dict:
@@ -197,7 +200,7 @@ def mount(app: FastAPI, core: Core) -> None:
         return {
             **plan_card(pid), "interval": "month", "order": plan.get("order", 0),
             "description": plan.get("description") or "", "highlights": list(highlights)[:6],
-            "limits": [{"key": k, "label": label, "value": limits[k]} for k, label in LABELS.items() if k in limits],
+            "limits": limit_rows(limits),
             "features": [{"key": k, "label": label, "on": bool(features.get(k))} for k, label in FEATURES.items()],
         }
 
@@ -257,8 +260,7 @@ def mount(app: FastAPI, core: Core) -> None:
         limits = core.plan_of(record)["limits"]
         today = {**today_used(record), **now.get("today", {})}
         out |= {"usage": {"today": today, "month": month_used(record), "gauges": now.get("gauges", {})},
-                "limits": [{"key": k, "label": label, "value": limits[k]} for k, label in LABELS.items()
-                           if k in limits],
+                "limits": limit_rows(limits),
                 "members": members_of(record, how),
                 "invoices": invoices_for({key}) if how["relation"] == "owner" else []}
         return out

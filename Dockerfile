@@ -11,7 +11,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY --from=console /src/cp/static ./src/cp/static
-RUN pip install --no-cache-dir . "psycopg[binary]>=3.2" "cryptography>=43"
+RUN pip install --no-cache-dir .
 RUN useradd --system --uid 10001 contextgw-cp && mkdir /data && chown contextgw-cp /data
 USER contextgw-cp
 ENV CP_DATA=/data/cp.json CP_HOST=0.0.0.0 CP_PORT=8200

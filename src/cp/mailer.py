@@ -23,6 +23,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 TEMPLATES = Path(__file__).parent / "mail_templates"
 LOG_KEPT = 500
 ADDRESS = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$")
+EMAIL = r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,}$"  # what a form accepts as an address
 RESEND_API = "https://api.resend.com"
 RESEND_HOST = "smtp.resend.com"
 _MARK = (
@@ -98,14 +99,8 @@ class SmtpTransport:
         security: str = "starttls",
         timeout: float = 20,
     ):
-        self.host, self.port, self.user, self.password, self.security, self.timeout = (
-            host,
-            port,
-            user,
-            password,
-            security,
-            timeout,
-        )
+        self.host, self.port, self.user, self.password = host, port, user, password
+        self.security, self.timeout = security, timeout
 
     def deliver(self, message: EmailMessage) -> str:
         context = ssl.create_default_context()
@@ -247,9 +242,8 @@ class Mailer:
 
     def common(self) -> dict:
         s = self.settings
-        light = s.logo_url or "data:image/svg+xml;utf8," + quote(
-            _MARK.format("#111111")
-        )  # without a hosted PNG, the mark inline: fine in a browser, not in Gmail
+        # without a hosted PNG, the mark inline: fine in a browser, not in Gmail
+        light = s.logo_url or "data:image/svg+xml;utf8," + quote(_MARK.format("#111111"))
         dark = s.logo_dark_url or s.logo_url or "data:image/svg+xml;utf8," + quote(_MARK.format("#ffffff"))
         return {
             "logo_url": light,
