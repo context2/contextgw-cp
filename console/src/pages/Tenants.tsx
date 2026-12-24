@@ -6,7 +6,7 @@ import { Plus } from '../icons';
 import { type Column, DataTable, ErrorBlock, FormGrid, ListShell, Page, Section, notify, useGo, useListing } from '../ui';
 import { TableLoading } from '../ui/Loading';
 import { Warn } from '../ui/status';
-import { Amount, Count } from '../ui/Stat';
+import { Amount } from '../ui/Stat';
 import { HANDLE, statusOf } from './shared';
 
 function Create() {
@@ -59,14 +59,12 @@ export default function Tenants({ id }: { id?: string }) {
   const rows = view.data?.tenants ?? [];
   const list = useListing(rows, {
     search: (t) => [t.name, t.tenant_id, t.gateway, t.email, t.plans],
-    sorts: { name: (t) => t.name.toLowerCase(), orgs: (t) => t.orgs, month: (t) => t.usage_month.searches ?? 0 }, sort: ['name', 'asc'],
+    sorts: { name: (t) => t.name.toLowerCase(), orgs: (t) => t.orgs }, sort: ['name', 'asc'],
   });
   const columns: Column<TenantRow>[] = [
     { key: 'name', title: 'Tenant', sortable: true, render: (t) => (<><b>{t.name}</b><div className="mono" style={{ opacity: 0.7 }}>{t.tenant_id}</div></>) },
     { key: 'owner', title: 'Owner', render: (t) => t.email ?? <span style={{ opacity: 0.6 }}>No contact</span> },
     { key: 'orgs', title: 'Organizations', sortable: true, render: (t) => <Amount used={t.orgs} cap={t.orgs_cap} /> },
-    { key: 'month', title: 'This month', sortable: true, align: 'right',
-      render: (t) => <span className="tabular"><Count n={t.usage_month.searches} /></span> },
     { key: 'status', title: 'Status', render: (t) => (
       <Group gap={6} wrap="nowrap">
         {statusOf(t.status)}{!t.synced && <Warn label="Not synced: the last push to its gateway failed." />}

@@ -3,7 +3,7 @@ import { Button, Group, Select, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useApi } from '../api';
 import {
-  type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Stamp, Summary, useGo, useListing,
+  type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Summary, useGo, useListing,
 } from '../ui';
 import { TableLoading } from '../ui/Loading';
 import { Orb } from '../ui/Orb';
@@ -29,7 +29,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
   const [owner, setOwner] = useState('all');
   const rows = (view.data?.users ?? []).filter((u) => (status === 'all' || u.status === status) && (owner === 'all' || u.tenant === owner));
   const list = useListing(rows, {
-    search: (u) => [u.name, u.email, u.username, u.tenant, u.org], sorts: { name: (u) => u.name.toLowerCase(), last: (u) => u.last_login ?? '' },
+    search: (u) => [u.name, u.email, u.username, u.tenant, u.org], sorts: { name: (u) => u.name.toLowerCase() },
     sort: ['name', 'asc'], pageSize: 25,
   });
   const tenants = [...new Set((view.data?.users ?? []).map((u) => u.tenant).filter((t): t is string => !!t))].sort();
@@ -49,7 +49,6 @@ export function Accounts({ tenant }: { tenant?: string }) {
       <span title={u.reason ? REASONS[u.reason] ?? u.reason : undefined}>
         <StatusBadge tone={tone(u.status)}>{u.status}</StatusBadge>
       </span>) },
-    { key: 'last', title: 'Last sign-in', sortable: true, render: (u) => <Stamp iso={u.last_login} /> },
   ];
   if (view.error) return <ErrorBlock error={view.error} />;
   if (!view.data) return <TableLoading />;
