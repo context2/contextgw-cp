@@ -91,7 +91,7 @@ class AgentSync:
                                            "subject": subject, "tenant": tenant,
                                            "at": datetime.now(UTC).isoformat(timespec="seconds")}
         if made:
-            self.store.audit("agent.identity.create", k, made.get("id", ""))
+            self.store.audit("agent.identity.create", k, f"identity {made.get('id', '')}")
 
     def ours(self, k: str) -> dict | None:
         if '"' in k:
@@ -120,6 +120,6 @@ class AgentSync:
             except IdpError as e:
                 if e.upstream != 404:
                     raise
-            self.store.audit("agent.identity.delete", k, entry["id"])
+            self.store.audit("agent.identity.delete", k, f"identity {entry['id']}")
         del self.store.data["agent_ids"][k]
         return 1 if found is not None else 0
