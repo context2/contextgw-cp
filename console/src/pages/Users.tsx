@@ -2,7 +2,9 @@
 import { Button, Group, Select, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useApi } from '../api';
-import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Summary, TimeAgo, useGo, useListing } from '../ui';
+import {
+  type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Stamp, Summary, useGo, useListing,
+} from '../ui';
 import { TableLoading } from '../ui/Loading';
 import { Orb } from '../ui/Orb';
 import { StatusBadge } from '../ui/status';
@@ -31,19 +33,23 @@ export function Accounts({ tenant }: { tenant?: string }) {
     sort: ['name', 'asc'], pageSize: 25,
   });
   const tenants = [...new Set((view.data?.users ?? []).map((u) => u.tenant).filter((t): t is string => !!t))].sort();
+  // The organization sits under the tenant, so the table needs no column of its own for it
+  const org = (u: Account) => (u.org || u.ou
+    ? <Text size="xs" c="dimmed" className="mono" style={{ opacity: u.org ? 1 : 0.6 }}>{u.org ?? u.ou}</Text> : null);
   const columns: Column<Account>[] = [
     { key: 'name', title: 'Account', sortable: true, render: (u) => (
       <Group gap={10} wrap="nowrap"><Orb name={u.name} size={26} /><div><Text size="sm" fw={500}>{u.name}</Text>
         <Text size="xs" c="dimmed">{u.email ?? u.username ?? u.id}</Text></div></Group>) },
     { key: 'tenant', title: 'Tenant', render: (u) => (u.tenant
       ? <><a href={`/tenant/${u.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', u.tenant!); }}>{u.tenant}</a>
-        {u.owner && <Text size="xs" c="dimmed">Owner</Text>}</>
-      : <Text size="sm" c="dimmed">Not in a tenant</Text>) },
-    { key: 'org', title: 'Organization', render: (u) => (u.org ? <span className="mono">{u.org}</span> : <span className="mono" style={{ opacity: 0.6 }}>{u.ou ?? '—'}</span>) },
+        {u.owner && <Text size="xs" c="dimmed">Owner</Text>}{org(u)}</>
+      : <><Text size="sm" c="dimmed">Not in a tenant</Text>{org(u)}</>) },
     { key: 'type', title: 'Type', render: (u) => u.type ?? '—' },
     { key: 'status', title: 'Status', render: (u) => (
-      <span title={u.reason ? REASONS[u.reason] ?? u.reason : undefined}><StatusBadge upper tone={tone(u.status)}>{u.status}</StatusBadge></span>) },
-    { key: 'last', title: 'Last sign-in', sortable: true, render: (u) => <TimeAgo iso={u.last_login} /> },
+      <span title={u.reason ? REASONS[u.reason] ?? u.reason : undefined}>
+        <StatusBadge tone={tone(u.status)}>{u.status}</StatusBadge>
+      </span>) },
+    { key: 'last', title: 'Last sign-in', sortable: true, render: (u) => <Stamp iso={u.last_login} /> },
   ];
   if (view.error) return <ErrorBlock error={view.error} />;
   if (!view.data) return <TableLoading />;

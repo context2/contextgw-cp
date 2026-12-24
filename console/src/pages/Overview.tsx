@@ -1,21 +1,22 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Text } from '@mantine/core';
+import { Group, Text } from '@mantine/core';
 import { type Agents, type Gateway, type Overview as Data, useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, Page, Section, Summary, useGo } from '../ui';
 import { Loading } from '../ui/Loading';
-import { StatusBadge } from '../ui/status';
+import { StatusBadge, Warn } from '../ui/status';
 import { AuditTable, money } from './shared';
 
 export function GatewayTable({ rows }: { rows: Gateway[] }) {
   const go = useGo();
   const columns: Column<Gateway>[] = [
     { key: 'name', title: 'Gateway', render: (g) => (<><Text size="sm" fw={500}>{g.name}</Text><Text size="xs" c="dimmed" className="mono">{g.gateway_id}</Text></>) },
-    { key: 'url', title: 'Address', render: (g) => <span className="mono">{g.url}</span> },
     { key: 'region', title: 'Region', render: (g) => g.region || '—' },
-    { key: 'state', title: 'State', render: (g) => (g.up
-      ? <StatusBadge tone="success">Up {g.version}</StatusBadge> : <StatusBadge tone="danger">Down</StatusBadge>) },
-    { key: 'managed', title: 'Managed', render: (g) => (g.connected
-      ? <StatusBadge tone="success">Connected</StatusBadge> : <StatusBadge tone="warning">Not connected</StatusBadge>) },
+    { key: 'state', title: 'State', render: (g) => (
+      <Group gap={6} wrap="nowrap">
+        {g.up
+          ? <StatusBadge tone="success">Up {g.version}</StatusBadge> : <StatusBadge tone="danger">Down</StatusBadge>}
+        {!g.connected && <Warn label="Not connected: it takes no orders from here." />}
+      </Group>) },
     { key: 'orgs', title: 'Organizations', align: 'right', render: (g) => <span className="tabular">{g.orgs}</span> },
   ];
   return <DataTable label="Gateways" columns={columns} rows={rows} rowKey={(g) => g.gateway_id} onRowClick={(g) => go('gateways', g.gateway_id)} />;

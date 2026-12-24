@@ -94,8 +94,10 @@ function UsageTab({ data, catalog, gid }: { data: Data; catalog: Catalog; gid: s
   });
   const list = useListing(totals, { search: (t) => [t.org_name, t.tenant, t.plan_id], sorts: { tokens: (t) => t.tokens30, cost: (t) => t.cost30 }, sort: ['tokens', 'desc'], pageSize: 25 });
   const columns: Column<(typeof totals)[number]>[] = [
-    { key: 'org', title: 'Organization', render: (t) => <Text size="sm" fw={600}>{t.org_name}</Text> },
-    { key: 'tenant', title: 'Tenant', render: (t) => <a href={`/tenant/${t.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', t.tenant); }}>{t.tenant}</a> },
+    { key: 'org', title: 'Organization', render: (t) => (
+      <><Text size="sm" fw={600}>{t.org_name}</Text>
+        <a style={{ fontSize: 12 }} href={`/tenant/${t.tenant}`}
+          onClick={(e) => { e.preventDefault(); go('tenant', t.tenant); }}>{t.tenant}</a></>) },
     { key: 'plan', title: 'Plan', render: (t) => catalog.plans[t.plan_id]?.name ?? t.plan_id },
     { key: 'calls', title: 'Calls today', align: 'right', render: (t) => <span className="tabular">{num(t.calls_today)} / {num(catalog.plans[t.plan_id]?.limits.intelligence_calls_per_day)}</span> },
     { key: 'tokens', title: 'Tokens (30 d)', sortable: true, align: 'right', render: (t) => <span className="tabular">{num(t.tokens30)}</span> },

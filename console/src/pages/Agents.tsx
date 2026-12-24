@@ -3,7 +3,7 @@ import { Alert, Badge, Button, Group, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { type Agent, type Agents as Data, type Gateway, useApi } from '../api';
 import { ExternalLink } from '../icons';
-import { type Column, DataTable, ErrorBlock, ListShell, Page, Summary, TimeAgo, useGo, useListing } from '../ui';
+import { type Column, DataTable, ErrorBlock, ListShell, Page, Stamp, Summary, useGo, useListing } from '../ui';
 import { Filter } from '../ui/Filter';
 import { TableLoading } from '../ui/Loading';
 import { Orb } from '../ui/Orb';
@@ -45,16 +45,25 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
       <Group gap={10} wrap="nowrap"><Orb name={a.name} size={26} /><div><Text size="sm" fw={500}>{a.name}</Text>
         <Text size="xs" c="dimmed" className="mono">{a.id}</Text></div></Group>) },
     { key: 'source', title: 'Source', render: (a) => (
-      <Stack gap={2}><Group gap={4} wrap="nowrap">{a.sources.map((s) => <Badge key={s} variant="light" color={s === 'identity' ? 'blue' : 'teal'}>{s === 'identity' ? 'Identity' : 'Gateway'}</Badge>)}</Group>
-        {a.identity_id && <Text size="xs" c="dimmed" className="mono" title="Identity id">{a.identity_id}</Text>}</Stack>) },
-    { key: 'tenant', title: 'Tenant', render: (a) => (a.tenant
-      ? <a href={`/tenant/${a.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', a.tenant!); }}>{a.tenant}</a>
-      : <Text size="sm" c="dimmed">Not in a tenant</Text>) },
-    { key: 'org', title: 'Organization', render: (a) => (a.org && a.tenant
-      ? <a className="mono" href={`/organization/${a.tenant}/${a.org}`} onClick={(e) => { e.preventDefault(); go('organization', `${a.tenant}/${a.org}`); }}>{a.org}</a>
-      : <span className="mono">{a.org ?? '—'}</span>) },
-    { key: 'status', title: 'Status', render: (a) => <StatusBadge upper tone={tone(a.status)}>{a.status}</StatusBadge> },
-    { key: 'last', title: 'Last active', sortable: true, render: (a) => <TimeAgo iso={a.last_active} /> },
+      <Group gap={4} wrap="nowrap">{a.sources.map((s) => (
+        <Badge key={s} variant="light" className="badge-status" color={s === 'identity' ? 'blue' : 'teal'}
+          title={s === 'identity' && a.identity_id ? `Identity ${a.identity_id}` : undefined}>
+          {s === 'identity' ? 'Identity' : 'Gateway'}
+        </Badge>))}
+      </Group>) },
+    { key: 'tenant', title: 'Tenant', render: (a) => (
+      <Stack gap={0}>
+        {a.tenant
+          ? <a href={`/tenant/${a.tenant}`}
+            onClick={(e) => { e.preventDefault(); go('tenant', a.tenant!); }}>{a.tenant}</a>
+          : <Text size="sm" c="dimmed">Not in a tenant</Text>}
+        {a.org && (a.tenant
+          ? <a className="mono" style={{ fontSize: 12 }} href={`/organization/${a.tenant}/${a.org}`}
+            onClick={(e) => { e.preventDefault(); go('organization', `${a.tenant}/${a.org}`); }}>{a.org}</a>
+          : <Text size="xs" c="dimmed" className="mono">{a.org}</Text>)}
+      </Stack>) },
+    { key: 'status', title: 'Status', render: (a) => <StatusBadge tone={tone(a.status)}>{a.status}</StatusBadge> },
+    { key: 'last', title: 'Last active', sortable: true, render: (a) => <Stamp iso={a.last_active} /> },
     { key: 'tokens', title: 'Tokens', align: 'right', render: (a) => <span className="tabular">{a.tokens_active ?? '—'}</span> },
   ];
   if (view.error) return <ErrorBlock error={view.error} />;
@@ -86,7 +95,7 @@ function identityLine(data?: Data) {
   const color = ident.sync === 'synced' ? 'teal' : ident.sync === 'pending' ? 'gray' : ident.sync === 'read-only' ? 'yellow' : 'red';
   return (
     <Group gap={8} wrap="nowrap" align="center" className="identity-line">
-      <Badge variant="light" color={color}>Identity</Badge>
+      <Badge variant="light" className="badge-status" color={color}>Identity</Badge>
       <Text size="sm" c="dimmed" component="span" lh="20px">{ident.message}</Text>
     </Group>
   );

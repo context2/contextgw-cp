@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button } from '@mantine/core';
+import { Button, Text } from '@mantine/core';
 import { useMemo } from 'react';
 import { useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, useGo, useListing } from '../ui';
@@ -58,15 +58,16 @@ export default function Usage() {
   );
   const numbers = <T extends { counts: Record<string, number> }>(): Column<T>[] => KINDS.map(([key, title]) => (
     { key, title, align: 'right', sortable: key === 'requests' || key === 'searches', render: count(key) }));
+  // The organization, its gateway beneath: one column where two made the table scroll
+  const where = (r: { org: string; gateway: string }) => (
+    <><span className="mono">{r.org}</span><Text size="xs" c="dimmed">{r.gateway}</Text></>);
   const dayColumns: Column<Row>[] = [
     { key: 'day', title: 'Day', sortable: true, render: (r) => r.day },
-    { key: 'gateway', title: 'Gateway', render: (r) => r.gateway },
-    { key: 'org', title: 'Organization', sortable: true, render: (r) => <span className="mono">{r.org}</span> },
+    { key: 'org', title: 'Organization', sortable: true, render: (r) => where(r) },
     ...numbers<Row>(),
   ];
   const orgColumns: Column<Total>[] = [
-    { key: 'org', title: 'Organization', sortable: true, render: (t) => <span className="mono">{t.org}</span> },
-    { key: 'gateway', title: 'Gateway', sortable: true, render: (t) => t.gateway },
+    { key: 'org', title: 'Organization', sortable: true, render: (t) => where(t) },
     { key: 'days', title: 'Days', align: 'right', render: (t) => <span className="tabular">{t.days}</span> },
     ...numbers<Total>(),
   ];

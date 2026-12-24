@@ -1,10 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Button, Group, Text, Tooltip } from '@mantine/core';
+import { Anchor, Button, Group, Text } from '@mantine/core';
 import { type Agents as AgentData, type OrgDetail, type TenantRow, useApi } from '../api';
 import { Plus } from '../icons';
 import { type Column, DataTable, ErrorBlock, Page, Section, Summary, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
+import { Warn } from '../ui/status';
 import { AgentList } from './Agents';
 import { Gauge, money, num, statusOf } from './shared';
 import { Accounts } from './Users';
@@ -46,7 +47,7 @@ export default function Tenant({ id }: { id?: string }) {
     { key: 'plan', title: 'Plan', render: (o) => o.plan_name },
     { key: 'status', title: 'Status', render: (o) => (
       <Group gap={6} wrap="nowrap">{statusOf(o.status)}{!o.synced && (
-        <Tooltip label={o.error ? `Not synced: ${o.error}` : 'Not synced'}><span className="dot tone-danger" role="img" aria-label="Not synced" /></Tooltip>)}</Group>) },
+        <Warn label={o.error ? `Not synced: ${o.error}` : 'Not synced'} />)}</Group>) },
     { key: 'usage', title: 'Usage', render: (o) => <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>{usage(o)}</Text> },
   ];
 
@@ -70,7 +71,8 @@ export default function Tenant({ id }: { id?: string }) {
     ));
   return (
     <Page title={tenant?.name ?? ''} crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: tenant?.name ?? '' }]}
-      description={tenant ? `On ${tenant.gateway}. Organizations, usage and access.` : undefined}
+      description={tenant ? `On ${tenant.gateway}, ${tenant.origin === 'gateway' ? 'signed up there' : 'created here'}.`
+        + ' Organizations, usage and access.' : undefined}
       actions={(
         <Button leftSection={<Plus size={14} />} onClick={() => go('organization', `${id}/new`)}>
           Add organization
@@ -80,7 +82,11 @@ export default function Tenant({ id }: { id?: string }) {
         <Summary items={[
           { label: 'Plans', info: 'Each organization has its own plan.', value: tenant?.plans || '—' },
           { label: 'Status', info: 'A suspended organization refuses every call.',
-            value: tenant ? statusOf(tenant.status) : '—' },
+            value: tenant ? (
+              <Group gap={6} wrap="nowrap" component="span">
+                {statusOf(tenant.status)}
+                {!tenant.synced && <Warn label="Not synced: the last push to its gateway failed." />}
+              </Group>) : '—' },
           { label: 'Organizations', info: 'Its organizations, against the tenant’s cap.',
             value: <Gauge used={rows.length} cap={tenant?.orgs_cap} of /> },
           { label: 'This month', info: 'Searches this month, its organizations included.',
