@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.testclient import TestClient
 
 from cp.app import Settings, build_app
-from cp.catalog import ADAPTER1_LIMITS
+from cp.catalog import ADAPTER1_LIMITS, SKILL_FEATURES
 from cp.gateway import Gateway
 from cp.store import Store
 
@@ -22,6 +22,7 @@ class FakeGateway:
         self.module_calls, self.purges, self.refuse = [], [], None
         self.adapter, self.tenants, self.tenants_fail, self.jobs, self.module_headers = 1, [], False, {}, []
         self.seen_agents: list[dict] = []
+        self.skills = False  # a gateway with the skills registry: its manifest lists the keys, its gauges the counts
         self.registered: list[dict] = []  # adapter 3: agent tokens issued on the gateway
         self.secret, self.down_hosts = SECRET, set()  # the secret it checks; hosts that never answer
         self.intelligence = {"enabled": True, "provider": {"type": "typesafe", "model": "ts-large"},
@@ -54,9 +55,13 @@ class FakeGateway:
             out = {"adapter": 2, "version": "0.12.0", "connected": self.connected, "limits": limits,
                    "plan_keys": ["id", "name", "limits", "features", "models"], "tenants": True,
                    "module_jobs": True, "agents": True}
+            if self.skills:
+                out["limits"] |= {"skills": "skills", "skill_bytes": "skill_bytes"}
+                out["features"] = ["intelligence", "memory", "skills"]
             if self.adapter >= 3:
                 out |= {"adapter": 3, "version": "0.13.0", "people": True, "org_billing": True,
-                        "agents_registered": True, "intelligence": True, "intelligence_features": ["rerank"],
+                        "agents_registered": True, "intelligence": True, "intelligence_features": [
+                            "rerank", *(SKILL_FEATURES if self.skills else ())],
                         "plan_keys": [*out["plan_keys"], "billing"]}
             return out
 
@@ -110,7 +115,10 @@ class FakeGateway:
         async def put_org(org_id: str, request: Request, authorization: str | None = Header(None)):
             check(authorization)
             body = await request.json()
-            known = set(ADAPTER1_LIMITS) | ({"orgs"} if self.adapter >= 2 else set())
+            known = set(ADAPTER1_LIMITS) | ({"orgs"} if self.adapter >= 2 else set()) | (
+                {"skills", "skill_bytes"} if self.skills else set())
+            if "skills" in (body.get("plan") or {}).get("features", {}) and not self.skills:
+                raise HTTPException(400, "plan feature skills is not known")
             if unknown := set((body.get("plan") or {}).get("limits", {})) - known:
                 raise HTTPException(400, f"plan limit {min(unknown)} is not known")
             if self.adapter < 2 and "name" in (body.get("plan") or {}):
@@ -129,8 +137,9 @@ class FakeGateway:
         @api.get("/cx/v1/control/orgs/{org_id}/usage")
         def org_usage(org_id: str, authorization: str | None = Header(None)):
             check(authorization)
-            return {"org_id": org_id, "gauges": {"spaces": 1, "documents": 10, "tokens": 2}, "today": {"searches": 3},
-                    "limits": {}}
+            more = {"skills": 4, "skill_bytes": 12_000} if self.skills else {}
+            return {"org_id": org_id, "gauges": {"spaces": 1, "documents": 10, "tokens": 2, **more},
+                    "today": {"searches": 3}, "limits": {}}
 
         @api.post("/cx/v1/control/orgs/{org_id}/tokens", status_code=201)
         def mint(org_id: str, authorization: str | None = Header(None)):

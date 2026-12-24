@@ -15,7 +15,7 @@ import type { Member, OrgCard, OrgDetail } from '../types';
 
 const GAUGES: [string, string, string][] = [
   ['spaces', 'Spaces', 'spaces'], ['documents', 'Documents', 'documents'], ['tokens', 'Access tokens', 'tokens'],
-  ['searches', 'Searches today', 'searches_per_day'], ['context_tokens', 'Context tokens today', 'context_tokens_per_day'],
+  ['skills', 'Skills', 'skills'], ['searches', 'Searches today', 'searches_per_day'], ['context_tokens', 'Context tokens today', 'context_tokens_per_day'],
 ];
 
 function Returning({ id, session, onDone }: { id: string; session: string; onDone: () => void }) {

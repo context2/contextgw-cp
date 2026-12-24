@@ -12,7 +12,17 @@ const LIVE = ['active', 'trialing', 'past_due'];
 const ROWS: [string, string][] = [
   ['spaces', 'Spaces'], ['tokens', 'Access tokens'], ['documents', 'Documents'],
   ['searches_per_day', 'Searches a day'], ['requests_per_minute', 'Requests a minute'],
+  ['skills', 'Skills held'], ['skill_bytes', 'Skill storage'],
 ];
+
+const on = (p: CustomerPlan, key: string) => !!p.features.find((f) => f.key === key)?.on;
+const skills = (p: CustomerPlan) => (!on(p, 'skills') ? 'Not included' : on(p, 'skills_smart') ? 'Included, with smart review' : 'Included');
+// Skill limits read as dashes on a plan without skills; storage reads in MB
+function cell(p: CustomerPlan, key: string) {
+  const value = p.limits.find((l) => l.key === key)?.value;
+  if (key.startsWith('skill') && !on(p, 'skills')) return '—';
+  return key === 'skill_bytes' && value ? `${(value / 1_000_000).toLocaleString()} MB` : count(value);
+}
 
 function action(org: OrgCard | undefined, plan: CustomerPlan) {
   if (!org) return null;
@@ -90,9 +100,12 @@ export default function Plans() {
             <Table.Tbody>
               {ROWS.map(([k, label]) => (
                 <Table.Tr key={k}><Table.Td>{label}</Table.Td>
-                  {data.plans.map((p) => <Table.Td key={p.id} className="tabular">{count(p.limits.find((l) => l.key === k)?.value)}</Table.Td>)}
+                  {data.plans.map((p) => <Table.Td key={p.id} className="tabular">{cell(p, k)}</Table.Td>)}
                 </Table.Tr>
               ))}
+              <Table.Tr><Table.Td>Skills</Table.Td>
+                {data.plans.map((p) => <Table.Td key={p.id}>{skills(p)}</Table.Td>)}
+              </Table.Tr>
               <Table.Tr><Table.Td>Intelligence</Table.Td>
                 {data.plans.map((p) => <Table.Td key={p.id}>{p.features.find((f) => f.key === 'intelligence')?.on ? 'Included' : '—'}</Table.Td>)}
               </Table.Tr>

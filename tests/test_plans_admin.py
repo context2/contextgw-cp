@@ -2,7 +2,7 @@
 from fastapi.testclient import TestClient
 
 from cp.app import build_app
-from cp.catalog import PLANS
+from cp.catalog import ADAPTER1_LIMITS, PLANS
 from cp.store import Store
 from tests.conftest import CONSOLE
 
@@ -98,3 +98,30 @@ def test_a_subscribed_plan_follows_its_subscription_unless_forced(registered):
     assert refused.json()["detail"] == "this organization's plan follows its subscription"
     assert registered.patch("/api/orgs/eu-1:acme", json={"plan_id": "pro", "force": True}).json()["plan_id"] == "pro"
     assert registered.patch("/api/orgs/eu-1:acme", json={"status": "active"}).status_code == 200
+
+
+def test_an_older_state_gains_the_skills_feature_and_keeps_its_edits(tmp_path, settings):
+    old = Store(tmp_path / "cp.json")
+    old.data["plans"] = {pid: {**p, "features": {k: v for k, v in p["features"].items()
+                                                 if k not in ("skills", "intelligence_features")},
+                               "limits": {k: v for k, v in p["limits"].items() if not k.startswith("skill")}}
+                         for pid, p in PLANS.items()}
+    old.data["plans"]["basic"]["name"] = "Team"
+    old.data["plans"]["basic"]["limits"]["spaces"] = 7
+    old.data["plans"]["pro"]["features"]["memory"] = False
+    old.data["catalog"] = {"plans": ["free", "basic", "pro"], "limits": list(ADAPTER1_LIMITS), "renamed": True}
+    old.data["orgs"]["eu-1:acme"] = {"org_id": "acme", "gateway": "eu-1", "plan_id": "basic", "synced": True,
+                                      "status": "active", "limits": {}}
+    old.save()
+    with TestClient(build_app(Store(tmp_path / "cp.json"), settings=settings), headers=CONSOLE) as cp:
+        plans = cp.get("/api/catalog").json()["plans"]
+        assert [plans[p]["features"]["skills"] for p in ("free", "basic", "pro")] == [False, True, True]
+        assert [plans[p]["limits"]["skills"] for p in ("free", "basic", "pro")] == [0, 50, 500]
+        assert plans["pro"]["limits"]["skill_bytes"] == 2_000_000_000
+        assert plans["basic"]["name"] == "Team" and plans["basic"]["limits"]["spaces"] == 7
+        assert plans["pro"]["features"]["memory"] is False
+        assert plans["pro"]["features"]["intelligence_features"] == dict.fromkeys(
+            ("skill_review", "skill_recommendation", "skill_quality", "skill_describe"), True)
+        assert plans["basic"]["features"]["intelligence_features"]["skill_review"] is False
+    again = Store(tmp_path / "cp.json")
+    assert again.data["catalog"]["features_v"] == 2

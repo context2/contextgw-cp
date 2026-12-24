@@ -65,3 +65,17 @@ def test_a_customer_cannot_read_intelligence(three, store, settings):
     with TestClient(build_app(store, auth, settings)) as cp:
         cp.cookies.set(COOKIE, auth.issue("ada@example.com", "customer"))
         assert cp.get("/api/intelligence").status_code == 403
+
+
+def test_skill_features_only_on_ultimate(three, fake, store, settings):
+    fake.skills = True
+    poller.poll_once(store, reach(settings))
+    plans = three.get("/api/intelligence").json()["plans"]
+    skill = ("skill_review", "skill_recommendation", "skill_quality", "skill_describe")
+    assert all(plans["pro"]["intelligence_features"][k] is True for k in skill)
+    assert all(plans[p]["intelligence_features"][k] is False for p in ("free", "basic") for k in skill)
+    assert not plans["basic"]["intelligence"] and plans["pro"]["intelligence"]
+    labels = three.get("/api/intelligence").json()["labels"]
+    assert labels["skill_review"] == "Skill security review" and labels["skill_describe"] == "Description helper"
+    three.patch("/api/orgs/eu-1:acme-eu", json={"features": {"intelligence_features": {"skill_review": False}}})
+    assert fake.orgs["acme-eu"]["plan"]["features"]["intelligence_features"]["skill_review"] is False

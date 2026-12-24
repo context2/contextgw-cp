@@ -40,6 +40,10 @@ const ABOUT: Record<string, string> = {
   query_intent: 'Work out what a question is after.',
   memory_curation: 'Decide which memories are worth keeping.',
   personalization: 'Tailor results to the caller’s own memories.',
+  skill_review: 'Check new skills for risky instructions.',
+  skill_recommendation: 'Suggest the best skills for a task.',
+  skill_quality: 'Find duplicate, stale or vague skills.',
+  skill_describe: 'Suggest a clearer skill description.',
 };
 
 // Policy thresholds, grouped by what they guard; a key no group names lands in Other

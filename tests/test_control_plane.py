@@ -618,3 +618,27 @@ def test_the_seed_comes_from_the_environment_and_needs_its_id_url_and_secret():
     want = {"id": "eu-1", "name": "eu-1", "url": "http://gw:8080", "secret": "s" * 32, "region": ""}
     assert seed_from_env(full.get) == want
     assert seed_from_env({k: v for k, v in full.items() if k != "CP_GATEWAY_SECRET"}.get) is None
+
+
+def test_skills_dropped_for_a_gateway_without_it(registered, fake, store, settings):
+    fake.adapter = 3
+    poller.poll_once(store, reach(settings))
+    tenant(registered, "acme", "pro")
+    plan = fake.orgs["acme"]["plan"]
+    assert "skills" not in plan["features"] and "skills" not in plan["limits"] and "skill_bytes" not in plan["limits"]
+    assert "intelligence_features" not in plan["features"]  # none of its keys are the gateway's
+
+
+def test_skills_pushed_when_the_gateway_has_it(registered, fake, store, settings):
+    fake.adapter, fake.skills = 3, True
+    poller.poll_once(store, reach(settings))
+    tenant(registered, "acme", "pro")
+    tenant(registered, "basic-co", "free")
+    plan = fake.orgs["acme"]["plan"]
+    assert plan["features"]["skills"] is True and plan["limits"]["skills"] == 500
+    assert plan["limits"]["skill_bytes"] == 2_000_000_000
+    assert plan["features"]["intelligence_features"] == dict.fromkeys(
+        ("skill_review", "skill_recommendation", "skill_quality", "skill_describe"), True)
+    free = fake.orgs["basic-co"]["plan"]
+    assert free["features"]["skills"] is False and free["limits"]["skills"] == 0
+    assert registered.get("/api/orgs/eu-1:acme").json()["plan"]["limits"]["skills"] == 500

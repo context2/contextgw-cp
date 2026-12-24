@@ -234,3 +234,13 @@ def test_a_member_who_owns_nothing_gets_no_billing(world):
     assert [o["relation"] for o in ada.get("/api/account").json()["orgs"]] == ["member"]
     assert ada.post("/api/account/portal", json={}).status_code == 403
     assert ada.get("/api/account/invoices").status_code == 403
+
+
+def test_plan_comparison_lists_skills(world):
+    shown = world.client().get("/api/account/plans").json()["plans"]
+    by = {p["id"]: {f["key"]: f["on"] for f in p["features"]} for p in shown}
+    assert [by[p]["skills"] for p in ("free", "basic", "pro")] == [False, True, True]
+    assert [by[p]["skills_smart"] for p in ("free", "basic", "pro")] == [False, False, True]
+    pro = next(p for p in shown if p["id"] == "pro")
+    assert {"key": "skills", "label": "Skills", "value": 500} in pro["limits"]
+    assert {"key": "skill_bytes", "label": "Skill storage", "value": 2_000_000_000} in pro["limits"]

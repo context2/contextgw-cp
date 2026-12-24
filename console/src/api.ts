@@ -96,7 +96,7 @@ export interface Overview {
 }
 export interface Plan {
   name: string; price: number; searches_per_1k_cents: number; limits: Record<string, number>;
-  features: { intelligence: boolean; memory: boolean; connectors: string[] | '*'; intelligence_features?: Record<string, boolean> };
+  features: { intelligence: boolean; memory: boolean; skills?: boolean; connectors: string[] | '*'; intelligence_features?: Record<string, boolean> };
   models: Record<string, string>; enabled: boolean; public: boolean; description: string; highlights: string[]; order: number;
   currency: string;
 }

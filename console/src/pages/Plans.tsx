@@ -98,12 +98,14 @@ function Editor({ id, plan, catalog, isNew, onSaved }: { id: string; plan: Plan;
             </Section>
           )}
           {tab === 'features' && (
-            <Section split title="Features" description="Intelligence, memory and the allowed connectors.">
+            <Section split title="Features" description="Intelligence, memory, skills and the allowed connectors.">
               <div style={{ display: 'grid', gap: 10 }}>
                 <Switch label="Intelligence" checked={draft.features.intelligence}
                   onChange={(e) => feature({ intelligence: e.currentTarget.checked })} />
                 <Switch label="Memory" checked={draft.features.memory}
                   onChange={(e) => feature({ memory: e.currentTarget.checked })} />
+                <Switch label="Skills" checked={draft.features.skills ?? true}
+                  onChange={(e) => feature({ skills: e.currentTarget.checked })} />
                 <TagsInput label="Connectors" description="Connector types, or * for all" value={connectors}
                   onChange={(v) => feature({ connectors: v.includes('*') ? '*' : v })} />
                 {draft.features.intelligence && Object.entries(labels.data?.labels ?? {}).map(([k, name]) => (

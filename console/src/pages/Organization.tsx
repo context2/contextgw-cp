@@ -159,6 +159,10 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
                 <Stat key={k} label={name} used={g[k]} cap={org.plan.limits[k]} />
               ))}
               <Stat label="Searches today" used={org.live.today?.searches} cap={org.plan.limits.searches_per_day} />
+              <Stat label="Skills" used={g.skills} cap={org.plan.limits.skills} />
+              <Stat label="Skill storage" used={g.skill_bytes === undefined ? undefined : Math.round(g.skill_bytes / 1e6)}
+                cap={org.plan.limits.skill_bytes ? Math.round(org.plan.limits.skill_bytes / 1e6) : org.plan.limits.skill_bytes}
+                hint="MB" />
             </StatGrid>
           </Section>
         )}

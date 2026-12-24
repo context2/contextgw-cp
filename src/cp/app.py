@@ -249,8 +249,19 @@ def build_app(
         for pid, old in OLD_NAMES.items():
             if pid in plans and plans[pid].get("name") == old:
                 plans[pid]["name"] = PLANS[pid]["name"]
+    if not held.get("features_v"):  # feature keys added since: each plan gains the missing ones, edits stay
+        for pid, plan in plans.items():
+            base = PLANS.get(pid, {}).get("features", {})
+            for name, value in base.items():
+                if name != "connectors":
+                    plan["features"].setdefault(name, copy.deepcopy(value))
+            if isinstance(base.get("intelligence_features"), dict):
+                plan["features"]["intelligence_features"] = {**base["intelligence_features"],
+                                                             **(plan["features"].get("intelligence_features") or {})}
+        for record in store.data["orgs"].values():  # every organization is pushed once, by the next poll
+            record["synced"] = False
     store.data["catalog"] = {"plans": sorted({*held["plans"], *PLANS}), "limits": list(LIMITS), "fields": list(FIELDS),
-                             "renamed": True}
+                             "renamed": True, "features_v": 2}
     store.save()
     adopt_plan = settings.adopt_plan if settings.adopt_plan in plans else DEFAULT_PLAN
     signup_plan = settings.signup_plan if settings.signup_plan in plans else DEFAULT_PLAN
@@ -432,8 +443,14 @@ def build_app(
         known = abilities(record["gateway"])
         plan = {**plan_of(record), "name": plans[record["plan_id"]]["name"]}
         plan["limits"] = {k: v for k, v in plan["limits"].items() if k in known["limits"]}
-        if not known.get("intelligence"):  # a gateway before adapter 3 refuses per-feature switches
-            plan["features"] = {k: v for k, v in plan["features"].items() if k != "intelligence_features"}
+        features = dict(plan["features"])
+        if "skills" not in known.get("features", ()):  # a gateway before skills refuses the switch
+            features.pop("skills", None)
+        switches = {k: v for k, v in (features.pop("intelligence_features", None) or {}).items()
+                    if k in known.get("intelligence_features", ())}
+        if known.get("intelligence") and switches:  # a gateway before adapter 3 refuses per-feature switches
+            features["intelligence_features"] = switches
+        plan["features"] = features
         keys = known.get("plan_keys")
         return {k: v for k, v in plan.items() if k in keys} if keys else {k: v for k, v in plan.items() if k != "name"}
 

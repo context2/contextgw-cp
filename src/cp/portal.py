@@ -24,7 +24,8 @@ from cp.idp import IdpError
 SCOPE_SECONDS = 30
 REFRESH_SECONDS = 5  # a person's gateways are asked again at most this often, even when a page asks for fresh
 RETURNS_PER_MINUTE = 10  # checkout returns a person may check with Stripe in a minute
-FEATURES = {"intelligence": "Intelligence", "memory": "Memory"}
+FEATURES = {"intelligence": "Intelligence", "memory": "Memory", "skills": "Skills"}
+SKILL_SMART = ("skill_review", "skill_recommendation", "skill_quality", "skill_describe")
 USAGE = ("requests", "searches", "reads", "writes", "context_tokens", "intelligence_calls")
 NOT_FOUND = "organization not found"
 OWNER_ONLY = "Only the owner manages billing."
@@ -187,6 +188,7 @@ def mount(app: FastAPI, core: Core) -> None:
                         "owner_name": (tenant.get("owner") or {}).get("name")},
             "usage_hint": {"spaces": [gauges.get("spaces"), limits.get("spaces")],
                            "documents": [gauges.get("documents"), limits.get("documents")],
+                           "skills": [gauges.get("skills"), limits.get("skills")],
                            "searches_today": [today_used(record)["searches"], limits.get("searches_per_day")]},
         }
 
@@ -201,7 +203,10 @@ def mount(app: FastAPI, core: Core) -> None:
             **plan_card(pid), "interval": "month", "order": plan.get("order", 0),
             "description": plan.get("description") or "", "highlights": list(highlights)[:6],
             "limits": limit_rows(limits),
-            "features": [{"key": k, "label": label, "on": bool(features.get(k))} for k, label in FEATURES.items()],
+            "features": [{"key": k, "label": label, "on": bool(features.get(k))} for k, label in FEATURES.items()] + [
+                {"key": "skills_smart", "label": "Skill insights", "on": bool(
+                    features.get("skills") and features.get("intelligence") and any(
+                        (features.get("intelligence_features") or {}).get(k) is not False for k in SKILL_SMART))}],
         }
 
     def members_of(record: dict, how: dict) -> list[dict]:
