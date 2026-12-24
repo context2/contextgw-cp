@@ -41,6 +41,8 @@ def test_an_agent_with_a_live_token_becomes_one_identity_without_a_credential(st
         assert out["sources"]["identity"] == {"configured": True, "allowed": True, "error": None,
                                               "sync": "synced", "write": True, "message": MESSAGES["synced"]}
         assert [e["action"] for e in store.data["audit"]].count("agent.identity.create") == 1
+        [entry] = [e for e in store.data["audit"] if e["action"] == "agent.identity.create"]
+        assert (entry["subject"], entry["detail"]) == (NAME, f"identity {made}")  # the key, then the ThunderID id
 
 
 def test_a_second_poll_changes_nothing(store, settings, thunder, fake):

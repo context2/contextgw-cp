@@ -122,3 +122,21 @@ def test_pickers_offer_organizations_never_tenants():
     assert "data={orgOptions(" in shown["pages/Intelligence.tsx"] and "org: orgOptions(" in shown["pages/Models.tsx"]
     tenant_choices = re.compile(r"o\.tenant\)\)\]\.map\(\(value\) => \(\{ value, label: value \}\)\)")
     assert [name for name, text in shown.items() if tenant_choices.search(text)] == []
+
+
+def test_the_tenants_list_keeps_only_the_columns_needed_to_scan():
+    text = (ROOT / "pages/Tenants.tsx").read_text()
+    columns = text[text.index("const columns"):text.index("];", text.index("const columns"))]
+    assert re.findall(r"\{ key: '(\w+)'", columns) == ["name", "owner", "orgs", "month", "status"]
+
+
+def test_times_are_stamps_never_relative():
+    shown = {p.relative_to(ROOT).as_posix(): p.read_text() for p in SOURCES}
+    assert [n for n, t in shown.items() if re.search(r"TimeAgo|relativeTime|RelativeTimeFormat", t)] == []
+    assert "export function Stamp(" in shown["ui.tsx"] and "stamp(iso, 'local')" in shown["ui.tsx"]
+
+
+def test_every_status_label_reads_in_capitals():
+    css = (ROOT / "styles/components.css").read_text()
+    assert re.search(r"\.status, \.badge-status \.mantine-Badge-label \{[^}]*text-transform: uppercase", css)
+    assert "upper" not in (ROOT / "ui/status.tsx").read_text()
