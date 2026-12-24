@@ -14,8 +14,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
-from starlette.concurrency import run_in_threadpool
 
 KEPT = 512  # events kept for Last-Event-ID replay
 QUEUED = 256  # events one slow stream may fall behind before it is told to read everything again
@@ -267,8 +267,7 @@ def mount(app: FastAPI, h: Hub, store) -> None:
         except Busy as e:
             raise HTTPException(429 if not h.closed else 503, str(e), headers={"Retry-After": "30"}) from None
         operator = user.get("role") in ("admin", "viewer")
-        scoped = (lambda e: _yes()) if operator else customer_filter(
-            store, getattr(app.state, "scope", None), user)
+        scoped = hear_all if operator else customer_filter(store, getattr(app.state, "scope", None), user)
 
         async def allowed(e: Event) -> bool:
             if wanted and e.topic != EVERYTHING and e.topic not in wanted:
@@ -277,7 +276,8 @@ def mount(app: FastAPI, h: Hub, store) -> None:
         return Live(h, s, h.frames(s, last, allowed))
 
 
-async def _yes() -> bool:
+async def hear_all(_: Event) -> bool:
+    """An operator hears every event."""
     return True
 
 
