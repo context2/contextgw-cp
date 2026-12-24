@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from cp.app import Settings, build_app
 from cp.auth import COOKIE, Auth
-from cp.catalog import LIMITS
+from cp.catalog import ADAPTER1_LIMITS
 from cp.mailer import Mailer, MailSettings
 from cp.portal import gateway_uid
 from tests.conftest import ISSUER, SECRET, FakeGateway
@@ -77,7 +77,7 @@ class World:
         self.mailer = Mailer(MailSettings(), transport=self.recorder, store=store) if mail else None
         data = store.data
         data["gateways"]["main"] = {"name": "Main", "url": "http://gateway.test", "region": "eu", "secret": SECRET}
-        data["health"]["main"] = {"up": True, "connected": True, "adapter": adapter, "limits": sorted(LIMITS),
+        data["health"]["main"] = {"up": True, "connected": True, "adapter": adapter, "limits": sorted(ADAPTER1_LIMITS),
                                   "plan_keys": ["id", "name", "limits", "features", "models"], "tenants": True,
                                   "agents": True, "people": adapter >= 3, "org_billing": adapter >= 3}
         for top, who in ((ADA_TOP, ADA), (BOB_TOP, BOB)):
