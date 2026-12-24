@@ -23,6 +23,7 @@ class FakeGateway:
         self.adapter, self.tenants, self.tenants_fail, self.jobs, self.module_headers = 1, [], False, {}, []
         self.seen_agents: list[dict] = []
         self.skills = False  # a gateway with the skills registry: its manifest lists the keys, its gauges the counts
+        self.playground = False  # a gateway that knows the playground insights switch
         self.registered: list[dict] = []  # adapter 3: agent tokens issued on the gateway
         self.secret, self.down_hosts = SECRET, set()  # the secret it checks; hosts that never answer
         self.intelligence = {"enabled": True, "provider": {"type": "typesafe", "model": "ts-large"},
@@ -61,7 +62,8 @@ class FakeGateway:
             if self.adapter >= 3:
                 out |= {"adapter": 3, "version": "0.13.0", "people": True, "org_billing": True,
                         "agents_registered": True, "intelligence": True, "intelligence_features": [
-                            "rerank", *(SKILL_FEATURES if self.skills else ())],
+                            "rerank", *(SKILL_FEATURES if self.skills else ()),
+                            *(["playground_insights"] if self.playground else ())],
                         "plan_keys": [*out["plan_keys"], "billing"]}
             return out
 

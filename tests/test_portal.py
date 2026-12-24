@@ -244,3 +244,9 @@ def test_plan_comparison_lists_skills(world):
     pro = next(p for p in shown if p["id"] == "pro")
     assert {"key": "skills", "label": "Skills", "value": 500} in pro["limits"]
     assert {"key": "skill_bytes", "label": "Skill storage", "value": 2_000_000_000} in pro["limits"]
+
+
+def test_plan_comparison_lists_playground_insights_on_every_plan(world):
+    shown = world.client().get("/api/account/plans").json()["plans"]
+    by = {p["id"]: {f["key"]: f["label"] for f in p["features"] if f["on"]} for p in shown}
+    assert all(by[p].get("playground_insights") == "Playground insights" for p in ("free", "basic", "pro"))

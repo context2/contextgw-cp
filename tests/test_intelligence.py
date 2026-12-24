@@ -79,3 +79,26 @@ def test_skill_features_only_on_ultimate(three, fake, store, settings):
     assert labels["skill_review"] == "Skill security review" and labels["skill_describe"] == "Description helper"
     three.patch("/api/orgs/eu-1:acme-eu", json={"features": {"intelligence_features": {"skill_review": False}}})
     assert fake.orgs["acme-eu"]["plan"]["features"]["intelligence_features"]["skill_review"] is False
+
+
+def test_playground_insights_is_on_for_every_plan_in_the_features_matrix(three, fake, store, settings):
+    fake.playground = True
+    poller.poll_once(store, reach(settings))
+    out = three.get("/api/intelligence").json()
+    assert out["labels"]["playground_insights"] == "Playground insights"
+    on = [out["plans"][p]["intelligence_features"]["playground_insights"] for p in ("free", "basic", "pro")]
+    assert on == [True] * 3
+    assert not out["plans"]["free"]["intelligence"]  # on without the plan having intelligence
+
+
+def test_the_insights_switch_reaches_a_gateway_that_knows_it_and_spares_one_that_does_not(registered, fake, store,
+                                                                                       settings):
+    fake.adapter, fake.playground = 3, True
+    poller.poll_once(store, reach(settings))
+    registered.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1", "plan_id": "free"})
+    assert fake.orgs["acme"]["plan"]["features"]["intelligence_features"] == {"playground_insights": True}
+    fake.playground = False
+    poller.poll_once(store, reach(settings))
+    registered.post("/api/tenants", json={"tenant_id": "globex", "name": "Globex", "gateway": "eu-1",
+                                          "plan_id": "free"})
+    assert "intelligence_features" not in fake.orgs["globex"]["plan"]["features"]  # an older gateway refuses it

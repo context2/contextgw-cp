@@ -2,7 +2,7 @@
 from fastapi.testclient import TestClient
 
 from cp.app import build_app
-from cp.catalog import ADAPTER1_LIMITS, PLANS
+from cp.catalog import ADAPTER1_LIMITS, FIELDS, INTELLIGENCE_FEATURES, LIMITS, PLANS
 from cp.store import Store
 from tests.conftest import CONSOLE
 
@@ -121,7 +121,35 @@ def test_an_older_state_gains_the_skills_feature_and_keeps_its_edits(tmp_path, s
         assert plans["basic"]["name"] == "Team" and plans["basic"]["limits"]["spaces"] == 7
         assert plans["pro"]["features"]["memory"] is False
         assert plans["pro"]["features"]["intelligence_features"] == dict.fromkeys(
-            ("skill_review", "skill_recommendation", "skill_quality", "skill_describe"), True)
+            ("skill_review", "skill_recommendation", "skill_quality", "skill_describe", "playground_insights"), True)
         assert plans["basic"]["features"]["intelligence_features"]["skill_review"] is False
     again = Store(tmp_path / "cp.json")
-    assert again.data["catalog"]["features_v"] == 2
+    assert again.data["catalog"]["features_v"] == 3
+
+
+def test_an_earlier_state_gains_playground_insights_on_every_plan_and_keeps_an_edit(tmp_path, settings):
+    old = Store(tmp_path / "cp.json")
+    old.data["plans"] = {pid: {**p, "features": {**p["features"], "intelligence_features": {
+        k: v for k, v in p["features"]["intelligence_features"].items() if k != "playground_insights"}}}
+        for pid, p in PLANS.items()}
+    old.data["plans"]["pro"]["features"]["intelligence_features"]["skill_review"] = False
+    old.data["plans"]["basic"]["features"]["intelligence_features"]["playground_insights"] = False
+    old.data["catalog"] = {"plans": ["free", "basic", "pro"], "limits": list(LIMITS), "fields": list(FIELDS),
+                           "renamed": True, "features_v": 2}
+    old.data["orgs"]["eu-1:acme"] = {"org_id": "acme", "gateway": "eu-1", "plan_id": "basic", "synced": True,
+                                      "status": "active", "limits": {}}
+    old.save()
+    with TestClient(build_app(Store(tmp_path / "cp.json"), settings=settings), headers=CONSOLE) as cp:
+        plans = cp.get("/api/catalog").json()["plans"]
+        assert plans["free"]["features"]["intelligence_features"]["playground_insights"] is True
+        assert plans["pro"]["features"]["intelligence_features"]["playground_insights"] is True
+        assert plans["basic"]["features"]["intelligence_features"]["playground_insights"] is False  # an operator's edit
+        assert plans["pro"]["features"]["intelligence_features"]["skill_review"] is False  # so is this one
+    again = Store(tmp_path / "cp.json")
+    assert again.data["catalog"]["features_v"] == 3
+
+
+def test_playground_insights_is_on_in_every_catalog_plan_even_without_intelligence():
+    assert all(p["features"]["intelligence_features"]["playground_insights"] is True for p in PLANS.values())
+    assert PLANS["free"]["features"]["intelligence"] is False
+    assert INTELLIGENCE_FEATURES["playground_insights"] == "Playground insights"

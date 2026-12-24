@@ -249,7 +249,7 @@ def build_app(
         for pid, old in OLD_NAMES.items():
             if pid in plans and plans[pid].get("name") == old:
                 plans[pid]["name"] = PLANS[pid]["name"]
-    if not held.get("features_v"):  # feature keys added since: each plan gains the missing ones, edits stay
+    if held.get("features_v", 0) < 3:  # feature keys added since: each plan gains the missing ones, edits stay
         for pid, plan in plans.items():
             base = PLANS.get(pid, {}).get("features", {})
             for name, value in base.items():
@@ -261,7 +261,7 @@ def build_app(
         for record in store.data["orgs"].values():  # every organization is pushed once, by the next poll
             record["synced"] = False
     store.data["catalog"] = {"plans": sorted({*held["plans"], *PLANS}), "limits": list(LIMITS), "fields": list(FIELDS),
-                             "renamed": True, "features_v": 2}
+                             "renamed": True, "features_v": 3}
     store.save()
     adopt_plan = settings.adopt_plan if settings.adopt_plan in plans else DEFAULT_PLAN
     signup_plan = settings.signup_plan if settings.signup_plan in plans else DEFAULT_PLAN

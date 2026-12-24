@@ -108,7 +108,7 @@ function Editor({ id, plan, catalog, isNew, onSaved }: { id: string; plan: Plan;
                   onChange={(e) => feature({ skills: e.currentTarget.checked })} />
                 <TagsInput label="Connectors" description="Connector types, or * for all" value={connectors}
                   onChange={(v) => feature({ connectors: v.includes('*') ? '*' : v })} />
-                {draft.features.intelligence && Object.entries(labels.data?.labels ?? {}).map(([k, name]) => (
+                {Object.entries(labels.data?.labels ?? {}).filter(([k]) => draft.features.intelligence || k === 'playground_insights').map(([k, name]) => (
                   <Switch key={k} label={name} checked={switches[k] !== false}
                     onChange={(e) => feature({
                       intelligence_features: { ...switches, [k]: e.currentTarget.checked },

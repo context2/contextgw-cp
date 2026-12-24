@@ -3,8 +3,10 @@
 
 # The Ultimate only intelligence features of the skills registry
 SKILL_FEATURES = ("skill_review", "skill_recommendation", "skill_quality", "skill_describe")
-SKILL_OFF = dict.fromkeys(SKILL_FEATURES, False)
-SKILL_ON = dict.fromkeys(SKILL_FEATURES, True)
+# Insights under the playground's search: on for every plan, whatever the plan's intelligence
+PLAYGROUND_INSIGHTS = "playground_insights"
+LOWER_SWITCHES = dict.fromkeys(SKILL_FEATURES, False) | {PLAYGROUND_INSIGHTS: True}
+ULTIMATE_SWITCHES = dict.fromkeys(SKILL_FEATURES, True) | {PLAYGROUND_INSIGHTS: True}
 
 PLANS = {
     "free": {"name": "Basic", "price": 0, "searches_per_1k_cents": 0,
@@ -12,7 +14,7 @@ PLANS = {
                         "searches_per_day": 200, "context_tokens_per_day": 50000, "intelligence_calls_per_day": 0,
                         "skills": 0, "skill_bytes": 0},
              "features": {"intelligence": False, "memory": True, "skills": False, "connectors": ["files"],
-                          "intelligence_features": dict(SKILL_OFF)},
+                          "intelligence_features": dict(LOWER_SWITCHES)},
              "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"},
              "enabled": True, "public": True, "order": 0, "currency": "usd", "description": "Try it on your own.",
              "highlights": ["1 space", "200 documents", "200 searches a day"]},
@@ -21,7 +23,7 @@ PLANS = {
                          "searches_per_day": 2000, "context_tokens_per_day": 500000, "intelligence_calls_per_day": 0,
                          "skills": 50, "skill_bytes": 200_000_000},
               "features": {"intelligence": False, "memory": True, "skills": True, "connectors": ["files"],
-                           "intelligence_features": dict(SKILL_OFF)},
+                           "intelligence_features": dict(LOWER_SWITCHES)},
               "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"},
               "enabled": True, "public": True, "order": 1, "currency": "usd", "description": "For small teams.",
               "highlights": ["3 spaces", "2,000 documents", "2,000 searches a day", "Skills"]},
@@ -30,7 +32,7 @@ PLANS = {
                        "searches_per_day": 100000, "context_tokens_per_day": 20000000,
                        "intelligence_calls_per_day": 5000, "skills": 500, "skill_bytes": 2_000_000_000},
             "features": {"intelligence": True, "memory": True, "skills": True, "connectors": "*",
-                         "intelligence_features": dict(SKILL_ON)},
+                         "intelligence_features": dict(ULTIMATE_SWITCHES)},
             "models": {"embedder": "Xenova/bge-base-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-12-v2"},
             "enabled": True, "public": True, "order": 2, "currency": "usd", "description": "For teams in production.",
             "highlights": ["50 spaces", "100,000 searches a day", "Intelligence", "Skills"]},
@@ -65,6 +67,7 @@ INTELLIGENCE_FEATURES = {
     "memory_curation": "Memory curation", "personalization": "Personalization",
     "skill_review": "Skill security review", "skill_recommendation": "Skill suggestions",
     "skill_quality": "Skill health check", "skill_describe": "Description helper",
+    "playground_insights": "Playground insights",
 }
 
 

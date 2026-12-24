@@ -23,6 +23,8 @@ interface Data {
   usage: Usage[];
 }
 
+// Not tied to a plan's intelligence: it is on for every plan unless an operator turns it off
+const EVERY_PLAN = 'playground_insights';
 const TABS = [{ id: 'usage', label: 'Usage' }, { id: 'features', label: 'Features' }, { id: 'overrides', label: 'Overrides' },
   { id: 'policies', label: 'Policies' }, { id: 'settings', label: 'Settings' }];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -44,6 +46,7 @@ const ABOUT: Record<string, string> = {
   skill_recommendation: 'Suggest the best skills for a task.',
   skill_quality: 'Find duplicate, stale or vague skills.',
   skill_describe: 'Suggest a clearer skill description.',
+  playground_insights: 'Explain each Playground search. On every plan.',
 };
 
 // Policy thresholds, grouped by what they guard; a key no group names lands in Other
@@ -177,10 +180,10 @@ function FeaturesTab({ data, catalog, gid, reload }: { data: Data; catalog: Cata
                 </Table.Td>
                 {plans.map(([pid, p]) => (
                   <Table.Td key={pid} className="switch-cell">
-                    <Tooltip label={`${p.name} has no intelligence`} disabled={p.intelligence}>
+                    <Tooltip label={`${p.name} has no intelligence`} disabled={p.intelligence || k === EVERY_PLAN}>
                       <span>
-                        <Switch aria-label={`${name} for ${p.name}`} disabled={!p.intelligence || busy.has(`${pid}:${k}`)}
-                          checked={cell(`${pid}:${k}`, p.intelligence && p.intelligence_features[k] !== false)}
+                        <Switch aria-label={`${name} for ${p.name}`} disabled={(!p.intelligence && k !== EVERY_PLAN) || busy.has(`${pid}:${k}`)}
+                          checked={cell(`${pid}:${k}`, (p.intelligence || k === EVERY_PLAN) && p.intelligence_features[k] !== false)}
                           onChange={(e) => void setPlan(pid, k, e.currentTarget.checked)} />
                       </span>
                     </Tooltip>

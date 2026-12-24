@@ -106,6 +106,9 @@ export default function Plans() {
               <Table.Tr><Table.Td>Skills</Table.Td>
                 {data.plans.map((p) => <Table.Td key={p.id}>{skills(p)}</Table.Td>)}
               </Table.Tr>
+              <Table.Tr><Table.Td>Playground insights</Table.Td>
+                {data.plans.map((p) => <Table.Td key={p.id}>{on(p, 'playground_insights') ? 'Included' : '—'}</Table.Td>)}
+              </Table.Tr>
               <Table.Tr><Table.Td>Intelligence</Table.Td>
                 {data.plans.map((p) => <Table.Td key={p.id}>{p.features.find((f) => f.key === 'intelligence')?.on ? 'Included' : '—'}</Table.Td>)}
               </Table.Tr>
