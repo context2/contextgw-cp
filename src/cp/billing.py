@@ -25,7 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from cp.catalog import DEFAULT_PLAN, LIMIT_NAMES
+from cp.catalog import DEFAULT_PLAN, limit_changes
 from cp.core import Core
 from cp.stripe import STRIPE_VERSION, SignatureError, Stripe, StripeError, mode_of, verify
 
@@ -101,7 +101,7 @@ class Billing:
 
     @property
     def env_secret(self) -> str | None:
-        return getattr(self.core.settings, "stripe_webhook_secret", None) or os.environ.get("CP_STRIPE_WEBHOOK_SECRET")
+        return os.environ.get("CP_STRIPE_WEBHOOK_SECRET")
 
     @property
     def base_url(self) -> str:
@@ -470,14 +470,11 @@ class Billing:
 
     def plan_mail(self, record: dict, old_id: str, effective: str) -> None:
         old, new = self.plans.get(old_id) or self.plans[DEFAULT_PLAN], self.plans[record["plan_id"]]
-        names = {k: LIMIT_NAMES.get(k, k.replace("_", " ").capitalize()) for k in {*old["limits"], *new["limits"]}}
         self.core.tell(record["tenant"], "plan-changed", tenant_name=record["name"], plan=new["name"],
                        old_plan=old["name"],
                        price=f"${new['price']} a month" if new["price"] else "free", effective=effective,
                        plans_url=f"{self.base_url}/account/plans?org={record['gateway']}:{record['org_id']}",
-                       limits=[{"name": names[k], "old": f"{old['limits'].get(k, 0):,}",
-                                "now": f"{new['limits'].get(k, 0):,}"}
-                               for k in new["limits"] if old["limits"].get(k) != new["limits"][k]])
+                       limits=limit_changes(old, new))
 
     def subscription_of(self, event: dict) -> str | None:
         """The subscription an event is about, if it is one we read back from Stripe."""
