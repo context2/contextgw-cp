@@ -6,10 +6,9 @@ from fastapi.testclient import TestClient
 
 from cp import poller
 from cp.app import build_app
-from cp.gateway import Gateway
 from cp.mailer import Mailer, MailSettings
 from cp.store import Store
-from tests.conftest import CONSOLE, ISSUER, SECRET
+from tests.conftest import CONSOLE, SECRET, reach
 from tests.test_mail import Recorder
 
 GATEWAY = {"gateway_id": "eu-1", "name": "F", "url": "http://gateway.test", "secret": SECRET}
@@ -43,7 +42,7 @@ def app(store, settings, fake, recorder):
 
 
 def poll(store, settings, app):
-    make = lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client)  # noqa: E731
+    make = reach(settings)
     poller.poll_once(store, make, adopt=app.app.state.adopt)
 
 
@@ -198,7 +197,7 @@ def test_a_limit_an_older_gateway_does_not_know_is_not_pushed(registered, fake):
 def test_an_upgraded_gateway_never_gets_an_org_count_in_a_plan(registered, fake, store, settings):
     registered.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1"})
     fake.adapter = 2
-    make = lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client)  # noqa: E731
+    make = reach(settings)
     poller.poll_once(store, make, after=registered.app.state.after_poll)
     assert "orgs" not in fake.orgs["acme"]["plan"]["limits"] and fake.orgs["acme"]["plan"]["limits"]["spaces"] == 3
 

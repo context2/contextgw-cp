@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from cp.app import Settings, build_app
 from cp.catalog import ADAPTER1_LIMITS
+from cp.gateway import Gateway
 from cp.store import Store
 
 SECRET = "a-shared-secret-of-at-least-32-characters"
@@ -170,6 +171,11 @@ class FakeGateway:
                 return JSONResponse(self.jobs[job_id], status_code=202,
                                     headers={"Location": f"/cx/v1/control/modules/jobs/{job_id}"})
             return {"ok": True, "action": action, **body}
+
+
+def reach(settings):
+    """What the poller calls for a gateway: the fake one, whatever id it asks for."""
+    return lambda _gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client)
 
 
 @pytest.fixture

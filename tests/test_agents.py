@@ -4,9 +4,8 @@ from fastapi.testclient import TestClient
 from cp import poller
 from cp.agentsync import MESSAGES
 from cp.app import build_app
-from cp.gateway import Gateway
 from cp.idp import agent
-from tests.conftest import CONSOLE, ISSUER, SECRET
+from tests.conftest import CONSOLE, reach
 from tests.test_adoption import GATEWAY, TOP, row
 
 
@@ -33,7 +32,7 @@ def test_an_agent_is_mapped_to_what_the_console_shows():
 def connected(cp, store, settings, fake):
     cp.post("/api/gateways", json=GATEWAY)
     cp.post("/api/gateways/eu-1/connect")
-    make = lambda gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client)  # noqa: E731
+    make = reach(settings)
     poller.poll_once(store, make, adopt=cp.app.state.adopt)
 
 
