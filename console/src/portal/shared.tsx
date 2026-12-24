@@ -12,7 +12,7 @@ import type { Account, Invoice, OrgCard } from './types';
 export const AccountContext = createContext<{ account: Account; reload: () => void } | null>(null);
 export const useAccount = () => useContext(AccountContext)!;
 
-export const money = (cents: number, currency = 'usd') =>
+const money = (cents: number, currency = 'usd') =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency: currency.toUpperCase(), maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 export const price = (cents: number, currency = 'usd') => (cents ? `${money(cents, currency)} / month` : 'No charge');
 // A day as 2026-12-24, the date part of the console's standard stamp
@@ -43,7 +43,7 @@ export function Relation({ org }: { org: OrgCard }) {
   return org.relation === 'member' ? <Badge color="gray" variant="light">Member</Badge> : null;
 }
 
-export function usageLine(org: OrgCard) {
+function usageLine(org: OrgCard) {
   const pair = (name: string, label: string) => {
     const [used, cap] = org.usage_hint[name] ?? [null, null];
     if (used === null) return null;
