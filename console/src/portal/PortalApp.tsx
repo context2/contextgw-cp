@@ -5,6 +5,7 @@ import { session, useApi } from '../api';
 import { ChevronDown, ExternalLink, LogOut } from '../icons';
 import { EmptyBlock, ErrorBlock } from '../ui';
 import { Navigation, SectionContext } from '../ui/context';
+import { LiveDot } from '../ui/LiveDot';
 import { BootLoading, PageLoading } from '../ui/Loading';
 import { Logo } from '../ui/Logo';
 import { Orb } from '../ui/Orb';
@@ -133,6 +134,7 @@ export default function PortalApp() {
             <a className="brand" href="/account" aria-label="Account home" onClick={(e) => { e.preventDefault(); go('overview'); }}><Logo size={24} /></a>
             <span style={{ flex: 1 }} />
             {!small && <OpenConsole />}
+            <LiveDot />
             <ThemeToggle />
             <AccountMenu account={context.account} compact={small} onGo={go} />
           </header>

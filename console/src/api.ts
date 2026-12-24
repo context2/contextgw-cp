@@ -1,5 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { topicsFor, useLive } from './live';
 
 // What a person reads when the server gives no message of its own; never a status code or a parser error
 const FALLBACK: Record<number, string> = {
@@ -45,10 +46,12 @@ export function useApi<T>(path: string | null) {
       setState({ loading: false });
       return;
     }
-    if (!quiet.current) setState((s) => ({ ...s, loading: true }));
+    const silent = quiet.current;
+    if (!silent) setState((s) => ({ ...s, loading: true }));
     quiet.current = false;
     api<T>(path).then(
-      (data) => current && setState({ data, loading: false }),
+      // A quiet read that found nothing new keeps the same object, so drafts seeded from it stay
+      (data) => current && setState((s) => (silent && !s.error && JSON.stringify(s.data) === JSON.stringify(data) ? s : { data, loading: false })),
       (e: Error) => current && setState({ error: e.message, loading: false }),
     );
     return () => { current = false; };
@@ -58,6 +61,7 @@ export function useApi<T>(path: string | null) {
     quiet.current = true;
     setVersion((v) => v + 1);
   }, []);
+  useLive(path === null ? [] : topicsFor(path), refresh);
   return { ...state, reload, refresh };
 }
 
