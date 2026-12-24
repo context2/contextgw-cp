@@ -8,6 +8,7 @@ import { Filter } from '../ui/Filter';
 import { Orb } from '../ui/Orb';
 import { RowMenu } from '../ui/RowMenu';
 import { stamp } from '../ui/stamp';
+import { auditDetail } from './shared';
 
 type Record = Audit & { id: string };
 
@@ -79,7 +80,9 @@ export default function AuditLog() {
     { key: 'when', title: 'Time', sortable: true, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{time(r.at)}</span> },
     { key: 'actor', title: 'Who', render: (r) => <Group gap={8} wrap="nowrap"><Orb name={r.actor} size={22} /><Text size="sm">{r.actor}</Text></Group> },
     { key: 'action', title: 'Action', render: (r) => <span className="mono">{r.action}</span> },
-    { key: 'detail', title: 'Detail', render: (r) => <Text size="sm" c="dimmed" truncate maw={260}>{r.detail || '—'}</Text> },
+    { key: 'detail', title: 'Detail', render: (r) => (
+      <><Text size="sm" className="mono" truncate maw={320}>{r.subject || '—'}</Text>
+        {auditDetail(r) && <Text size="xs" c="dimmed" truncate maw={320}>{auditDetail(r)}</Text>}</>) },
     { key: 'actions', title: <span className="sr-only">Actions</span>, width: 72, align: 'right', render: (r) => (
       <RowMenu label={`${r.action} on ${r.subject}`} actions={[
         { key: 'subject', label: 'Copy subject', icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(r.subject) },

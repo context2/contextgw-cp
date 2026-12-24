@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { type GatewayDetail, type Overview, api, useApi } from '../api';
 import { KeyRound, Plus } from '../icons';
 import {
-  ActionButton, CodeBlock, Dialog, ErrorBlock, Facts, FormGrid, Page, Section, Summary, TimeAgo, notify, useGo,
+  ActionButton, CodeBlock, Dialog, ErrorBlock, Facts, FormGrid, Page, Section, Stamp, Summary, notify, useGo,
 } from '../ui';
 import { StatusBadge } from '../ui/status';
 import { Loading } from '../ui/Loading';
@@ -150,7 +150,7 @@ function Detail({ gid }: { gid: string }) {
               <Facts items={[
                 ['Reachable', up ? 'Yes' : 'No'],
                 ['Connected', g.health.connected ? 'Yes, it takes orders from here' : 'No'],
-                ['Last poll', g.health.at ? <TimeAgo iso={g.health.at} /> : '—'],
+                ['Last poll', <Stamp iso={g.health.at} />],
                 ['Tenants', g.tenants],
                 ...(g.health.error
                   ? [['Last error', <span key="e" className="mono">{g.health.error}</span>] as Fact] : []),
@@ -191,7 +191,7 @@ function Detail({ gid }: { gid: string }) {
               )}>
               <Facts items={[
                 ['Secret', g.secret.set ? 'Set, and never shown again' : 'Not set'],
-                ['Rotated', g.secret.rotated_at ? <TimeAgo iso={g.secret.rotated_at} /> : 'Never'],
+                ['Rotated', <Stamp iso={g.secret.rotated_at} />],
                 ['Rotation', g.secret.pending ? 'Waiting for the gateway to switch' : 'None in progress'],
               ]} />
             </Section>

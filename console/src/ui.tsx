@@ -8,6 +8,7 @@ import { Navigation, SectionContext, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
 import { type ToastOptions, notice, updateToast } from './ui/notices';
 import { TableLoading } from './ui/Loading';
+import { stamp } from './ui/stamp';
 
 export const useGo = () => useContext(Navigation);
 
@@ -187,12 +188,15 @@ export function Meta({ items }: { items: ReactNode[] }) {
   return <span className="meta">{shown.map((item, i) => <span key={i}>{item}</span>)}</span>;
 }
 
-export function TimeAgo({ iso, action }: { iso?: string | null; action?: ReactNode }) {
-  const valid = !!iso && !Number.isNaN(new Date(iso).getTime());
-  const text = <>{action && <>{action} </>}{relativeTime(iso)}</>;
-  return valid
-    ? <Tooltip label={new Date(iso!).toLocaleString()}><time dateTime={iso!}>{text}</time></Tooltip>
-    : <span style={{ color: 'var(--app-muted)' }}>{text}</span>;
+// A moment as 2026-12-24 14:31:08 in local time, the audit log's format; the UTC instant sits in the tooltip
+export function Stamp({ iso }: { iso?: string | null }) {
+  if (!iso || Number.isNaN(new Date(iso).getTime())) return <span style={{ color: 'var(--app-muted)' }}>—</span>;
+  const utc = new Date(iso).toISOString();
+  return (
+    <Tooltip label={`${utc.slice(0, 19).replace('T', ' ')} UTC`}>
+      <time dateTime={utc} className="mono" style={{ whiteSpace: 'nowrap' }}>{stamp(iso, 'local')}</time>
+    </Tooltip>
+  );
 }
 
 export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
@@ -407,18 +411,6 @@ export function ActionButton({ onClick, ...props }: Omit<ButtonProps, 'onClick'>
     try { await onClick(); } finally { setBusy(false); }
   };
   return <Button {...props} loading={busy || props.loading} onClick={() => void run()} />;
-}
-
-export function relativeTime(iso?: string | null): string {
-  if (!iso || Number.isNaN(new Date(iso).getTime())) return 'Never';
-  const seconds = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
-  const units: [Intl.RelativeTimeFormatUnit, number][] = [['year', 31536000], ['month', 2592000], ['day', 86400],
-    ['hour', 3600], ['minute', 60]];
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-  for (const [unit, size] of units) {
-    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
-  }
-  return 'just now';
 }
 
 export interface ConfirmState {

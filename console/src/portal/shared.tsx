@@ -4,6 +4,7 @@ import { createContext, useContext } from 'react';
 import { api } from '../api';
 import { ExternalLink } from '../icons';
 import { type Column, DataTable, type Listing, useGo } from '../ui';
+import { stamp } from '../ui/stamp';
 import { type Tone, StatusBadge } from '../ui/status';
 import type { Account, Invoice, OrgCard } from './types';
 
@@ -13,7 +14,9 @@ export const useAccount = () => useContext(AccountContext)!;
 export const money = (cents: number, currency = 'usd') =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency: currency.toUpperCase(), maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 export const price = (cents: number, currency = 'usd') => (cents ? `${money(cents, currency)} / month` : 'No charge');
-export const date = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+// A day as 2026-12-24, the date part of the console's standard stamp
+export const date = (iso?: string | null) => (
+  iso && !Number.isNaN(new Date(iso).getTime()) ? stamp(iso, 'local').slice(0, 10) : '—');
 export const count = (n?: number | null) => (n === null || n === undefined ? '—' : n.toLocaleString());
 
 const BILLING: Record<string, [Tone, string]> = {
