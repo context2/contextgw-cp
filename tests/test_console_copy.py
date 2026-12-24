@@ -153,3 +153,10 @@ def test_no_middle_dot_separators():
                 if "·" in text or "&middot;" in text:
                     found.append(str(path.relative_to(root)))
     assert not found, f"middle dot found in: {found}"
+
+
+def test_no_progress_bars_only_stats():
+    files = sorted(ROOT.rglob("*.tsx")) + sorted(ROOT.rglob("*.css"))
+    bar = re.compile(r"import \{[^}]*\bProgress\b[^}]*\} from '@mantine/core'|\.meter\b|progress-bar|className=\"meter")
+    assert [p.relative_to(ROOT).as_posix() for p in files if bar.search(p.read_text())] == []
+    assert "export function Stat(" in (ROOT / "ui/Stat.tsx").read_text()
