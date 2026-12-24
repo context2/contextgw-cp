@@ -127,7 +127,7 @@ def test_pickers_offer_organizations_never_tenants():
 def test_the_tenants_list_keeps_only_the_columns_needed_to_scan():
     text = (ROOT / "pages/Tenants.tsx").read_text()
     columns = text[text.index("const columns"):text.index("];", text.index("const columns"))]
-    assert re.findall(r"\{ key: '(\w+)'", columns) == ["name", "owner", "orgs", "month", "status"]
+    assert re.findall(r"\{ key: '(\w+)'", columns) == ["name", "owner", "orgs", "status"]
 
 
 def test_times_are_stamps_never_relative():
