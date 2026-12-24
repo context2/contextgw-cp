@@ -19,7 +19,8 @@ export function GatewayTable({ rows }: { rows: Gateway[] }) {
       </Group>) },
     { key: 'orgs', title: 'Organizations', align: 'right', render: (g) => <span className="tabular">{g.orgs}</span> },
   ];
-  return <DataTable label="Gateways" columns={columns} rows={rows} rowKey={(g) => g.gateway_id} onRowClick={(g) => go('gateways', g.gateway_id)} />;
+  const shown = columns.filter((c) => c.key !== 'region' || rows.some((g) => g.region));
+  return <DataTable label="Gateways" columns={shown} rows={rows} rowKey={(g) => g.gateway_id} onRowClick={(g) => go('gateways', g.gateway_id)} />;
 }
 
 export default function Overview() {

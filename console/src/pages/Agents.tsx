@@ -82,7 +82,7 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
             <Filter label="Status" all="All statuses" options={STATUSES} value={statuses} onChange={setStatuses} />
           </>
         )}>
-        <DataTable label="Agents" columns={columns} rows={rows} listing={list} rowKey={(a) => a.key} />
+        <DataTable label="Agents" columns={columns.filter((c) => c.key !== 'tokens' || rows.some((a) => a.tokens_active != null))} rows={rows} listing={list} rowKey={(a) => a.key} />
       </ListShell>
     </Stack>
   );

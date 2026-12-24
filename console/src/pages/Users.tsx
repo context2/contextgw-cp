@@ -75,7 +75,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
             <Select aria-label="Status" w={170} value={status} onChange={(v) => v && setStatus(v)} data={STATUSES} />
           </>
         )}>
-        <DataTable label="Accounts" columns={columns} rows={rows} listing={list} rowKey={(u) => u.id} />
+        <DataTable label="Accounts" columns={columns.filter((c) => c.key !== 'type' || rows.some((u) => u.type))} rows={rows} listing={list} rowKey={(u) => u.id} />
       </ListShell>
     </>
   );
