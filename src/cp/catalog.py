@@ -53,3 +53,10 @@ INTELLIGENCE_FEATURES = {
     "query_rewrite": "Query rewrite", "rerank": "Rerank", "query_intent": "Query intent",
     "memory_curation": "Memory curation", "personalization": "Personalization",
 }
+
+
+def limit_changes(old: dict, new: dict) -> list[dict]:
+    """The limits a move from one plan to another changes, as the plan-changed mail lists them."""
+    names = {k: LIMIT_NAMES.get(k, k.replace("_", " ").capitalize()) for k in {*old["limits"], *new["limits"]}}
+    return [{"name": names[k], "old": f"{old['limits'].get(k, 0):,}", "now": f"{new['limits'].get(k, 0):,}"}
+            for k in new["limits"] if old["limits"].get(k) != new["limits"][k]]

@@ -10,16 +10,13 @@ class Core:
     store: Any
     plans: dict
     settings: Any
-    vault: Any
     mailer: Any
     idp: Any
     gateway: Callable
     push: Callable
-    view: Callable
     orgs_where: Callable
     org_record: Callable
     key_of: Callable
-    month_usage: Callable
     plan_of: Callable
     abilities: Callable
     tell: Callable

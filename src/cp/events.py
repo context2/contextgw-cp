@@ -163,20 +163,6 @@ class Hub:
             self.leave(s)
 
 
-hub = Hub()
-
-
-def use(h: Hub) -> Hub:
-    """The hub `publish` tells; each app sets its own."""
-    global hub
-    hub = h
-    return h
-
-
-def publish(topic: str, key: str | None = None, tenant: str | None = None) -> None:
-    hub.publish(topic, key, tenant)
-
-
 def route_topic(method: str, path: str, status: int) -> str | None:
     """The topic of an operator route that changed something, told after it answered."""
     if method in ("GET", "HEAD", "OPTIONS") or status >= 400 or not path.startswith("/api/"):

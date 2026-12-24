@@ -29,12 +29,12 @@ from cp.catalog import (
     DEFAULT_PLAN,
     FIELDS,
     INTELLIGENCE_FEATURES,
-    LIMIT_NAMES,
     LIMITS,
     MAX_ORGS,
     MODELS,
     OLD_NAMES,
     PLANS,
+    limit_changes,
 )
 from cp.core import Core
 from cp.gateway import Gateway, GatewayError
@@ -51,10 +51,10 @@ HOST = "control.cxt2.xyz"
 PUBLIC = ("/api/public/", "/assets/", "/auth/", "/healthz", "/signup", "/favicon.svg", "/img/")
 SIGNUPS_PER_HOUR = 5
 SIGNED_UP = r"^u-[0-9a-f]{12}$"  # the handle a gateway gives the tenant of a person who signs in
+EMAIL = r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,}$"
 JOB_DONE = ("succeeded", "failed")
 JOB_DAYS = 7  # finished plugin jobs are kept this long
 PlanId = Annotated[str, Field(pattern=HANDLE)]
-LIVE = ("active", "trialing", "past_due")  # a subscription in these states sets the plan
 BILLED = ("active", "past_due")  # what counts in MRR
 who: ContextVar[str] = ContextVar("who", default="system")
 
@@ -85,11 +85,11 @@ class Settings:
     def from_env(cls) -> "Settings":
         env = os.environ.get
         return cls(
-            env("CP_ISSUER", HOST),
-            int(env("CP_POLL_SECONDS", "60")),
-            env("CP_SIGNUP_GATEWAY"),
-            env("CP_STRIPE_KEY"),
-            env("CP_SECRET_KEY"),
+            issuer=env("CP_ISSUER", HOST),
+            poll_seconds=int(env("CP_POLL_SECONDS", "60")),
+            signup_gateway=env("CP_SIGNUP_GATEWAY"),
+            stripe_key=env("CP_STRIPE_KEY"),
+            secret_key=env("CP_SECRET_KEY"),
             idp_url=env("CP_IDP_URL"),
             idp_client_id=env("CP_IDP_CLIENT_ID"),
             idp_client_secret=env("CP_IDP_CLIENT_SECRET"),
@@ -102,6 +102,19 @@ class Settings:
             adopt_plan=env("CP_ADOPT_PLAN", DEFAULT_PLAN),
             signup_plan=env("CP_SIGNUP_PLAN", DEFAULT_PLAN),
         )
+
+
+def now_iso() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def this_month() -> str:
+    return datetime.now(UTC).strftime("%Y-%m")
+
+
+def add_counts(total: dict, counts: dict) -> None:
+    for name, n in counts.items():
+        total[name] = total.get(name, 0) + n
 
 
 def seed_from_env(env) -> dict | None:
@@ -137,9 +150,7 @@ class Features(BaseModel):
 
 
 class TenantBody(BaseModel):
-    email: str | None = Field(
-        None, pattern=r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,}$"
-    )  # who the tenant's mail goes to
+    email: str | None = Field(None, pattern=EMAIL)  # who the tenant's mail goes to
     tenant_id: str = Field(pattern=HANDLE)
     name: str
     gateway: str
@@ -156,13 +167,11 @@ class OrgBody(BaseModel):
 
 class MailTest(BaseModel):
     template: str
-    to: str = Field(pattern=r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,}$")
+    to: str = Field(pattern=EMAIL)
 
 
 class OrgChange(BaseModel):
-    reason: str | None = Field(
-        None, max_length=120
-    )  # said in the mail to the tenant when the organization is suspended
+    reason: str | None = Field(None, max_length=120)  # said in the mail to the tenant when it is suspended
     status: Literal["active", "suspended"] | None = None
     plan_id: PlanId | None = None
     limits: dict[str, int] | None = None
@@ -173,7 +182,7 @@ class OrgChange(BaseModel):
 class Signup(BaseModel):
     tenant_id: str = Field(pattern=HANDLE)
     name: str = Field(min_length=1, max_length=80)
-    email: str = Field(pattern=r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,}$")
+    email: str = Field(pattern=EMAIL)
 
 
 class PlanBody(BaseModel):
@@ -249,7 +258,7 @@ def build_app(
     adopt_plan = settings.adopt_plan if settings.adopt_plan in plans else DEFAULT_PLAN
     signup_plan = settings.signup_plan if settings.signup_plan in plans else DEFAULT_PLAN
     manifests: dict[str, dict] = {}  # what a gateway can do, read once when no poll has said so yet
-    hub = events.use(events.Hub())
+    hub = events.Hub()
 
     seed = settings.gateway_seed
     if seed and seed["id"] not in store.data["gateways"]:  # registered once; the poller connects it
@@ -359,10 +368,15 @@ def build_app(
     def gateway_failed(_, e: GatewayError):
         return JSONResponse({"detail": e.detail}, status_code=e.status if e.status != 401 else 502)
 
-    def gateway(gateway_id: str) -> Gateway:
+    def gateway_record(gateway_id: str) -> dict:
+        """The gateway's record, or a 404 for one that is not registered."""
         record = store.data["gateways"].get(gateway_id)
         if record is None:
             raise HTTPException(404, f"gateway '{gateway_id}' is not registered")
+        return record
+
+    def gateway(gateway_id: str) -> Gateway:
+        record = gateway_record(gateway_id)
         try:
             keys = [vault.unseal(record["secret"])] + ([vault.unseal(record["secret_next"])]
                                                        if record.get("secret_next") else [])
@@ -378,9 +392,6 @@ def build_app(
             record["secret"], record["rotated_at"] = record.pop("secret_next"), now_iso()
             store.save()
             store.audit("gateway.secret_rotated", gid, "the gateway answered to the new secret", "system")
-
-    def now_iso() -> str:
-        return datetime.now(UTC).isoformat(timespec="seconds")
 
     def org_record(key: str, root: bool = False) -> dict:
         """An organization; a tenant's hidden root answers only to `root`, as if it did not exist."""
@@ -482,7 +493,7 @@ def build_app(
         sent = store.data.setdefault("welcomed", {})
         if tid in sent or not store.data["tenants"].get(tid, {}).get("email") or not mailer.configured:
             return
-        sent[tid] = datetime.now(UTC).isoformat(timespec="seconds")
+        sent[tid] = now_iso()
         email = store.data["tenants"][tid]["email"]
         first = (name or email.split("@")[0].replace(".", " ")).title().split()
         tell(tid, "welcome", first_name=first[0] if first else "there")
@@ -606,15 +617,11 @@ def build_app(
                 push(record)
         usage_alerts()
 
-    app.state.adopt, app.state.after_poll = adopt, after_poll
-    app.state.subscribed = lambda key: False
-    app.state.plan_changed = lambda pid: None
+    app.state.adopt, app.state.after_poll, app.state.usage_alerts = adopt, after_poll, usage_alerts
 
     @app.get("/api/catalog")
     def catalog():
         return {"plans": plans, "models": MODELS, "limits": LIMITS}
-
-    app.state.usage_alerts = usage_alerts
 
     def checked_plan(body: PlanBody) -> dict:
         body.limits.pop("orgs", None)  # an older console still sends it: the cap is the tenant's
@@ -684,13 +691,14 @@ def build_app(
                     "orgs": len(orgs_where(gateway=gid)),
                 }
             )
-        orgs = [view(r) for r in orgs_where()]
-        month = datetime.now(UTC).strftime("%Y-%m")
-        paying = [r for r in orgs_where() if (r.get("billing") or {}).get("status") in BILLED]
-        manual = [r for r in orgs_where() if top(r) and invoice_key(r, month) in store.data["invoices"]]
+        visible = orgs_where()
+        orgs = [view(r) for r in visible]
+        month = this_month()
+        paying = [r for r in visible if (r.get("billing") or {}).get("status") in BILLED]
+        manual = [r for r in visible if top(r) and invoice_key(r, month) in store.data["invoices"]]
         mrr = sum(plans[r["plan_id"]]["price"] for r in paying) + sum(
             sum(c for _, c in invoice_lines(r, month)) / 100 for r in manual)  # a hidden root is never billed
-        tops = [r for r in orgs_where() if top(r) and r["status"] == "active"]
+        tops = [r for r in visible if top(r) and r["status"] == "active"]
         return {
             "gateways": gateways,
             "tenants": len(store.data["tenants"]),
@@ -883,9 +891,7 @@ def build_app(
 
     @app.get("/api/gateways/{gateway_id}")
     def gateway_detail(gateway_id: str):
-        g = store.data["gateways"].get(gateway_id)
-        if g is None:
-            raise HTTPException(404, f"gateway '{gateway_id}' is not registered")
+        g = gateway_record(gateway_id)
         health = store.data["health"].get(gateway_id) or {"up": False, "connected": False}
         return {**gateway_row(gateway_id, g), "health": {k: v for k, v in health.items() if k != "limits"},
                 "orgs": len(orgs_where(gateway=gateway_id)), "tenants": sum(
@@ -893,9 +899,7 @@ def build_app(
 
     @app.patch("/api/gateways/{gateway_id}")
     def change_gateway(gateway_id: str, body: GatewayChange):
-        g = store.data["gateways"].get(gateway_id)
-        if g is None:
-            raise HTTPException(404, f"gateway '{gateway_id}' is not registered")
+        g = gateway_record(gateway_id)
         changes = body.model_dump(exclude_none=True, exclude={"force"})
         if "url" in changes and changes["url"].rstrip("/") != g["url"].rstrip("/") and not body.force:
             moved = gateway(gateway_id)
@@ -915,9 +919,7 @@ def build_app(
     @app.post("/api/gateways/{gateway_id}/secret")
     def rotate_secret(gateway_id: str, body: SecretBody | None = None):
         """Step one of a rotation: the new secret is kept beside the old until the gateway answers to it."""
-        g = store.data["gateways"].get(gateway_id)
-        if g is None:
-            raise HTTPException(404, f"gateway '{gateway_id}' is not registered")
+        g = gateway_record(gateway_id)
         value = (body.secret if body else None) or secrets.token_urlsafe(48)
         g["secret_next"] = vault.seal(value)
         store.save()
@@ -926,9 +928,7 @@ def build_app(
 
     @app.delete("/api/gateways/{gateway_id}/secret/next")
     def abandon_secret(gateway_id: str):
-        g = store.data["gateways"].get(gateway_id)
-        if g is None:
-            raise HTTPException(404, f"gateway '{gateway_id}' is not registered")
+        g = gateway_record(gateway_id)
         dropped = g.pop("secret_next", None) is not None
         store.save()
         if dropped:
@@ -958,7 +958,7 @@ def build_app(
     @app.get("/api/tenants")
     def tenants():
         rows, incomplete = [], 0
-        used = month_usage(datetime.now(UTC).strftime("%Y-%m"))
+        used = month_usage(this_month())
         for tid, t in store.data["tenants"].items():
             members = orgs_where(tenant=tid)  # its organizations: never its hidden root
             root = store.data["orgs"].get(key_of(t["gateway"], tid))
@@ -1010,7 +1010,7 @@ def build_app(
             "error": None,
         }
         store.data["tenants"][tenant_id] = {"name": name, "gateway": gateway_id, "origin": "control",
-                                            "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                                            "created_at": now_iso(),
                                             **({"email": email} if email else {})}
         store.data["orgs"][key_of(gateway_id, tenant_id)] = record
         push(record)
@@ -1138,8 +1138,6 @@ def build_app(
                     tell(record["tenant"], "org-reactivated", org_name=record["name"])
             if record["plan_id"] != before["plan_id"] and top(record):
                 old, new = plans[before["plan_id"]], plans[record["plan_id"]]
-                keys = {*old["limits"], *new["limits"]}
-                names = {k: LIMIT_NAMES.get(k, k.replace("_", " ").capitalize()) for k in keys}
                 tell(
                     record["tenant"],
                     "plan-changed",
@@ -1149,11 +1147,7 @@ def build_app(
                     price=f"${new['price']} a month" if new["price"] else "free",
                     effective="now",
                     plans_url=f"{mailer.settings.console_url}/billing",
-                    limits=[
-                        {"name": names[k], "old": f"{old['limits'].get(k, 0):,}", "now": f"{new['limits'].get(k, 0):,}"}
-                        for k in new["limits"]
-                        if old["limits"].get(k) != new["limits"][k]
-                    ],
+                    limits=limit_changes(old, new),
                 )
         return view(record)
 
@@ -1209,7 +1203,7 @@ def build_app(
             out = g.call("POST", f"/modules/{body.action}", payload, headers={"Prefer": "respond-async",
                          "Idempotency-Key": key}, timeout=30 if abilities(gateway_id).get("module_jobs") else 900)
             if out.get("accepted") and out.get("job_id"):
-                now = datetime.now(UTC).isoformat(timespec="seconds")
+                now = now_iso()
                 jobs = store.data["plugin_jobs"].setdefault(gateway_id, {})
                 jobs[out["job_id"]] = {"name": body.name, "action": body.action, "version": body.version,
                                        "state": "running" if out.get("state") != "queued" else "queued",
@@ -1243,7 +1237,7 @@ def build_app(
                 if e.status != 404:  # the gateway is busy or away for a moment: the job is still what it was
                     return {"job_id": job_id, **job, "reachable": False, "detail": e.detail}
                 job.update(state="failed", error={"code": "lost", "detail": "the gateway no longer knows this job"})
-            job["updated_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+            job["updated_at"] = now_iso()
             if job["state"] in JOB_DONE:
                 if job["state"] == "succeeded":
                     store.data["plugins"].get(gateway_id, {}).pop(job["name"], None)
@@ -1266,13 +1260,12 @@ def build_app(
         return {"usage": sorted(rows, key=lambda r: (r["day"], r["gateway"], r["org"]), reverse=True)}
 
     def month_usage(month: str) -> dict[str, dict]:
+        """Each tenant's counts for the month, summed over its visible organizations."""
         used: dict[str, dict] = {}
         for row in store.data["usage"].values():
             record = store.data["orgs"].get(key_of(row["gateway"], row["org"]))
             if record and not record.get("hidden") and row["day"].startswith(month):
-                total = used.setdefault(record["tenant"], {})
-                for name, n in row["counts"].items():
-                    total[name] = total.get(name, 0) + n
+                add_counts(used.setdefault(record["tenant"], {}), row["counts"])
         return used
 
     def invoice_key(record: dict, month: str) -> str:
@@ -1290,27 +1283,29 @@ def build_app(
             inside, grown = inside | more, bool(more)
         return inside
 
+    def inside_rows(record: dict, month: str) -> list[dict]:
+        """The month's usage rows of the organization and the visible ones inside it."""
+        inside = under(record)
+        return [r for r in store.data["usage"].values()
+                if r["gateway"] == record["gateway"] and r["org"] in inside and r["day"].startswith(month)]
+
     def invoice_lines(record: dict, month: str) -> list[tuple[str, int]]:
         plan = plans[record["plan_id"]]
-        inside = under(record)
-        searches = sum(r["counts"].get("searches", 0) for r in store.data["usage"].values()
-                       if r["gateway"] == record["gateway"] and r["org"] in inside and r["day"].startswith(month))
+        searches = sum(r["counts"].get("searches", 0) for r in inside_rows(record, month))
         lines = [(f"{plan['name']} plan, {month}", plan["price"] * 100)]
         if cents := round(searches * plan.get("searches_per_1k_cents", 0) / 1000):
             lines.append((f"{searches:,} searches, {month}", cents))
         return lines
 
     def inside_usage(record: dict, month: str) -> dict:
-        inside, total = under(record), {}
-        for r in store.data["usage"].values():
-            if r["gateway"] == record["gateway"] and r["org"] in inside and r["day"].startswith(month):
-                for name, n in r["counts"].items():
-                    total[name] = total.get(name, 0) + n
+        total: dict[str, int] = {}
+        for r in inside_rows(record, month):
+            add_counts(total, r["counts"])
         return total
 
     @app.get("/api/billing")
     def billing():
-        month = datetime.now(UTC).strftime("%Y-%m")
+        month = this_month()
         rows = []
         for r in store.data["orgs"].values():  # one preview per organization at the top of its tenant
             sent = store.data["invoices"].get(invoice_key(r, month))
@@ -1371,7 +1366,7 @@ def build_app(
         if not top(record):
             raise HTTPException(409, "an organization inside another is billed on that organization's invoice")
         tenant_id = record["tenant"]
-        month = month or datetime.now(UTC).strftime("%Y-%m")
+        month = month or this_month()
         if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", month):
             raise HTTPException(400, "month is YYYY-MM")
         if not settings.stripe_key:
@@ -1541,8 +1536,7 @@ def build_app(
         policies: dict[str, dict]
 
     def intelligent(gid: str):
-        if gid not in store.data["gateways"]:
-            raise HTTPException(404, f"gateway '{gid}' is not registered")
+        gateway_record(gid)
         if not abilities(gid).get("intelligence"):
             raise HTTPException(409, "this gateway cannot be managed from here yet: update it first")
         return gateway(gid)
@@ -1560,8 +1554,8 @@ def build_app(
         audit("intelligence.policies", gateway_id, ", ".join(sorted(body.policies)))
         return out
 
-    core = Core(store, plans, settings, vault, mailer, idp, gateway, push, view, orgs_where, org_record, key_of,
-                month_usage, plan_of, abilities, tell, audit, auth)
+    core = Core(store, plans, settings, mailer, idp, gateway, push, orgs_where, org_record, key_of, plan_of, abilities,
+                tell, audit, auth)
     mount_portal(app, core)
     mount_billing(app, core)
     events.mount(app, hub, store)
@@ -1596,7 +1590,7 @@ def build_app(
     def customer_seen() -> None:
         """Someone signed in as a customer: from now on the first-admin fallback is closed for good."""
         if auth.portal and not store.data.get("customer_seen"):
-            store.data["customer_seen"] = datetime.now(UTC).isoformat(timespec="seconds")
+            store.data["customer_seen"] = now_iso()
             store.save()
 
     def console_owner(claims: dict) -> str | None:
@@ -1607,7 +1601,7 @@ def build_app(
         (with CP_PORTAL=off and no CP_FIRST_ADMIN_EMAIL, the first person to sign in, as before).
         """
         iss, sub, email = claims.get("iss"), str(claims["sub"]), (verified_email(claims) or "").lower()
-        now, held = datetime.now(UTC).isoformat(timespec="seconds"), store.data.get("owner")
+        now, held = now_iso(), store.data.get("owner")
         asked = idp_email(sub) if isinstance(held, str) and held and email != held.strip().lower() else None
         with store.lock:  # the identity provider is asked above, never while the store is locked
             held = store.data.get("owner")

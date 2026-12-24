@@ -15,7 +15,6 @@ from fastapi import HTTPException, Request
 COOKIE, FLOW = "cp_session", "cp_flow"
 SESSION_SECONDS = 8 * 3600
 FLOW_SECONDS = 600
-ROLES = ("admin", "viewer", "customer")
 PERSON = ("uid", "iss", "email", "name")  # what a session keeps of the ID token
 
 
