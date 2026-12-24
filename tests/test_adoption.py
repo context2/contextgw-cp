@@ -211,9 +211,10 @@ def test_an_older_state_gains_the_free_plan_and_loses_the_org_count(tmp_path, se
     assert again.data["plugin_jobs"] == {}
     with TestClient(build_app(again, settings=settings)) as cp:
         plans = cp.get("/api/catalog").json()["plans"]
-        assert plans["basic"]["limits"] == {"spaces": 3} and plans["free"]["price"] == 0
+        assert plans["basic"]["limits"] == {"spaces": 3, "skills": 50, "skill_bytes": 200_000_000} \
+            and plans["free"]["price"] == 0
     with TestClient(build_app(Store(tmp_path / "cp.json"), settings=settings)) as cp:
-        assert cp.get("/api/catalog").json()["plans"]["basic"]["limits"] == {"spaces": 3}
+        assert "orgs" not in cp.get("/api/catalog").json()["plans"]["basic"]["limits"]
 
 
 def test_new_child_is_free(app, fake, store, settings):
