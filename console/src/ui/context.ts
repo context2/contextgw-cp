@@ -5,7 +5,6 @@ export const Navigation = createContext<(page: string, id?: string) => void>(() 
 export const SectionContext = createContext('');
 
 export const DOCS_URL = 'https://contextgw.cxt2.xyz/docs/';
-export const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
 export const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 export const routeHref = (page: string, id?: string) => `${BASE}/${page}${id ? `/${encodeURIComponent(id)}` : ''}`;

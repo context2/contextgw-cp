@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CheckBold, ExclamationMark, InfoMark, X, XBold } from '../icons';
 import { type Kind, type Toast, closeAll, closeToast, useToasts } from './notices';
 
-export const KIND_LABEL: Record<Kind, string> = { success: 'Success', error: 'Error', warning: 'Warning', info: 'Notice', loading: 'Working' };
+const KIND_LABEL: Record<Kind, string> = { success: 'Success', error: 'Error', warning: 'Warning', info: 'Notice', loading: 'Working' };
 const GLYPH = { success: CheckBold, error: XBold, warning: ExclamationMark, info: InfoMark } as const;
 const GAP = 10, EXIT_MS = 300, SHOWN = 3;
 
@@ -66,7 +66,6 @@ function ToastCard({ t, index, offset, front, expanded, measure }: CardProps) {
       <div className="toast-main">
         <p className="toast-title"><span className="sr-only">{KIND_LABEL[t.kind]}: </span>{t.title ?? t.text}</p>
         {t.title && <p className="toast-text">{t.text}</p>}
-        {t.action && <button type="button" className="toast-btn" onClick={() => { t.action?.run(); done(); }}>{t.action.label}</button>}
       </div>
       <button type="button" className="toast-close" aria-label="Dismiss" onClick={done}><X size={14} /></button>
       {t.ms !== null && <span key={t.bump} className="toast-timer" aria-hidden="true" style={{ '--stay': `${t.ms}ms` } as CSSProperties} />}

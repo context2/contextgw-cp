@@ -2,7 +2,7 @@
 import { Stack, Tabs } from '@mantine/core';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
-export interface TabItem { id: string; label: string }
+interface TabItem { id: string; label: string }
 
 const read = (ids: string[]) => {
   const asked = new URLSearchParams(window.location.search).get('tab');

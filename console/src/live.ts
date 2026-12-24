@@ -1,8 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef } from 'react';
 
 // One event stream per tab tells each page which data changed; the page reads it again
-export type LiveStatus = 'connecting' | 'live' | 'reconnecting';
 
 const DEBOUNCE_MS = 300;
 const POLL_MS = 30_000;
@@ -39,8 +38,6 @@ export function topicsFor(path: string): string[] {
 
 type Listener = { topics: Set<string>; fire: () => void };
 const listeners = new Set<Listener>();
-const watchers = new Set<() => void>();
-let status: LiveStatus = 'connecting';
 let source: EventSource | null = null;
 let lastId = '';
 let failures = 0;
@@ -48,12 +45,6 @@ let started = false;
 let missed = false; // the stream was down: read everything once it is back
 let retry: ReturnType<typeof setTimeout> | undefined;
 let poll: ReturnType<typeof setInterval> | undefined;
-
-function setStatus(next: LiveStatus) {
-  if (next === status) return;
-  status = next;
-  watchers.forEach((w) => w());
-}
 
 function tell(topic: string) {
   listeners.forEach((l) => { if (topic === EVERYTHING || l.topics.has(topic)) l.fire(); });
@@ -72,7 +63,6 @@ function connect() {
   es.onopen = () => {
     failures = 0;
     stopPolling();
-    setStatus('live');
     if (missed && !lastId) tell(EVERYTHING); // with an id the server replays what was missed
     missed = false;
   };
@@ -90,7 +80,6 @@ function connect() {
     if (source === es) source = null;
     failures += 1;
     missed = true;
-    setStatus('reconnecting');
     if (failures >= 2 && !poll) poll = setInterval(() => tell(EVERYTHING), POLL_MS); // read on a timer meanwhile
     const wait = Math.min(MAX_BACKOFF_MS, 1000 * 2 ** Math.min(failures, 5)) * (0.8 + Math.random() * 0.4);
     retry = setTimeout(connect, wait);
@@ -138,12 +127,4 @@ export function useLive(topics: string[], refetch: () => void) {
       listeners.delete(listener);
     };
   }, [key]);
-}
-
-export function useLiveStatus(): LiveStatus {
-  return useSyncExternalStore((w) => {
-    watchers.add(w);
-    start();
-    return () => watchers.delete(w);
-  }, () => status);
 }

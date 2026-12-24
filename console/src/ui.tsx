@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import {
-  ActionIcon, Alert, Badge, Button, type ButtonProps, Card, Group, Modal, Pagination, SegmentedControl, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
+  ActionIcon, Alert, Button, type ButtonProps, Card, Group, Modal, Pagination, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput, Tooltip,
 } from '@mantine/core';
 import { type CSSProperties, Fragment, type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Copy, EMPTY_ICON, Info, Search } from './icons';
@@ -13,16 +13,10 @@ import { stamp } from './ui/stamp';
 export const useGo = () => useContext(Navigation);
 
 // The product's one name, in the tab, the logo and the page title
-export const PRODUCT = 'Context Gateway Control';
+const PRODUCT = 'Context Gateway Control';
 const LANDING = ['Overview', 'Sign in', 'Account'];
 
-// The words the console uses for the things it manages; the operator-only ones are marked
-export const TERMS = {
-  tenant: 'tenant', organization: 'organization', member: 'member', owner: 'owner', plan: 'plan',
-  subscription: 'subscription', provider: 'provider (operator only)', model: 'model (operator only)',
-} as const;
-
-export function useTitle(title: string) {
+function useTitle(title: string) {
   useEffect(() => {
     if (!title) return;  // still loading: keep the tab's title until the real name arrives
     // The landing pages carry the product name; every other tab carries only its page
@@ -74,10 +68,6 @@ export function Page(props: {
       <Stack gap={32}>{props.children}</Stack>
     </div>
   );
-}
-
-export function ViewSwitch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return <SegmentedControl value={value} onChange={onChange} aria-label="View" data={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} />;
 }
 
 // Pages with three or more framed sections get a bar that jumps to each and marks the one in view
@@ -183,11 +173,6 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
   );
 }
 
-export function Meta({ items }: { items: ReactNode[] }) {
-  const shown = items.filter((item) => item !== null && item !== undefined && item !== false && item !== '');
-  return <span className="meta">{shown.map((item, i) => <span key={i}>{item}</span>)}</span>;
-}
-
 // A moment as 2026-12-24 14:31:08 in local time, the audit log's format; the UTC instant sits in the tooltip
 export function Stamp({ iso }: { iso?: string | null }) {
   if (!iso || Number.isNaN(new Date(iso).getTime())) return <span style={{ color: 'var(--app-muted)' }}>—</span>;
@@ -199,7 +184,7 @@ export function Stamp({ iso }: { iso?: string | null }) {
   );
 }
 
-export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
+function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
   const [copied, copy] = useCopy();
   return (
     <Tooltip label={copied ? 'Copied' : label}>
@@ -238,7 +223,6 @@ export function EmptyBlock({ icon, art, title, description, action }: EmptyState
 export function ErrorBlock({ error }: { error: string }) {
   return <Alert color="red" variant="light" title="Something went wrong">{error}</Alert>;
 }
-
 
 interface ListState { loading: boolean; error?: string; count: number; filtered: number }
 
@@ -382,17 +366,17 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, listing, label
   );
 }
 
-export const matches = (search: string, ...fields: (string | null | undefined)[]) =>
+const matches = (search: string, ...fields: (string | null | undefined)[]) =>
   !search.trim() || fields.some((f) => f?.toLowerCase().includes(search.trim().toLowerCase()));
 
-/** The console's one message for the result of an action: a toast, kept in the bell. */
+/** The console's one message for the result of an action: a toast. */
 export const toast = (kind: 'success' | 'error' | 'warning' | 'info', text: string, title?: string) => { notice({ kind, text, title }); };
 
 /** Run an action and say how it went. A button shows its own spinner; a switch passes loadingText for a toast when slow. */
 export async function notify<T>(work: Promise<T>, success: string, loadingText?: string): Promise<T | undefined> {
   let pending: string | undefined;
   const slow = loadingText === undefined ? undefined
-    : window.setTimeout(() => { pending = notice({ kind: 'loading', text: loadingText, quiet: true }); }, 700);
+    : window.setTimeout(() => { pending = notice({ kind: 'loading', text: loadingText }); }, 700);
   const settle = (o: ToastOptions) => { window.clearTimeout(slow); if (pending) updateToast(pending, o); else notice(o); };
   try {
     const result = await work;
@@ -481,19 +465,8 @@ export function Confirm({ state, onClose }: { state: ConfirmState | null; onClos
   );
 }
 
-const grantLabel = (g: string) => (g === '*' ? 'Everyone' : g);
-
-export function Grants({ value, empty = 'No one' }: { value: string[]; empty?: string }) {
-  if (!value.length) return <Text size="sm" c="dimmed" component="span">{empty}</Text>;
-  return <Group gap={4} component="span">{value.map((g) => <Badge key={g} color="gray" variant="light">{grantLabel(g)}</Badge>)}</Group>;
-}
-
 export function FormGrid({ children }: { children: ReactNode }) {
   return <SimpleGrid className="form-grid" cols={{ base: 1, md: 2 }} spacing="lg" verticalSpacing="lg">{children}</SimpleGrid>;
-}
-
-export function Quiet({ text }: { text: string }) {
-  return <Text size="sm" c="dimmed" ta="center" py={40}>{text}</Text>;
 }
 
 export function Panel({ title, aside, children, span }: { title: string; aside?: ReactNode; children: ReactNode; span?: number }) {
