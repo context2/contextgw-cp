@@ -2,6 +2,7 @@
 """Everything the control plane knows: one document, kept in PostgreSQL when CP_DSN is set, else in a JSON file."""
 import json
 import threading
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -13,6 +14,7 @@ AUDIT_KEPT = 5000
 class Store:
     def __init__(self, path: Path):
         self.path, self.lock = path, threading.RLock()
+        self.watch: Callable[[dict], Callable[[], None]] | None = None  # hears each save: what changed, for live pages
         self.data: dict = {name: {} for name in COLLECTIONS} | {"audit": [], "mail": [], "mail_sent": {}}
         self.data |= self._read()
 
@@ -28,13 +30,16 @@ class Store:
     def save(self) -> None:
         with self.lock:
             self._write(json.dumps(self.data))
+            tell = self.watch(self.data) if self.watch else None
+        if tell:
+            tell()  # after the lock, so a slow listener never holds the store
 
     def audit(self, action: str, subject: str, detail: str = "", actor: str = "system") -> None:
         with self.lock:
             self.data["audit"].insert(0, {"at": datetime.now(UTC).isoformat(timespec="seconds"), "actor": actor,
                                           "action": action, "subject": subject, "detail": detail})
             del self.data["audit"][AUDIT_KEPT:]
-            self.save()
+        self.save()
 
 
 class PgStore(Store):

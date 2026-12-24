@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from cp import access, agentsync, poller
+from cp import access, agentsync, events, poller
 from cp.auth import COOKIE, FLOW, Auth, verified_email
 from cp.billing import mount as mount_billing
 from cp.catalog import (
@@ -249,6 +249,7 @@ def build_app(
     adopt_plan = settings.adopt_plan if settings.adopt_plan in plans else DEFAULT_PLAN
     signup_plan = settings.signup_plan if settings.signup_plan in plans else DEFAULT_PLAN
     manifests: dict[str, dict] = {}  # what a gateway can do, read once when no poll has said so yet
+    hub = events.use(events.Hub())
 
     seed = settings.gateway_seed
     if seed and seed["id"] not in store.data["gateways"]:  # registered once; the poller connects it
@@ -267,6 +268,7 @@ def build_app(
         stop = poller.start(store, gateway, settings.poll_seconds, after=after_poll, adopt=adopt,
                             agents=sync_agents) if poll else None
         yield
+        hub.close()
         if stop:
             stop.set()
 
@@ -288,7 +290,10 @@ def build_app(
                 return JSONResponse({"detail": verdict[1]}, status_code=verdict[0])
             request.state.user = user
             who.set(user["sub"])
-        return await call_next(request)
+        reply = await call_next(request)
+        if topic := events.route_topic(request.method, path, reply.status_code):
+            hub.publish(topic)  # an operator change the store may not hold, as a gateway's own settings
+        return reply
 
     def audit(action: str, subject: str, detail: str = "") -> None:
         store.audit(action, subject, detail, who.get())
@@ -1559,6 +1564,8 @@ def build_app(
                 month_usage, plan_of, abilities, tell, audit, auth)
     mount_portal(app, core)
     mount_billing(app, core)
+    events.mount(app, hub, store)
+    app.state.events, store.watch = hub, events.Watch(store.data, hub.publish)
 
     @app.get("/api/me")
     def me(request: Request):
@@ -1675,18 +1682,11 @@ def check_bind(auth: Auth, host: str, allow_open: bool = False) -> None:
 
 
 def main() -> None:
-    import uvicorn
-
     auth, host = Auth.from_env(), os.environ.get("CP_HOST", "127.0.0.1")
     check_bind(auth, host, os.environ.get("CP_AUTH_OFF_ANYWHERE") == "1")
     store = open_store(os.environ.get("CP_DSN"), Path(os.environ.get("CP_DATA", "data/cp.json")))
     app = build_app(store, auth, Settings.from_env(), poll=True, mailer=Mailer(MailSettings.from_env(), store=store))
-    uvicorn.run(
-        app,
-        host=host,
-        port=int(os.environ.get("CP_PORT", "8200")),
-        proxy_headers=True,
-    )
+    events.serve(app, app.state.events, host=host, port=int(os.environ.get("CP_PORT", "8200")), proxy_headers=True)
 
 
 if __name__ == "__main__":

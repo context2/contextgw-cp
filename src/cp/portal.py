@@ -90,6 +90,8 @@ def mount(app: FastAPI, core: Core) -> None:
                 return held[1]
             return look(user)
 
+    app.state.scope = scope  # the live stream filters a customer's events with the same scope
+
     def look(user: dict) -> dict:
         orgs: dict[str, dict] = {}
         homes: list[str] = []

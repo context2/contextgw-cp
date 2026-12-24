@@ -8,7 +8,7 @@ import re
 
 READS = ("GET", "HEAD")
 PUBLIC = ("/api/public/signup", "/api/public/stripe/webhook")  # what anyone may call, without a session
-SESSION = ("/api/me",)  # what any signed-in person may read
+SESSION = ("/api/me", "/api/events")  # what any signed-in person may read; the live stream filters by person
 CUSTOMER = ("/api/account", "/api/account/{rest:path}")
 OPERATOR = (  # viewers read these, admins also change them
     "/api/catalog", "/api/overview", "/api/agents", "/api/users", "/api/audit", "/api/usage",
