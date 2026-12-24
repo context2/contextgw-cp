@@ -23,6 +23,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 TEMPLATES = Path(__file__).parent / "mail_templates"
 LOG_KEPT = 500
 ADDRESS = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$")
+EMAIL = r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,}$"  # what a form accepts as an address
 RESEND_API = "https://api.resend.com"
 RESEND_HOST = "smtp.resend.com"
 _MARK = (

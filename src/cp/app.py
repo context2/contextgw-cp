@@ -39,7 +39,9 @@ from cp.catalog import (
 from cp.core import Core
 from cp.gateway import Gateway, GatewayError
 from cp.idp import IdpError, ThunderID, account, agent
-from cp.mailer import Mailer, MailError, MailSettings
+from cp.intelligence import mount as mount_intelligence
+from cp.mail_routes import mount as mount_mail
+from cp.mailer import EMAIL, Mailer, MailSettings
 from cp.portal import mount as mount_portal
 from cp.store import Store, open_store
 from cp.stripe import Stripe, StripeError
@@ -51,7 +53,6 @@ HOST = "control.cxt2.xyz"
 PUBLIC = ("/api/public/", "/assets/", "/auth/", "/healthz", "/signup", "/favicon.svg", "/img/")
 SIGNUPS_PER_HOUR = 5
 SIGNED_UP = r"^u-[0-9a-f]{12}$"  # the handle a gateway gives the tenant of a person who signs in
-EMAIL = r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,}$"
 JOB_DONE = ("succeeded", "failed")
 JOB_DAYS = 7  # finished plugin jobs are kept this long
 PlanId = Annotated[str, Field(pattern=HANDLE)]
@@ -163,11 +164,6 @@ class OrgBody(BaseModel):
     tenant: str
     parent: str | None = None
     plan_id: PlanId | None = None
-
-
-class MailTest(BaseModel):
-    template: str
-    to: str = Field(pattern=EMAIL)
 
 
 class OrgChange(BaseModel):
@@ -1431,131 +1427,10 @@ def build_app(
             "gateway": store.data["gateways"][settings.signup_gateway]["url"],
         }
 
-    @app.get("/api/mail")
-    def mail_status():
-        log = store.data.get("mail", [])
-        return {
-            "configured": mailer.configured,
-            "transport": mailer.settings.transport,
-            "sender": mailer.settings.sender,
-            "host": mailer.settings.host if mailer.settings.transport == "smtp" else "api.resend.com",
-            "api": mailer.client is not None,
-            "sent": sum(m["state"] == "sent" for m in log),
-            "failed": sum(m["state"] == "failed" for m in log),
-            "templates": [
-                {"id": k, "name": v["name"], "group": v["group"], "subject": mailer.sample_subject(k)}
-                for k, v in mailer.index.items()
-            ],
-        }
-
-    @app.get("/api/mail/templates/{template}")
-    def mail_template(template: str):
-        try:
-            sample = mailer.sample(template)
-            shown = mailer.render(template, sample)
-        except MailError as e:
-            raise HTTPException(404, str(e)) from None
-        return {
-            "id": template,
-            **{f: mailer.index[template][f] for f in ("name", "group")},
-            "subject": shown.subject,
-            "html": shown.html,
-            "text": shown.text,
-        }
-
-    @app.post("/api/mail/test")
-    def mail_test(body: MailTest):
-        """Send a template, filled with its sample, to one address."""
-        if body.template not in mailer.index:
-            raise HTTPException(404, f"no mail template '{body.template}'")
-        entry = mailer.send(body.template, body.to, mailer.sample(body.template))
-        audit("mail.test", body.template, f"to {body.to}: {entry['state']}")
-        if entry["state"] == "failed":
-            raise HTTPException(502, entry["error"])
-        return entry
-
-    @app.get("/api/mail/log")
-    def mail_log():
-        return {"mail": store.data.get("mail", [])}
-
-    @app.get("/api/mail/log/{entry_id}")
-    def mail_delivery(entry_id: str):
-        """The log entry, with what Resend says happened to it when its API key is set."""
-        entry = next((m for m in store.data.get("mail", []) if m["id"] == entry_id), None)
-        if entry is None:
-            raise HTTPException(404, "no such message")
-        try:
-            return {**entry, "delivery": mailer.delivery(entry["provider_id"]) if entry["provider_id"] else None}
-        except MailError as e:
-            raise HTTPException(502, str(e)) from None
-
-    def intelligence_of(gid: str) -> dict:
-        """A gateway's intelligence as it reports it; one before adapter 3 or one that fails says so."""
-        if not abilities(gid).get("intelligence"):
-            return {"available": False, "error": None}
-        try:
-            return {"available": True, "error": None, **gateway(gid).call("GET", "/intelligence")}
-        except (GatewayError, HTTPException) as e:
-            return {"available": False, "error": getattr(e, "detail", str(e))}
-
-    @app.get("/api/intelligence")
-    def intelligence(gateway: str | None = None, days: int = Query(30, ge=1, le=90)):
-        """Provider, switches and policies per gateway, the plans' and organizations' switches, and token use."""
-        shown = [g for g in store.data["gateways"] if gateway in (None, g)]
-        states = {g: intelligence_of(g) for g in shown}
-        since = (datetime.now(UTC) - timedelta(days=days - 1)).strftime("%Y-%m-%d")
-        usage = []
-        for row in store.data["usage"].values():
-            record = store.data["orgs"].get(key_of(row["gateway"], row["org"]))
-            if row["gateway"] not in shown or row["day"] < since or record is None or record.get("hidden"):
-                continue
-            counts = row["counts"]
-            price = ((states[row["gateway"]].get("settings") or {}).get("price_per_million") or 0)
-            tokens = counts.get("intelligence_tokens", 0)
-            usage.append({"org_key": key_of(row["gateway"], row["org"]), "org_name": record["name"],
-                          "tenant": record["tenant"], "plan_id": record["plan_id"], "day": row["day"],
-                          "intelligence_calls": counts.get("intelligence_calls", 0), "intelligence_tokens": tokens,
-                          "context_tokens": counts.get("context_tokens", 0),
-                          "cost_usd": round(tokens * price / 1_000_000, 6)})
-        overrides = [{"key": key_of(r["gateway"], r["org_id"]), "name": r["name"], "tenant": r["tenant"],
-                      "plan_id": r["plan_id"], "features": r["features"]} for r in orgs_where() if r.get("features")]
-        return {
-            "gateways": states,
-            "labels": INTELLIGENCE_FEATURES,
-            "plans": {pid: {"name": p["name"], "intelligence": bool(p["features"].get("intelligence")),
-                            "intelligence_features": p["features"].get("intelligence_features") or {}}
-                      for pid, p in sorted(plans.items(), key=lambda kv: kv[1].get("order", 9))},
-            "overrides": overrides,
-            "usage": sorted(usage, key=lambda u: (u["day"], u["org_key"]), reverse=True),
-        }
-
-    class FeatureSwitches(BaseModel):
-        features: dict[str, bool]
-
-    class PolicyChange(BaseModel):
-        policies: dict[str, dict]
-
-    def intelligent(gid: str):
-        gateway_record(gid)
-        if not abilities(gid).get("intelligence"):
-            raise HTTPException(409, "this gateway cannot be managed from here yet: update it first")
-        return gateway(gid)
-
-    @app.put("/api/intelligence/{gateway_id}/features")
-    def intelligence_features(gateway_id: str, body: FeatureSwitches):
-        out = intelligent(gateway_id).call("PUT", "/intelligence/features", body.model_dump())
-        audit("intelligence.features", gateway_id, ", ".join(f"{k} {'on' if v else 'off'}"
-                                                             for k, v in sorted(body.features.items())))
-        return out
-
-    @app.put("/api/intelligence/{gateway_id}/policies")
-    def intelligence_policies(gateway_id: str, body: PolicyChange):
-        out = intelligent(gateway_id).call("PUT", "/intelligence/policies", body.model_dump())
-        audit("intelligence.policies", gateway_id, ", ".join(sorted(body.policies)))
-        return out
-
     core = Core(store, plans, settings, mailer, idp, gateway, push, orgs_where, org_record, key_of, plan_of, abilities,
                 tell, audit, auth)
+    mount_mail(app, core)
+    mount_intelligence(app, core)
     mount_portal(app, core)
     mount_billing(app, core)
     events.mount(app, hub, store)
