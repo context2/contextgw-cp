@@ -5,7 +5,6 @@ import { BASE, Navigation, SectionContext, routeHref } from './ui/context';
 import { BootLoading, PageLoading } from './ui/Loading';
 import { RailGradient, RailIcon } from './ui/RailIcon';
 import { AccountMenu, Brand, MobileMenu, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
-import { LiveDot } from './ui/LiveDot';
 import { Toaster } from './ui/Toaster';
 
 // Each page loads when first opened
@@ -110,7 +109,6 @@ function Console() {
           <Brand />
           <span className="control-host">control.cxt2.xyz</span>
           <span style={{ flex: 1 }} />
-          <LiveDot />
           <ThemeToggle />
           <AccountMenu compact={small} />
         </header>

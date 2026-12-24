@@ -1,5 +1,0 @@
-/* Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary */
-/* The header's live dot (ui/LiveDot.tsx): a dot and a quiet word */
-.live-dot { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; padding: 0 4px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--nav-text); cursor: default; user-select: none; }
-.live-dot .dot { width: 7px; height: 7px; transition: background 200ms ease; }
-@media (max-width: 900px) { .live-dot-word { display: none; } }

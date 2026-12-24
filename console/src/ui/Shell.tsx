@@ -143,7 +143,7 @@ const ROLES: Record<string, string> = { admin: 'Admin', developer: 'Developer', 
 
 export function AccountMenu({ compact }: { compact: boolean }) {
   const claims = session.claims();
-  const subject = claims.name || claims.email || claims.sub || 'Administrator';  // a person, not the provider's id
+  const subject = claims.name || claims.email || 'Administrator';  // a person, never the provider's id
   const role = ROLES[claims.role ?? 'member'] ?? 'Member';
   return (
     <Menu width={240}>

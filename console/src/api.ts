@@ -65,7 +65,7 @@ export function useApi<T>(path: string | null) {
   return { ...state, reload, refresh };
 }
 
-export interface Me { sub?: string; role?: string; auth: boolean; stripe: boolean }
+export interface Me { sub?: string; name?: string; email?: string; role?: string; auth: boolean; stripe: boolean }
 
 // Who is signed in, for the account menu; the server owns the session cookie
 let me: Me = { auth: false, stripe: false };
@@ -74,7 +74,7 @@ export const session = {
     me = await api<Me>('/me');
     return true;
   },
-  claims: () => ({ name: me.sub, email: me.sub, sub: me.sub, role: me.role, act: undefined as { sub: string } | undefined }),
+  claims: () => ({ name: me.name || me.email, email: me.email, sub: me.sub, role: me.role, act: undefined as { sub: string } | undefined }),
   admin: () => me.role === 'admin',
   stripe: () => me.stripe,
   signOut: () => window.location.assign('/auth/logout'),
