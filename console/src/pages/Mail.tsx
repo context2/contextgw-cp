@@ -2,7 +2,9 @@
 import { Alert, Button, Group, SegmentedControl, Text, TextInput } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { api, useApi } from '../api';
-import { type Column, CodeBlock, DataTable, ErrorBlock, Page, Section, Summary, TimeAgo, notify, useGo, useListing } from '../ui';
+import {
+  type Column, CodeBlock, DataTable, ErrorBlock, Page, Section, Stamp, Summary, notify, useGo, useListing,
+} from '../ui';
 import { Loading } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
 
@@ -70,10 +72,10 @@ export default function Mail({ id }: { id?: string }) {
     { key: 'subject', title: 'Subject', render: (t) => <Text size="sm" c="dimmed">{t.subject}</Text> },
   ];
   const sent: Column<Entry>[] = [
-    { key: 'at', title: 'When', sortable: true, render: (m) => <TimeAgo iso={m.at} /> },
+    { key: 'at', title: 'When', sortable: true, render: (m) => <Stamp iso={m.at} /> },
     { key: 'to', title: 'To', render: (m) => m.to },
     { key: 'template', title: 'Template', render: (m) => <span className="mono">{m.template}</span> },
-    { key: 'state', title: 'State', render: (m) => <StatusBadge upper tone={tone(m.state)}>{m.state}</StatusBadge> },
+    { key: 'state', title: 'State', render: (m) => <StatusBadge tone={tone(m.state)}>{m.state}</StatusBadge> },
     { key: 'error', title: 'Detail', render: (m) => <Text size="sm" c="dimmed" truncate maw={280}>{m.error ?? m.subject ?? ''}</Text> },
   ];
   return (

@@ -56,9 +56,9 @@
 .gr-section p { margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: var(--app-muted); }
 @media (max-width: 760px) { .gr-section { grid-template-columns: minmax(0, 1fr); } }
 form > .gr-savebar { border-top: 1px solid var(--app-border); }
-/* Badges and status labels: the interface font, sentence case */
+/* Badges: the interface font, sentence case; a status badge is in capitals (components.css) */
 .mantine-Badge-label { font-family: var(--mantine-font-family); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
-/* Status labels: a dot and a word in sentence case, like the badges */
+/* Status labels: a dot and a word in capitals (components.css) */
 .status { font-size: 12.5px; font-weight: 500; }
 /* Badges: small, quiet pills. A neutral one is a faint tint of the text colour with a hairline, so it sits on any surface in either theme */
 .mantine-Badge-root { --badge-height: 22px; --badge-padding-x: 9px; border-radius: 999px; }

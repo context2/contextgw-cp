@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import { type Catalog, type OrgDetail, api, useApi } from '../api';
 import { Lock, Play, Trash } from '../icons';
 import {
-  ActionButton, CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, FormGrid, Page, Section, Summary, notify,
-  toast, useGo,
+  ActionButton, CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, FormGrid, Page, Section, Stamp, Summary,
+  notify, toast, useGo,
 } from '../ui';
 import { PageLoading } from '../ui/Loading';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
-import { Gauge, HANDLE, label, statusOf } from './shared';
+import { StatusBadge } from '../ui/status';
+import { Gauge, HANDLE, billingStatus, label, statusOf } from './shared';
 
 const key = (o: { gateway: string; org_id: string }) => `${o.gateway}:${o.org_id}`;
 
@@ -141,9 +142,10 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
           { label: 'Plan', info: 'The plan this organization uses.', value: org.plan_name },
           { label: 'Status', info: 'A suspended organization refuses every call.', value: statusOf(org.status) },
           { label: 'Subscription', info: 'Its subscription state, set by Stripe.',
-            value: bill.status === 'none' ? 'None' : bill.status },
+            value: bill.status === 'none' ? 'None' : billingStatus(bill.status) },
           { label: 'Sync', info: 'Whether the last push to the gateway worked.',
-            value: org.synced ? 'Synced' : 'Not synced' },
+            value: (
+              <StatusBadge tone={org.synced ? 'success' : 'danger'}>{org.synced ? 'Synced' : 'Not synced'}</StatusBadge>) },
         ]} />
       )}
       tabs={<PageTabs id="organization" tabs={ORG_TABS} value={tab} onChange={setTab} />}>
@@ -186,9 +188,9 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
         {tab === 'billing' && (
           <Section title="Billing" description="Its subscription, as Stripe last said.">
             <Facts items={[
-              ['Status', bill.status === 'none' ? 'No subscription' : bill.status],
-              ['Renews', bill.renews_at ? new Date(bill.renews_at).toLocaleDateString() : '—'],
-              ['Ends', bill.cancel_at ? new Date(bill.cancel_at).toLocaleDateString() : '—'],
+              ['Status', bill.status === 'none' ? 'No subscription' : billingStatus(bill.status)],
+              ['Renews', <Stamp iso={bill.renews_at} />],
+              ['Ends', <Stamp iso={bill.cancel_at} />],
             ]} />
           </Section>
         )}

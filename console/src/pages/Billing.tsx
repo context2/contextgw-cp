@@ -5,7 +5,7 @@ import { type Column, DataTable, ErrorBlock, ListShell, Page, Section, Summary, 
 import { Loading } from '../ui/Loading';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { StatusBadge } from '../ui/status';
-import { money, num, statusOf } from './shared';
+import { billingStatus, money, num, statusOf } from './shared';
 
 interface Row {
   tenant_id: string; name: string; org_key: string; org_name: string; status: string; usage: Record<string, number>; total: number;
@@ -88,7 +88,7 @@ interface OrgRow {
 const subscription = (o: OrgRow) => {
   const s = o.billing.status ?? 'none';
   if (s === 'none') return o.manual_invoice ? <StatusBadge tone="neutral">Manual</StatusBadge> : <Text size="sm" c="dimmed">None</Text>;
-  return <StatusBadge tone={s === 'active' || s === 'trialing' ? 'success' : s === 'past_due' ? 'warning' : 'danger'} upper>{s.replace('_', ' ')}</StatusBadge>;
+  return billingStatus(s);
 };
 
 export default function Billing({ id }: { id?: string }) {
