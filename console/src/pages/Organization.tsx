@@ -10,7 +10,8 @@ import {
 import { PageLoading } from '../ui/Loading';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { StatusBadge } from '../ui/status';
-import { Gauge, HANDLE, billingStatus, label, statusOf } from './shared';
+import { Stat, StatGrid } from '../ui/Stat';
+import { HANDLE, billingStatus, label, statusOf } from './shared';
 
 const key = (o: { gateway: string; org_id: string }) => `${o.gateway}:${o.org_id}`;
 
@@ -152,16 +153,13 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
       <TabPanel id="organization" value={tab}>
         {tab === 'usage' && (
           <Section title="Usage" description="What it holds now, against its plan.">
-            <div style={{ display: 'grid', gap: 14 }}>
-              {org.live.error && <Text size="sm" c="dimmed">The gateway did not answer: {org.live.error}</Text>}
+            {org.live.error && <Text size="sm" c="dimmed" mb="md">The gateway did not answer: {org.live.error}</Text>}
+            <StatGrid>
               {[['spaces', 'Spaces'], ['documents', 'Documents'], ['tokens', 'Tokens']].map(([k, name]) => (
-                <div key={k}><Text size="sm" mb={4}>{name}</Text><Gauge used={g[k]} cap={org.plan.limits[k]} /></div>
+                <Stat key={k} label={name} used={g[k]} cap={org.plan.limits[k]} />
               ))}
-              <div>
-                <Text size="sm" mb={4}>Searches today</Text>
-                <Gauge used={org.live.today?.searches} cap={org.plan.limits.searches_per_day} />
-              </div>
-            </div>
+              <Stat label="Searches today" used={org.live.today?.searches} cap={org.plan.limits.searches_per_day} />
+            </StatGrid>
           </Section>
         )}
         {tab === 'plan' && (

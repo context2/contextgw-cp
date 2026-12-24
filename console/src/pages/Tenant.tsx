@@ -7,7 +7,8 @@ import { Loading } from '../ui/Loading';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { Warn } from '../ui/status';
 import { AgentList } from './Agents';
-import { Gauge, money, num, statusOf } from './shared';
+import { Amount, Count, compact } from '../ui/Stat';
+import { money, statusOf } from './shared';
 import { Accounts } from './Users';
 
 interface Bill {
@@ -38,8 +39,11 @@ export default function Tenant({ id }: { id?: string }) {
   const usage = (o: OrgDetail) => {
     const g = o.live.gauges ?? {};
     const l = o.plan.limits;
-    const of = (used: number | undefined, cap: number | undefined, what: string) => `${num(used)}${cap !== undefined ? `/${num(cap)}` : ''} ${what}`;
-    return o.live.error ? 'Usage unavailable' : [of(g.spaces, l.spaces, 'spaces'), of(g.documents, l.documents, 'docs'), `${num(o.live.today?.searches)} searches today`].join(', ');
+    const of = (used: number | undefined, cap: number | undefined, what: string) => (
+      `${compact(used ?? 0)}${cap !== undefined ? ` of ${compact(cap)}` : ''} ${what}`);
+    const searches = `${compact(o.live.today?.searches ?? 0)} searches today`;
+    return o.live.error ? 'Usage unavailable'
+      : [of(g.spaces, l.spaces, 'spaces'), of(g.documents, l.documents, 'docs'), searches].join(', ');
   };
   const columns: Column<OrgDetail>[] = [
     { key: 'name', title: 'Organization', sortable: true, render: (o) => (
@@ -88,9 +92,9 @@ export default function Tenant({ id }: { id?: string }) {
                 {!tenant.synced && <Warn label="Not synced: the last push to its gateway failed." />}
               </Group>) : '—' },
           { label: 'Organizations', info: 'Its organizations, against the tenant’s cap.',
-            value: <Gauge used={rows.length} cap={tenant?.orgs_cap} of /> },
+            value: <Amount used={rows.length} cap={tenant?.orgs_cap} /> },
           { label: 'This month', info: 'Searches this month, its organizations included.',
-            value: num(tenant?.usage_month.searches) },
+            value: <Count n={tenant?.usage_month.searches} /> },
           { label: 'Monthly price', info: 'Its organizations’ invoices this month.',
             value: bills.length ? money(bills.reduce((n, b) => n + b.total, 0)) : '—' },
           { label: 'Agents', info: 'Agents tied to this tenant, from both sources.', value: agentCount },

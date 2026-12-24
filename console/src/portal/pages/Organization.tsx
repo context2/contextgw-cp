@@ -1,14 +1,15 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, Progress, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Button, Group, Text } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { api, useApi } from '../../api';
 import {
   ActionButton, type Column, DataTable, EmptyBlock, ErrorBlock, Page, Section, Summary, notify, toast, useGo,
 } from '../../ui';
 import { Loading, PageLoading } from '../../ui/Loading';
+import { Stat, StatGrid } from '../../ui/Stat';
 import { PageTabs, TabPanel, useTab } from '../../ui/Tabs';
 import {
-  BillingStatus, InvoiceTable, OpenConsole, Relation, count, date, openBilling, price, useAccount,
+  BillingStatus, InvoiceTable, OpenConsole, Relation, date, openBilling, price, useAccount,
 } from '../shared';
 import type { Member, OrgCard, OrgDetail } from '../types';
 
@@ -34,18 +35,9 @@ function Gauges({ org }: { org: OrgDetail }) {
   const limit = (key: string) => org.limits.find((l) => l.key === key)?.value;
   const used = (key: string) => org.usage.gauges[key] ?? org.usage.today[key];
   return (
-    <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="lg">
-      {GAUGES.map(([key, label, cap]) => {
-        const n = used(key);
-        const max = limit(cap);
-        return (
-          <Stack key={key} gap={4}>
-            <Group justify="space-between"><Text size="sm">{label}</Text><Text size="sm" className="tabular">{count(n)}{max ? ` / ${count(max)}` : ''}</Text></Group>
-            <Progress value={n !== undefined && max ? Math.min(100, (n * 100) / max) : 0} aria-label={label} />
-          </Stack>
-        );
-      })}
-    </SimpleGrid>
+    <StatGrid>
+      {GAUGES.map(([key, label, cap]) => <Stat key={key} label={label} used={used(key)} cap={limit(cap)} />)}
+    </StatGrid>
   );
 }
 

@@ -30,18 +30,6 @@ export const billingStatus = (s: string) => {
   return <StatusBadge tone={tone}>{s.replaceAll('_', ' ')}</StatusBadge>;
 };
 
-// A count against its limit as a bar and a figure; no limit shows the figure alone
-export function Gauge({ used, cap, of }: { used?: number; cap?: number | null; of?: boolean }) {
-  if (cap === undefined || cap === null) return <span className="tabular">{num(used)}</span>;
-  const full = (used ?? 0) >= cap;
-  return (
-    <span className="gauge">
-      <span className="bar"><i style={{ width: `${Math.min(100, cap ? ((used ?? 0) * 100) / cap : 100)}%` }} data-full={full || undefined} /></span>
-      <span className="tabular"><Text size="xs" component="span">{num(used)}{of ? ' of ' : ' / '}{num(cap)}</Text></span>
-    </span>
-  );
-}
-
 // Older identity records hold a bare ThunderID id as their detail: name it, so it never reads as a stray UUID
 const bareId = (a: Audit) => a.action.startsWith('agent.identity.') && !!a.detail && !a.detail.startsWith('identity ');
 export const auditDetail = (a: Audit) => (bareId(a) ? `identity ${a.detail}` : a.detail);

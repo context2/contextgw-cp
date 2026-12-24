@@ -4,6 +4,7 @@ import { createContext, useContext } from 'react';
 import { api } from '../api';
 import { ExternalLink } from '../icons';
 import { type Column, DataTable, type Listing, useGo } from '../ui';
+import { compact } from '../ui/Stat';
 import { stamp } from '../ui/stamp';
 import { type Tone, StatusBadge } from '../ui/status';
 import type { Account, Invoice, OrgCard } from './types';
@@ -46,7 +47,7 @@ export function usageLine(org: OrgCard) {
   const pair = (name: string, label: string) => {
     const [used, cap] = org.usage_hint[name] ?? [null, null];
     if (used === null) return null;
-    return `${count(used)}${cap ? `/${count(cap)}` : ''} ${label}`;
+    return `${compact(used)}${cap ? ` of ${compact(cap)}` : ''} ${label}`;
   };
   return [pair('spaces', 'spaces'), pair('documents', 'docs'), pair('searches_today', 'searches today')].filter(Boolean).join(', ') || '—';
 }
