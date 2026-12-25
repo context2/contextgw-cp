@@ -57,7 +57,7 @@ export default function Usage() {
     <span className="tabular">{num(r.counts[key])}</span>
   );
   const numbers = <T extends { counts: Record<string, number> }>(): Column<T>[] => KINDS.map(([key, title]) => (
-    { key, title, sortable: key === 'requests' || key === 'searches', render: count(key) }));
+    { key, title, align: 'right', sortable: key === 'requests' || key === 'searches', render: count(key) }));
   // The organization, its gateway beneath: one column where two made the table scroll
   const where = (r: { org: string; gateway: string }) => (
     <><span className="mono">{r.org}</span><Text size="xs" c="dimmed">{r.gateway}</Text></>);
@@ -68,12 +68,12 @@ export default function Usage() {
   ];
   const orgColumns: Column<Total>[] = [
     { key: 'org', title: 'Organization', sortable: true, render: (t) => where(t) },
-    { key: 'days', title: 'Days', render: (t) => <span className="tabular">{t.days}</span> },
+    { key: 'days', title: 'Days', align: 'right', render: (t) => <span className="tabular">{t.days}</span> },
     ...numbers<Total>(),
   ];
   const gatewayColumns: Column<Total>[] = [
     { key: 'gateway', title: 'Gateway', sortable: true, render: (t) => t.gateway },
-    { key: 'days', title: 'Days', render: (t) => <span className="tabular">{t.days}</span> },
+    { key: 'days', title: 'Days', align: 'right', render: (t) => <span className="tabular">{t.days}</span> },
     ...numbers<Total>(),
   ];
   const listing = tab === 'orgs' ? byOrg : tab === 'gateways' ? byGateway : daily;

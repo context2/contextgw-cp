@@ -29,11 +29,11 @@ function Preview({ id }: { id: string }) {
   const usage: [string, string][] = [['requests', 'Requests'], ['searches', 'Searches'], ['reads', 'Reads'], ['writes', 'Writes'], ['errors', 'Errors']];
   const lines: Column<Row['lines'][number]>[] = [
     { key: 'description', title: 'Line', render: (l) => l.description },
-    { key: 'amount', title: 'Amount', render: (l) => <span className="tabular">{money(l.amount)}</span> },
+    { key: 'amount', title: 'Amount', align: 'right', render: (l) => <span className="tabular">{money(l.amount)}</span> },
   ];
   const counts: Column<{ key: string; label: string; n: number }>[] = [
     { key: 'label', title: 'Counted this month', render: (u) => u.label },
-    { key: 'n', title: 'Total', render: (u) => <span className="tabular">{num(u.n)}</span> },
+    { key: 'n', title: 'Total', align: 'right', render: (u) => <span className="tabular">{num(u.n)}</span> },
   ];
   return (
     <Page title={row?.org_name ?? ''} crumbs={[{ label: 'Billing', to: ['billing'] }, { label: row?.org_name ?? '' }]}
@@ -121,8 +121,8 @@ function Overview() {
   const previewColumns: Column<Row>[] = [
     { key: 'name', title: 'Tenant', sortable: true, render: (r) => (
       <><Text size="sm" fw={600}>{r.name}</Text><Text size="xs" c="dimmed">{r.org_name}</Text></>) },
-    { key: 'orgs', title: 'Organizations', render: (r) => <span className="tabular">{r.orgs}</span> },
-    { key: 'total', title: 'Total', sortable: true,
+    { key: 'orgs', title: 'Organizations', align: 'right', render: (r) => <span className="tabular">{r.orgs}</span> },
+    { key: 'total', title: 'Total', sortable: true, align: 'right',
       render: (r) => <span className="tabular">{money(r.total)}</span> },
     { key: 'invoice', title: 'Invoice', render: invoiced },
   ];
@@ -130,7 +130,7 @@ function Overview() {
     { key: 'name', title: 'Organization', sortable: true, render: (r) => (<><Text size="sm" fw={600}>{r.name}</Text><Text size="xs" c="dimmed" className="mono">{r.org_id}</Text></>) },
     { key: 'plan', title: 'Plan', render: (r) => r.plan },
     { key: 'subscription', title: 'Subscription', render: subscription },
-    { key: 'price', title: 'Price', sortable: true, render: (r) => <span className="tabular">{money(r.price)}</span> },
+    { key: 'price', title: 'Price', sortable: true, align: 'right', render: (r) => <span className="tabular">{money(r.price)}</span> },
   ];
   const live = rows.filter((o) => ['active', 'past_due'].includes(o.billing.status ?? ''));
   return (

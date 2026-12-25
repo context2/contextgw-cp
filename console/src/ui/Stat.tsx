@@ -10,11 +10,13 @@ export function compact(n: number): string {
   return n.toLocaleString();
 }
 
-// How full a count is, said in words from 80 percent; the figure itself never changes colour
+// How full a count is: warning from 80 percent, danger at 100; below that it says nothing
 function fill(used: number | null | undefined, cap: number | null | undefined) {
-  if (used === null || used === undefined || !cap) return '';
+  if (used === null || used === undefined || !cap) return { tone: undefined, note: '' };
   const pct = Math.floor((used * 100) / cap);
-  return pct >= 100 ? 'Limit reached' : pct >= 80 ? 'Near limit' : '';
+  if (pct >= 100) return { tone: 'danger', note: `${Math.min(pct, 999)}% used` };
+  if (pct >= 80) return { tone: 'warning', note: `${pct}% used` };
+  return { tone: undefined, note: '' };
 }
 
 // A figure shortened the one way, its exact value in the title
@@ -27,12 +29,12 @@ function Count({ n }: { n: number | null | undefined }) {
 export function Amount({ used, cap, unlimited = 'Unlimited' }: {
   used?: number | null; cap?: number | null; unlimited?: string | null;
 }) {
-  const note = fill(used, cap);
+  const { tone, note } = fill(used, cap);
   return (
-    <span className="amount">
+    <span className="amount" data-tone={tone}>
       <b><Count n={used} /></b>
       {cap ? <small>of <Count n={cap} /></small> : unlimited && <small>{unlimited}</small>}
-      {note && <span className="amount-note">{note}</span>}
+      {note && <small className="amount-note">{note}</small>}
     </span>
   );
 }

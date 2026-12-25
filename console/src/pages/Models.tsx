@@ -64,7 +64,7 @@ function Rollout({ kind, title, catalog, orgs, onDone }: { kind: Kind; title: st
   }, [orgs, kind]);
   const columns: Column<{ model: string; count: number }>[] = [
     { key: 'model', title: 'Model in use', render: (r) => <span className="mono">{r.model}</span> },
-    { key: 'count', title: 'Organizations', render: (r) => <span className="tabular">{r.count}</span> },
+    { key: 'count', title: 'Organizations', align: 'right', render: (r) => <span className="tabular">{r.count}</span> },
   ];
   const run = async () => {
     if (!to) return;

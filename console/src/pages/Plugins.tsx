@@ -144,7 +144,7 @@ function Modules({ gateway }: { gateway: string }) {
         </div>
       </Group>) },
     { key: 'state', title: 'Status', width: 220, render: (m) => <State m={m} job={jobs[m.name]} /> },
-    { key: 'actions', title: <span className="sr-only">Actions</span>, width: 140, render: (m) => actions(m) },
+    { key: 'actions', title: <span className="sr-only">Actions</span>, width: 140, align: 'right', render: (m) => actions(m) },
   ];
   if (view.error) return <ErrorBlock error={view.error} />;
   if (!d) return <Loading />;

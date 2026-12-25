@@ -59,7 +59,7 @@ export default function Tenant({ id }: { id?: string }) {
         {bills.length > 1 && <Text size="sm" fw={600} mb={8}>{bill.org_name}</Text>}
         <DataTable label={`Invoice lines of ${bill.org_name}`} rows={bill.lines} rowKey={(l) => l.description} columns={[
           { key: 'description', title: 'Line', render: (l) => l.description },
-          { key: 'amount', title: 'Amount', render: (l) => <span className="tabular">{money(l.amount)}</span> },
+          { key: 'amount', title: 'Amount', align: 'right', render: (l) => <span className="tabular">{money(l.amount)}</span> },
         ]} />
         <Text size="sm" mt="sm" c="dimmed">
           {bill.invoice

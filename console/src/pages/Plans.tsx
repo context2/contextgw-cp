@@ -174,10 +174,10 @@ export default function Plans({ id }: { id?: string }) {
   };
   const columns: Column<Row>[] = [
     { key: 'name', title: 'Plan', render: (r) => <Text size="sm" fw={500}>{r.plan.name}</Text> },
-    { key: 'price', title: 'Price', render: (r) => <span className="tabular">{r.plan.price ? `${money(r.plan.price)} / month` : 'No charge'}</span> },
+    { key: 'price', title: 'Price', align: 'right', render: (r) => <span className="tabular">{r.plan.price ? `${money(r.plan.price)} / month` : 'No charge'}</span> },
     { key: 'enabled', title: 'Enabled', render: (r) => <Switch aria-label={`Enable ${r.plan.name}`} checked={r.plan.enabled} onChange={(e) => flip(r, 'enabled', e.currentTarget.checked)} /> },
     { key: 'public', title: 'Public', render: (r) => <Switch aria-label={`Show ${r.plan.name}`} checked={r.plan.public} onChange={(e) => flip(r, 'public', e.currentTarget.checked)} /> },
-    { key: 'subscribers', title: 'Organizations', render: (r) => <span className="tabular">{orgs.data ? r.subscribers : '—'}</span> },
+    { key: 'subscribers', title: 'Organizations', align: 'right', render: (r) => <span className="tabular">{orgs.data ? r.subscribers : '—'}</span> },
     { key: 'stripe', title: 'Stripe', render: synced },
   ];
   return (
