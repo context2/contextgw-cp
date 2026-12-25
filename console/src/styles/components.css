@@ -181,10 +181,8 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
   .empty-art :is(.ea-orbit, .ea-counter, .ea-ring-a, .ea-ring-b, .ea-field, .ea-twinkle, .ea-hub) { animation: none; }
 }
 
-/* A column's menu stays in view, and the columns panel has a search, the columns, then show or hide all and reset, a hairline between each part */
-.data-grid .MuiDataGrid-menuIcon { visibility: visible !important; width: auto !important; opacity: 1 !important; }
-.data-grid .MuiDataGrid-menuIconButton { color: var(--oxygen-palette-text-primary) !important; opacity: 0.85 !important; }
-.data-grid .MuiDataGrid-menuIconButton:hover { opacity: 1 !important; }
+/* A column's menu shows when the header is hovered or focused, in the full text colour; the columns panel has a search, the columns, then show or hide all and reset, a hairline between each part */
+.data-grid .MuiDataGrid-menuIconButton { color: var(--oxygen-palette-text-primary) !important; }
 .MuiDataGrid-panel .MuiDataGrid-paper { min-width: 320px; padding: 0; border-radius: 16px; overflow: hidden; }
 .MuiDataGrid-columnsManagementHeader { padding: 14px !important; border-bottom: 1px solid var(--oxygen-palette-divider); }
 .MuiDataGrid-columnsManagementSearchInput .MuiOutlinedInput-root { border-radius: 10px; height: 48px; }
