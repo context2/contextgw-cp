@@ -58,7 +58,7 @@ export function ConsoleShell(props: {
             : <Header.Toggle />}
           <Header.Brand sx={{ cursor: 'default' }}>
             <Header.BrandLogo><Mark size={26} /></Header.BrandLogo>
-            <Header.BrandTitle sx={{ fontWeight: 600, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>Context Gateway</Header.BrandTitle>
+            <Header.BrandTitle sx={{ fontWeight: 600, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>Context Gateway Control</Header.BrandTitle>
           </Header.Brand>
           <Header.Actions sx={{ display: 'flex', alignItems: 'center', gap: '8px', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end',
             '& > *': { flexShrink: 0, m: '0 !important', position: 'relative' } }}>
