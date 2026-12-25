@@ -76,15 +76,16 @@ In a cluster it is one service of the [SaaS chart](https://github.com/context2/c
 | `CP_MAIL_FROM`, `CP_MAIL_REPLY_TO` | The sender, an address on a domain verified in Resend, and where replies go |
 | `CP_MAIL_TRANSPORT` | `api` (default), or `smtp` to send through `smtp.resend.com` with the same key |
 | `CP_CONSOLE_URL`, `CP_SUPPORT_EMAIL` | The customers' console and the support address the mail names |
-| `CP_MAIL_LOGO_URL`, `CP_MAIL_LOGO_DARK_URL` | PNG logos for the mail; they default to `/img/mail-logo.png` on `CP_BASE_URL` |
 | `CP_HOST`, `CP_PORT` | Where it listens (default `127.0.0.1:8200`) |
 
 The state is one document, so run a single replica.
 
 ## Mail templates
 
-The templates are designed in [emails/index.html](emails/index.html), a gallery you can open in a browser (light, dark, mobile, HTML and text).
-After a change, `node emails/build.mjs` writes the Jinja files the service sends from `src/cp/mail_templates`; CI checks they are current.
+The Jinja templates in `src/cp/mail_templates` share one frame, `_layout.html`, and the pieces in `_ui.html`:
+the heading, paragraphs, the facts table, the limits comparison, the note and the button. `index.json` holds each
+template's name, group, subject, preview text and sample data; the operator console previews every template with
+its sample and sends a test.
 
 ## Docs
 

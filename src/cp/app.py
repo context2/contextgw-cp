@@ -333,8 +333,8 @@ def build_app(
         """One mail when an organization passes 80% of today's searches, and one when it reaches the limit."""
         today = datetime.now(UTC).strftime("%Y-%m-%d")
         sent = store.data.setdefault("mail_sent", {})
-        for stale in [k for k in sent if f"|{today}|" not in k]:
-            del sent[stale]
+        for stale in [k for k in sent if k.rsplit("|", 1)[-1] in ("80", "100") and f"|{today}|" not in k]:
+            del sent[stale]  # earlier days' usage alerts only: the invite keys stay
         for row in list(store.data["usage"].values()):
             record = store.data["orgs"].get(key_of(row["gateway"], row["org"]))
             cap = plan_of(record)["limits"].get("searches_per_day") if record and not record.get("hidden") else None
@@ -625,6 +625,7 @@ def build_app(
                         k for k in plan_of(record)["limits"] if k in health.get("limits", ()))):
                 push(record)
         usage_alerts()
+        app.state.billing.reminders()
 
     app.state.adopt, app.state.after_poll, app.state.usage_alerts = adopt, after_poll, usage_alerts
 
@@ -1004,6 +1005,8 @@ def build_app(
         store.data["orgs"][key] = record
         push(record)
         audit("org.create", body.org_id, f"under {parent['org_id']}")
+        tell(body.tenant, "org-created", org_name=body.name, plan=plans[record["plan_id"]]["name"],
+             created=day(datetime.now(UTC)))
         return view(record)
 
     @app.get("/api/orgs/{key}")
@@ -1035,6 +1038,8 @@ def build_app(
         if orgs_where(parent=record["org_id"], gateway=record["gateway"]):
             raise HTTPException(400, "delete this organization's children first")
         gateway(record["gateway"]).call("DELETE", f"/orgs/{record['org_id']}", query={"purge": "true"})
+        if not record.get("hidden"):  # told while the tenant and its contact are still known
+            tell(record["tenant"], "org-deleted", org_name=record["name"], deleted=day(datetime.now(UTC)))
         del store.data["orgs"][key]
         if record["parent"] is None:
             store.data["tenants"].pop(record["org_id"], None)
@@ -1052,7 +1057,7 @@ def build_app(
                 raise HTTPException(400, f"no plan '{changes['plan_id']}'")
             if app.state.subscribed(key) and not body.force:
                 raise HTTPException(409, "this organization's plan follows its subscription")
-        before = {"status": record["status"], "plan_id": record["plan_id"]}
+        before = {"status": record["status"], "plan_id": record["plan_id"], "limits": plan_of(record)["limits"]}
         if "limits" in changes:
             record["limits"] = {**record["limits"], **changes.pop("limits")}
         if "features" in changes:
@@ -1089,11 +1094,15 @@ def build_app(
                     tenant_name=record["name"],  # the plan is the organization's, never the account's
                     plan=new["name"],
                     old_plan=old["name"],
-                    price=f"${new['price']} a month" if new["price"] else "free",
+                    price=f"{money(new['price'])} a month" if new["price"] else "free",
                     effective="now",
                     plans_url=f"{mailer.settings.console_url}/billing",
                     limits=limit_changes(old, new),
                 )
+            elif record["plan_id"] == before["plan_id"] and not record.get("hidden") and (
+                    changed := limit_changes(before, plan_of(record))):
+                tell(record["tenant"], "limits-changed", org_name=record["name"], limits=changed,
+                     plans_url=f"{mailer.settings.console_url}/billing")
         return view(record)
 
     @app.post("/api/models/upgrade")

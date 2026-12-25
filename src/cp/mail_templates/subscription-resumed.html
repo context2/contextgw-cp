@@ -1,0 +1,9 @@
+{% extends "_layout.html" %}
+{% import "_ui.html" as m %}
+{% block body %}
+{{ m.h("Your plan will renew") }}
+{% call m.p() %}The cancellation of the {{ plan }} plan for {{ m.b(org_name) }} is undone. It renews as before.{% endcall %}
+{{ m.facts([("Organization", org_name), ("Plan", plan), ("Price", price), ("Next renewal", renews)]) }}
+{{ m.button("Manage billing", billing_url) }}
+{% endblock %}
+{% block reason %}You're receiving this because {{ email }} is the billing contact for {{ tenant_name }}.{% endblock %}

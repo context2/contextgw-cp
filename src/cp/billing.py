@@ -37,6 +37,7 @@ EVENTS_KEPT, EVENT_DAYS = 5000, 30
 CHECKOUT_HOURS = 23  # an open checkout this young is offered again instead of a new one
 HEAL_HOURS = 24  # the old signing secret still counts this long after the endpoint is made anew
 INVOICES_KEPT = 5000
+RENEWAL_DAYS = 7  # the renewal reminder goes out this many days before a paid plan renews
 WEBHOOK_BYTES = 1 << 20  # a Stripe event is a few kilobytes: anything over 1 MB is refused unread
 SESSION_ID = re.compile(r"^cs_(test|live)_[A-Za-z0-9]{10,}$")
 ROLLBACK = ("orgs", "subscriptions", "checkouts", "billing_invoices", "tenants")  # what a webhook may change
@@ -62,6 +63,10 @@ def day(iso: str | None) -> str:
 
 def money(cents: int, currency: str = "usd") -> str:
     return f"${cents / 100:,.2f}" if currency == "usd" else f"{cents / 100:,.2f} {currency.upper()}"
+
+
+def monthly(plan: dict) -> str:
+    return f"{money(int(plan['price']) * 100)} a month" if plan["price"] else "free"
 
 
 def ref(value) -> str | None:
@@ -456,7 +461,9 @@ class Billing:
             later.append(lambda: self.push(record))
         self.core.audit(f"billing.{shown}", key, f"{record['plan_id']} ({sub['id']})")
         if record["plan_id"] != before[0]:
-            self.plan_mail(record, before[0], "now" if status in LIVE else "at your next renewal")
+            self.plan_mail(record, before[0], before[1])
+        elif status in LIVE:
+            self.renewal_mail(record, before[1])
         return shown
 
     def push(self, record: dict) -> None:
@@ -468,13 +475,56 @@ class Billing:
                 record["synced"], record["error"] = False, str(e.detail)
                 self.store.save()
 
-    def plan_mail(self, record: dict, old_id: str, effective: str) -> None:
+    def plan_mail(self, record: dict, old_id: str, was: dict) -> None:
+        """A subscription that started, ended, or moved the organization to another plan."""
         old, new = self.plans.get(old_id) or self.plans[DEFAULT_PLAN], self.plans[record["plan_id"]]
-        self.core.tell(record["tenant"], "plan-changed", tenant_name=record["name"], plan=new["name"],
-                       old_plan=old["name"],
-                       price=f"${new['price']} a month" if new["price"] else "free", effective=effective,
-                       plans_url=f"{self.base_url}/account/plans?org={record['gateway']}:{record['org_id']}",
-                       limits=limit_changes(old, new))
+        billing, tid = record["billing"], record["tenant"]
+        plans_url = f"{self.base_url}/account/plans?org={record['gateway']}:{record['org_id']}"
+        if billing["status"] == "unpaid":
+            return  # the payment-failed mail already says the plan is back to the free one
+        if billing["status"] == "canceled":
+            self.core.tell(tid, "subscription-ended", org_name=record["name"], plan=old["name"],
+                           next_plan=new["name"], plans_url=plans_url, limits=limit_changes(old, new))
+        elif was.get("status") not in LIVE:
+            renews = billing.get("renews_at")
+            self.core.tell(tid, "subscription-started", org_name=record["name"], plan=new["name"],
+                           price=monthly(new), renews=day(renews) if renews else "", plans_url=plans_url,
+                           limits=limit_changes(old, new))
+        else:
+            self.core.tell(tid, "plan-changed", tenant_name=record["name"], plan=new["name"], old_plan=old["name"],
+                           price=monthly(new), effective="now", plans_url=plans_url, limits=limit_changes(old, new))
+
+    def renewal_mail(self, record: dict, was: dict) -> None:
+        """A paid plan set to end with its period, or set to renew again."""
+        billing, plan = record["billing"], self.plans[record["plan_id"]]
+        if billing.get("cancel_at") and not was.get("cancel_at"):
+            self.core.tell(record["tenant"], "subscription-cancelled", org_name=record["name"], plan=plan["name"],
+                           ends=day(billing["cancel_at"]), next_plan=self.plans[DEFAULT_PLAN]["name"],
+                           billing_url=f"{self.base_url}/account/billing")
+        elif was.get("cancel_at") and not billing.get("cancel_at") and billing.get("renews_at"):
+            self.core.tell(record["tenant"], "subscription-resumed", org_name=record["name"], plan=plan["name"],
+                           price=monthly(plan), renews=day(billing["renews_at"]),
+                           billing_url=f"{self.base_url}/account/billing")
+
+    def reminders(self) -> None:
+        """A reminder a few days before a paid plan renews, once for each renewal."""
+        if not self.configured:
+            return
+        start, soon, told = stamp(), stamp(now() + timedelta(days=RENEWAL_DAYS)), False
+        with self.store.lock:
+            for record in self.store.data["orgs"].values():
+                billing, plan = record.get("billing") or {}, self.plans.get(record["plan_id"]) or {}
+                when, sub = billing.get("renews_at"), self.store.data["subscriptions"].get(billing.get("subscription"))
+                if billing.get("status") != "active" or not self.live(record) or not plan.get("price") or not when \
+                        or not start < when <= soon or billing.get("reminded") == when \
+                        or (sub or {}).get("mode") != self.mode:
+                    continue
+                billing["reminded"], told = when, True
+                self.core.tell(record["tenant"], "renewal-upcoming", org_name=record["name"], plan=plan["name"],
+                               amount=money(int(plan["price"]) * 100), renews=day(when),
+                               billing_url=f"{self.base_url}/account/billing")
+            if told:
+                self.store.save()
 
     def subscription_of(self, event: dict) -> str | None:
         """The subscription an event is about, if it is one we read back from Stripe."""

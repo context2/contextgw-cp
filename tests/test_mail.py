@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import email
 import json
+import re
 import socketserver
 import threading
 import time
@@ -16,6 +17,8 @@ from cp.app import build_app
 from cp.mailer import TEMPLATES, Mailer, MailError, MailSettings, ResendClient, html_to_text
 from tests.conftest import SECRET, add_tenant
 
+FALLBACK = re.compile(r"does not work|doesn't work|didn't work|paste|copy this link|trouble clicking|button above"
+                      r"|open this link|link below", re.IGNORECASE)
 GATEWAY = {"gateway_id": "eu-1", "name": "F", "url": "http://gateway.test", "secret": SECRET}
 
 
@@ -66,6 +69,26 @@ def test_every_template_renders_with_its_sample(mailer, template):
     shown = mailer.render(template, mailer.sample(template))
     assert "{{" not in shown.html and "{%" not in shown.html and "{{" not in shown.subject
     assert shown.subject and "<table" in shown.html and shown.text.strip()
+    assert f"<title>{shown.subject}</title>" in shown.html.replace("&#39;", "'")
+    assert "<img" not in shown.html and "prefers-color-scheme: dark" in shown.html  # no image to break, dark mode
+    assert "·" not in shown.html + shown.text and "!" not in shown.subject + shown.text
+    assert not FALLBACK.search(shown.html + shown.text)  # the button is the link: no "if it does not work" line
+    assert not re.search(r">\s*https?://[^<]*<", shown.html)  # no address shown as text in the HTML
+
+
+def test_every_template_is_in_the_index_and_every_index_entry_has_a_template():
+    files = {f.stem for f in Path(TEMPLATES).glob("*.html") if not f.name.startswith("_")}
+    index = json.loads((TEMPLATES / "index.json").read_text())
+    assert files == set(index)
+    assert all({"name", "group", "subject", "preheader", "sample"} <= set(v) for v in index.values())
+
+
+def test_every_template_sent_from_the_code_is_in_the_index():
+    source = "".join((Path(TEMPLATES).parent / f).read_text() for f in ("app.py", "billing.py", "portal.py"))
+    named = set(re.findall(r"""(?:tell\([^,]+,\s*|queue\()\s*"([a-z-]+)\"""", source))
+    named |= {"usage-reached", "usage-warning"}  # chosen by level in the usage alerts
+    index = json.loads((TEMPLATES / "index.json").read_text())
+    assert named <= set(index) and {"subscription-started", "renewal-upcoming", "account-deleted"} <= named
 
 
 def test_a_template_with_missing_data_is_an_error_not_a_blank(mailer):
@@ -84,6 +107,9 @@ def test_the_plain_text_has_the_words_and_the_links_and_none_of_the_markup(maile
     text = mailer.render("invite", mailer.sample("invite")).text
     assert "Grace Hopper invited you" in text and "https://console.cxt2.xyz/invite/9f8e7d6c" in text
     assert "<" not in text and "font:" not in text and "display:none" not in text
+    assert "Accept the invitation (https://console.cxt2.xyz/invite/9f8e7d6c)" in text
+    assert text.count("https://console.cxt2.xyz/invite/9f8e7d6c") == 1  # only on the action's own line
+    assert "Role  Developer" in text and "Expires  29 December 2026" in text  # the facts table, a row a line
     assert (
         html_to_text('<div style="display:none">hidden</div><p>shown <a href="https://x.test/a">here</a></p>').strip()
         == "shown here (https://x.test/a)"
@@ -248,7 +274,7 @@ def test_over_smtp_the_key_is_the_password_and_the_user_is_resend():
 
 def test_the_mail_endpoints_list_preview_and_send_a_test(mcp, recorder):
     status = mcp.get("/api/mail").json()
-    assert status["configured"] is True and len(status["templates"]) == 15 and status["templates"][0]["id"]
+    assert status["configured"] is True and len(status["templates"]) == 24 and status["templates"][0]["id"]
     shown = mcp.get("/api/mail/templates/invoice").json()
     assert shown["subject"].startswith("Invoice ") and "<table" in shown["html"] and "Pay the invoice" in shown["text"]
     assert mcp.get("/api/mail/templates/nope").status_code == 404
@@ -274,9 +300,13 @@ def test_suspending_and_reactivating_an_organization_mails_the_tenant(mcp, maile
     mcp.patch("/api/orgs/eu-1:acme", json={"status": "active"})
     mailer.drain()
     assert recorder.subjects()[-1] == "Acme is active again"
-    mcp.patch("/api/orgs/eu-1:acme", json={"limits": {"spaces": 9}})  # nothing about status changed
+    mcp.patch("/api/orgs/eu-1:acme", json={"status": "active"})  # nothing about status changed
     mailer.drain()
     assert len(recorder.messages) == 2
+
+
+def text_of(recorder, n=-1):
+    return recorder.messages[n].get_body(("plain",)).get_content()
 
 
 def test_a_plan_change_mails_what_changed(mcp, mailer, recorder):
@@ -284,7 +314,27 @@ def test_a_plan_change_mails_what_changed(mcp, mailer, recorder):
     mcp.patch("/api/orgs/eu-1:acme", json={"plan_id": "pro"})
     mailer.drain()
     assert recorder.subjects() == ["Acme is now on the Ultimate plan"]
-    assert "Spaces: <b" in recorder.html() and "was 3" in recorder.html() and "$399 a month" in recorder.html()
+    assert "Spaces  3  50" in text_of(recorder) and "$399.00 a month" in text_of(recorder)
+
+
+def test_new_limits_are_mailed_and_an_unchanged_limit_is_not(mcp, mailer, recorder):
+    tenant(mcp)
+    mcp.patch("/api/orgs/eu-1:acme", json={"limits": {"spaces": 80}})
+    mcp.patch("/api/orgs/eu-1:acme", json={"limits": {"spaces": 80}})  # the same again
+    mailer.drain()
+    assert recorder.subjects() == ["New limits for Acme"] and "Spaces  50  80" in text_of(recorder)
+
+
+def test_an_organization_made_and_deleted_by_an_operator_is_mailed(mcp, mailer, recorder):
+    tenant(mcp)
+    made = mcp.post("/api/orgs", json={"org_id": "acme-eu", "name": "Acme Europe", "tenant": "acme"})
+    assert made.status_code == 201
+    mailer.drain()
+    assert recorder.subjects() == ["Acme Europe was added to your account"]
+    assert "Plan  Basic" in text_of(recorder) and str(recorder.messages[0]["To"]) == "billing@acme.example"
+    assert mcp.delete("/api/orgs/eu-1:acme-eu").status_code == 200
+    mailer.drain()
+    assert recorder.subjects()[-1] == "Acme Europe was deleted" and "cannot be undone" in text_of(recorder)
 
 
 def test_a_minted_token_is_announced_but_never_sent(mcp, mailer, recorder):
@@ -325,8 +375,10 @@ def test_usage_alerts_go_out_once_at_80_percent_and_once_at_the_limit(mcp, maile
         mcp.app.state.usage_alerts()
         mailer.drain()
 
+    store.data["mail_sent"]["invite|linus@example.com|acme"] = True
     used(50_000)
     assert recorder.messages == []
+    assert store.data["mail_sent"]["invite|linus@example.com|acme"]  # an invite stays sent: never mailed again
     used(85_000)
     used(90_000)
     assert recorder.subjects() == ["Acme has used 85% of today's searches"]
@@ -358,10 +410,10 @@ def test_an_invoice_mail_carries_the_pay_link(store, settings, mailer, recorder)
     assert "https://pay.test/in_1" in recorder.html() and "$399.00" in recorder.html()
 
 
-def test_the_logo_is_a_png_url_when_one_is_set_and_inline_otherwise(store):
-    hosted = Mailer(MailSettings(logo_url="https://control.example/img/mail-logo.png"), store=store)
-    assert 'src="https://control.example/img/mail-logo.png"' in hosted.render("org-reactivated", {"org_name": "x"}).html
-    assert "data:image/svg+xml" in Mailer(MailSettings(), store=store).render("org-reactivated", {"org_name": "x"}).html
+def test_the_wordmark_is_text_and_the_footer_names_the_sender(mailer):
+    shown = mailer.render("org-reactivated", {"org_name": "x"})
+    assert ">Context Gateway</td>" in shown.html and "Sent by Context Gateway." in shown.text
+    assert "support@cxt2.xyz" in shown.text and shown.text.startswith("Context Gateway\n")
 
 
 def test_settings_come_from_the_environment(monkeypatch):
@@ -371,12 +423,10 @@ def test_settings_come_from_the_environment(monkeypatch):
         "CP_SMTP_PASSWORD": "pw",
         "CP_SMTP_PORT": "2525",
         "CP_MAIL_FROM": "Ops <ops@example.com>",
-        "CP_BASE_URL": "https://control.example.com/",
+        "CP_CONSOLE_URL": "https://console.example.com",
     }.items():
         monkeypatch.setenv(name, value)
     s = MailSettings.from_env()
     assert (s.host, s.port, s.user, s.sender) == ("smtp.resend.com", 2525, "me@example.com", "Ops <ops@example.com>")
-    assert s.logo_url == "https://control.example.com/img/mail-logo.png" and s.logo_dark_url.endswith(
-        "/img/mail-logo-dark.png"
-    )
+    assert s.console_url == "https://console.example.com"
     assert mailer_module.Mailer(s).configured is True

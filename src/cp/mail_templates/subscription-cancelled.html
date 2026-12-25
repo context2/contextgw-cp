@@ -1,0 +1,11 @@
+{% extends "_layout.html" %}
+{% import "_ui.html" as m %}
+{% block body %}
+{{ m.h("Your plan will not renew") }}
+{% call m.p() %}The {{ plan }} plan for {{ m.b(org_name) }} was cancelled. It stays active until {{ ends }}, then {{ org_name }} moves to the {{ next_plan }} plan.{% endcall %}
+{{ m.facts([("Organization", org_name), ("Plan", plan), ("Active until", ends), ("After that", next_plan)]) }}
+{% call m.note() %}Your spaces, documents and settings are kept.{% endcall %}
+{{ m.button("Manage billing", billing_url) }}
+{% call m.small() %}Changed your mind? Renew the plan on the billing page before {{ ends }} and nothing changes.{% endcall %}
+{% endblock %}
+{% block reason %}You're receiving this because {{ email }} is the billing contact for {{ tenant_name }}.{% endblock %}

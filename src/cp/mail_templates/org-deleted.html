@@ -1,0 +1,10 @@
+{% extends "_layout.html" %}
+{% import "_ui.html" as m %}
+{% block body %}
+{{ m.h(org_name ~ " was deleted") }}
+{% call m.p() %}We deleted the organization {{ m.b(org_name) }} from the {{ tenant_name }} account, with its spaces, documents and access tokens. This cannot be undone.{% endcall %}
+{{ m.facts([("Organization", org_name), ("Deleted on", deleted)]) }}
+{{ m.button("Open the console", console_url) }}
+{% call m.small() %}If you didn't expect this, reply to this email.{% endcall %}
+{% endblock %}
+{% block reason %}You're receiving this because {{ email }} is the contact for {{ tenant_name }}.{% endblock %}

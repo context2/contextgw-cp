@@ -138,7 +138,18 @@ def test_delete_account_idempotent(world):
     assert world.client().get("/api/account").json()["tenant"]["status"] == "setting_up"
 
 
-MALLORY = {"sub": "mallory-sub", "email": "mallory@example.com", "name": "Mallory"}
+def test_deleting_an_account_mails_the_person_a_confirmation(store):
+    world = World(store, mail=True)
+    assert world.client().request("DELETE", "/api/account", json={"confirm": ADA_TOP}).status_code == 200
+    world.mailer.drain()
+    assert world.recorder.subjects() == ["Your Context Gateway account was deleted"]
+    message = world.recorder.messages[0]
+    text = message.get_body(("plain",)).get_content()
+    assert str(message["To"]) == ADA["email"] and "Hi Ada" in text and "Your organizations were deleted" in text
+    assert ADA_TOP not in text and ADA_TOP not in message.get_body(("html",)).get_content()
+
+
+MALLORY ={"sub": "mallory-sub", "email": "mallory@example.com", "name": "Mallory"}
 
 
 def test_deleting_an_account_closes_only_a_tenant_the_caller_owns(world):

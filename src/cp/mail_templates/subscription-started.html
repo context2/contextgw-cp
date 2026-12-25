@@ -1,0 +1,11 @@
+{% extends "_layout.html" %}
+{% import "_ui.html" as m %}
+{% block body %}
+{{ m.h("Your " ~ plan ~ " plan is active") }}
+{% call m.p() %}Thank you. {{ m.b(org_name) }} is on the {{ plan }} plan from now on, and its new limits apply already.{% endcall %}
+{{ m.facts([("Organization", org_name), ("Plan", plan), ("Price", price)] + ([("Renews on", renews)] if renews else [])) }}
+{% if limits %}{{ m.compare(limits) }}{% endif %}
+{{ m.button("View the plan", plans_url) }}
+{% call m.small() %}You can change or cancel the plan at any time on the billing page.{% endcall %}
+{% endblock %}
+{% block reason %}You're receiving this because {{ email }} is the billing contact for {{ tenant_name }}.{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "_layout.html" %}
+{% import "_ui.html" as m %}
+{% block body %}
+{{ m.h("Your account was deleted") }}
+{% call m.p() %}Hi {{ first_name }}, we deleted the Context Gateway account for {{ m.b(email) }} and signed you out.{% endcall %}
+{% if owner %}{% call m.p() %}Your organizations were deleted with it, together with their spaces, documents and access tokens.{% endcall %}
+{% else %}{% call m.p() %}You are no longer a member of the organizations you belonged to. They are not affected.{% endcall %}{% endif %}
+{{ m.facts([("Account", email), ("Deleted on", deleted)]) }}
+{% call m.small() %}If you didn't ask for this, reply to this email right away.{% endcall %}
+{% endblock %}
+{% block reason %}You're receiving this because the account for {{ email }} was deleted. This is the last email we send to this address.{% endblock %}

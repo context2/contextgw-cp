@@ -1,0 +1,9 @@
+{% extends "_layout.html" %}
+{% import "_ui.html" as m %}
+{% block body %}
+{{ m.h(org_name ~ " is ready") }}
+{% call m.p() %}We added the organization {{ m.b(org_name) }} to the {{ tenant_name }} account. It starts on the {{ plan }} plan.{% endcall %}
+{{ m.facts([("Organization", org_name), ("Plan", plan), ("Created on", created)]) }}
+{{ m.button("Open the console", console_url) }}
+{% endblock %}
+{% block reason %}You're receiving this because {{ email }} is the contact for {{ tenant_name }}.{% endblock %}

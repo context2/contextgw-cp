@@ -10,6 +10,18 @@
       "email": "ada@acme.example"
     }
   },
+  "account-deleted": {
+    "name": "Account deleted",
+    "group": "Account",
+    "subject": "Your Context Gateway account was deleted",
+    "preheader": "You are signed out, and your sign-in no longer works.",
+    "sample": {
+      "first_name": "Ada",
+      "email": "ada@acme.example",
+      "deleted": "24 December 2026",
+      "owner": true
+    }
+  },
   "invite": {
     "name": "Invitation to an organization",
     "group": "Organization",
@@ -57,6 +69,31 @@
           "item": "Invite and remove members"
         }
       ]
+    }
+  },
+  "org-created": {
+    "name": "Organization created",
+    "group": "Organization",
+    "subject": "{{ org_name }} was added to your account",
+    "preheader": "It starts on the {{ plan }} plan.",
+    "sample": {
+      "org_name": "Acme Research",
+      "plan": "Basic",
+      "created": "24 December 2026",
+      "tenant_name": "Acme Corp",
+      "email": "ada@acme.example"
+    }
+  },
+  "org-deleted": {
+    "name": "Organization deleted",
+    "group": "Organization",
+    "subject": "{{ org_name }} was deleted",
+    "preheader": "Its spaces, documents and access tokens were deleted with it.",
+    "sample": {
+      "org_name": "Acme Research",
+      "deleted": "24 December 2026",
+      "tenant_name": "Acme Corp",
+      "email": "ada@acme.example"
     }
   },
   "org-suspended": {
@@ -179,7 +216,7 @@
       "tenant_name": "Acme Corp",
       "plan": "Ultimate",
       "old_plan": "Standard",
-      "price": "$399 a month",
+      "price": "$399.00 a month",
       "effective": "now",
       "plans_url": "https://console.cxt2.xyz/billing",
       "limits": [
@@ -204,6 +241,124 @@
           "now": "600"
         }
       ]
+    }
+  },
+  "subscription-started": {
+    "name": "Subscription started",
+    "group": "Billing",
+    "subject": "Your {{ plan }} plan for {{ org_name }} is active",
+    "preheader": "{{ org_name }} has the {{ plan }} limits from now on.",
+    "sample": {
+      "org_name": "Acme Europe",
+      "plan": "Ultimate",
+      "price": "$399.00 a month",
+      "renews": "24 January 2027",
+      "plans_url": "https://console.cxt2.xyz/account/plans",
+      "limits": [
+        {
+          "name": "Spaces",
+          "old": "3",
+          "now": "50"
+        },
+        {
+          "name": "Access tokens",
+          "old": "10",
+          "now": "200"
+        },
+        {
+          "name": "Searches a day",
+          "old": "2,000",
+          "now": "100,000"
+        },
+        {
+          "name": "Requests a minute",
+          "old": "60",
+          "now": "600"
+        }
+      ],
+      "tenant_name": "Acme Corp",
+      "email": "billing@acme.example"
+    }
+  },
+  "renewal-upcoming": {
+    "name": "Renewal reminder",
+    "group": "Billing",
+    "subject": "Your {{ plan }} plan for {{ org_name }} renews on {{ renews }}",
+    "preheader": "We'll charge {{ amount }} to your card.",
+    "sample": {
+      "org_name": "Acme Europe",
+      "plan": "Ultimate",
+      "amount": "$399.00",
+      "renews": "31 December 2026",
+      "billing_url": "https://console.cxt2.xyz/account/billing",
+      "tenant_name": "Acme Corp",
+      "email": "billing@acme.example"
+    }
+  },
+  "subscription-cancelled": {
+    "name": "Subscription cancelled",
+    "group": "Billing",
+    "subject": "Your {{ plan }} plan for {{ org_name }} ends on {{ ends }}",
+    "preheader": "It stays active until then and will not renew.",
+    "sample": {
+      "org_name": "Acme Europe",
+      "plan": "Ultimate",
+      "ends": "24 January 2027",
+      "next_plan": "Basic",
+      "billing_url": "https://console.cxt2.xyz/account/billing",
+      "tenant_name": "Acme Corp",
+      "email": "billing@acme.example"
+    }
+  },
+  "subscription-resumed": {
+    "name": "Subscription renewed",
+    "group": "Billing",
+    "subject": "Your {{ plan }} plan for {{ org_name }} will renew",
+    "preheader": "The cancellation is undone.",
+    "sample": {
+      "org_name": "Acme Europe",
+      "plan": "Ultimate",
+      "price": "$399.00 a month",
+      "renews": "24 January 2027",
+      "billing_url": "https://console.cxt2.xyz/account/billing",
+      "tenant_name": "Acme Corp",
+      "email": "billing@acme.example"
+    }
+  },
+  "subscription-ended": {
+    "name": "Subscription ended",
+    "group": "Billing",
+    "subject": "Your {{ plan }} plan for {{ org_name }} has ended",
+    "preheader": "{{ org_name }} is on the {{ next_plan }} plan now.",
+    "sample": {
+      "org_name": "Acme Europe",
+      "plan": "Ultimate",
+      "next_plan": "Basic",
+      "plans_url": "https://console.cxt2.xyz/account/plans",
+      "limits": [
+        {
+          "name": "Spaces",
+          "old": "50",
+          "now": "3"
+        },
+        {
+          "name": "Access tokens",
+          "old": "200",
+          "now": "10"
+        },
+        {
+          "name": "Searches a day",
+          "old": "100,000",
+          "now": "2,000"
+        },
+        {
+          "name": "Requests a minute",
+          "old": "600",
+          "now": "60"
+        }
+      ],
+      "tenant_name": "Acme Corp",
+      "email": "billing@acme.example"
     }
   },
   "usage-warning": {
@@ -233,6 +388,30 @@
       "plan": "Ultimate",
       "resets": "00:00 UTC",
       "plans_url": "https://console.cxt2.xyz/billing"
+    }
+  },
+  "limits-changed": {
+    "name": "Limits changed",
+    "group": "Usage",
+    "subject": "New limits for {{ org_name }}",
+    "preheader": "The new limits apply now.",
+    "sample": {
+      "org_name": "Acme Europe",
+      "plans_url": "https://console.cxt2.xyz/billing",
+      "limits": [
+        {
+          "name": "Spaces",
+          "old": "50",
+          "now": "80"
+        },
+        {
+          "name": "Searches a day",
+          "old": "100,000",
+          "now": "250,000"
+        }
+      ],
+      "tenant_name": "Acme Corp",
+      "email": "ada@acme.example"
     }
   },
   "monthly-summary": {

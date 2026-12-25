@@ -57,7 +57,38 @@ def test_checkout_completed_applies_once_per_event(world):
     assert send(world, event).json() == {"duplicate": True}
     assert record(world)["plan_id"] == "pro" and world.gw.orgs["a-dev"]["plan"]["id"] == "pro"
     assert len(world.store.data["stripe_events"]) == 1
-    assert "plan-changed" in templates(world)
+    assert templates(world) == ["subscription-started"]
+
+
+def test_a_cancellation_and_its_undoing_are_mailed_once_each(world):
+    session, sub = subscribed(world)
+    send(world, world.stripe.event("checkout.session.completed", session))
+    sub["cancel_at_period_end"] = True
+    send(world, world.stripe.event("customer.subscription.updated", sub))
+    send(world, world.stripe.event("customer.subscription.updated", sub))  # another event, nothing new
+    assert record(world)["billing"]["cancel_at"] and record(world)["plan_id"] == "pro"
+    sub["cancel_at_period_end"] = False
+    send(world, world.stripe.event("customer.subscription.updated", sub))
+    assert sorted(templates(world)) == ["subscription-cancelled", "subscription-resumed", "subscription-started"]
+    cancelled = next(m for m in world.recorder.messages if "ends on" in str(m["Subject"]))
+    assert "the Basic plan" in cancelled.get_body(("plain",)).get_content()
+
+
+def test_a_renewal_is_announced_once_a_few_days_before(world):
+    from datetime import UTC, datetime, timedelta
+
+    session, sub = subscribed(world)
+    send(world, world.stripe.event("checkout.session.completed", session))
+    billing = world.app.state.billing
+    billing.reminders()
+    assert "renewal-upcoming" not in templates(world)  # a month away
+    soon = (datetime.now(UTC) + timedelta(days=3)).isoformat(timespec="seconds")
+    record(world)["billing"]["renews_at"] = soon
+    billing.reminders()
+    billing.reminders()
+    assert templates(world).count("renewal-upcoming") == 1
+    assert record(world)["billing"]["reminded"] == soon
+    assert "$399.00" in world.recorder.messages[-1].get_body(("plain",)).get_content()
 
 
 def test_past_due_keeps_the_plan(world):
@@ -75,7 +106,9 @@ def test_deleted_goes_back_to_free_and_mails(world):
     sub["status"] = "canceled"
     assert send(world, world.stripe.event("customer.subscription.deleted", sub)).json()["result"] == "canceled"
     assert record(world)["plan_id"] == "free" and world.gw.orgs["a-dev"]["plan"]["id"] == "free"
-    assert templates(world).count("plan-changed") == 2
+    assert sorted(templates(world)) == ["subscription-ended", "subscription-started"]
+    ended = next(m for m in world.recorder.messages if "has ended" in str(m["Subject"]))
+    assert "the Basic plan now" in ended.get_body(("plain",)).get_content()
     assert world.store.data["audit"][0]["action"].startswith("billing.")
 
 
@@ -101,7 +134,8 @@ def test_the_last_failed_payment_goes_back_to_free(world):
     assert record(world)["plan_id"] == "pro" and record(world)["billing"]["status"] == "past_due"
     send(world, world.stripe.event("invoice.payment_failed", {**invoice, "next_payment_attempt": None}))
     assert record(world)["plan_id"] == "free" and record(world)["billing"]["status"] == "unpaid"
-    assert "payment-failed" in templates(world)
+    sent = templates(world)
+    assert "payment-failed" in sent and "subscription-ended" not in sent  # the failed payment says it once
 
 
 def test_the_other_mode_is_refused_and_another_issuer_ignored(world):

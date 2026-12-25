@@ -1,0 +1,10 @@
+{% extends "_layout.html" %}
+{% import "_ui.html" as m %}
+{% block body %}
+{{ m.h("Your plan renews soon") }}
+{% call m.p() %}The {{ plan }} plan for {{ m.b(org_name) }} renews on {{ renews }}. We'll charge {{ amount }} to your card; there is nothing for you to do.{% endcall %}
+{{ m.facts([("Organization", org_name), ("Plan", plan), ("Renews on", renews), ("Amount", amount)], total=true) }}
+{{ m.button("Manage billing", billing_url) }}
+{% call m.small() %}To change or cancel the plan, do it before {{ renews }}.{% endcall %}
+{% endblock %}
+{% block reason %}You're receiving this because {{ email }} is the billing contact for {{ tenant_name }}.{% endblock %}

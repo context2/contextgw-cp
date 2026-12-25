@@ -3,6 +3,8 @@
 import re
 from pathlib import Path
 
+from cp.mailer import Mailer, MailSettings
+
 ROOT = Path(__file__).parent.parent / "console/src"
 SOURCES = sorted(p for p in ROOT.rglob("*.tsx"))
 BLOCK = re.compile(r"<EmptyBlock\b(?P<body>[^>]*?(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}[^>]*?)*)/?>", re.DOTALL)
@@ -62,7 +64,6 @@ def test_no_ui_string_says_workspace():
 
 PORTAL = sorted((ROOT / "portal").rglob("*.tsx"))
 BACKEND = [ROOT.parent.parent / "src/cp" / name for name in ("portal.py", "billing.py")]
-MAIL = ROOT.parent.parent / "emails/index.html"
 DESCRIPTION = re.compile(r"""\b(?:description|info)(?:=|:\s*)(?P<q>["'])(?P<text>.*?)(?P=q)""")
 JSX_TEXT = re.compile(r"(?<![=-])>(?P<text>[^<>{}=;()]*[A-Za-z][^<>{}=;()]*)<")
 SHOWN = re.compile(r"""(?P<q>["'`])(?P<text>[A-Z][^"'`\n]*)(?P=q)""")
@@ -108,12 +109,11 @@ def test_customer_errors_carry_no_jargon():
 
 
 def test_customer_mails_carry_no_jargon():
-    text = MAIL.read_text()
-    messages = text[text.index("const TEMPLATES"):text.index("/* ---------- The page")]
-    words = re.findall(r"""(?:subject|preheader|name): '([^']*)'|P\.\w+\((?:"([^"]*)"|'([^']*)')""", messages)
-    shown = [next(w for w in group if w) for group in words if any(group)]
-    assert len(shown) >= 30
-    assert [s for s in shown if JARGON.search(s.replace("Context Gateway", ""))] == []
+    mailer = Mailer(MailSettings())
+    shown = [mailer.render(t, mailer.sample(t)) for t in mailer.index]
+    lines = [line for r in shown for line in (r.subject, *r.text.splitlines()) if line.strip()]
+    assert len(shown) >= 20 and len(lines) >= 200
+    assert [line for line in lines if JARGON.search(line.replace("Context Gateway", ""))] == []
 
 
 def test_pickers_offer_organizations_never_tenants():
@@ -148,7 +148,7 @@ def test_no_middle_dot_separators():
     """The middle dot is not a separator in this product: lines use commas or separate elements."""
     root = Path(__file__).resolve().parent.parent
     found = []
-    for base in ("console/src", "emails", "src/cp/mail_templates"):
+    for base in ("console/src", "src/cp/mail_templates"):
         for path in (root / base).rglob("*"):
             if path.suffix in (".tsx", ".ts", ".html", ".json", ".css") and path.is_file():
                 text = path.read_text(encoding="utf-8", errors="ignore")

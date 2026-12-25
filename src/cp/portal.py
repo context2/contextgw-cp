@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from cp.auth import COOKIE
-from cp.billing import SESSION_ID
+from cp.billing import SESSION_ID, day
 from cp.catalog import LIMIT_NAMES
 from cp.core import Core
 from cp.gateway import GatewayError
@@ -353,6 +353,10 @@ def mount(app: FastAPI, core: Core) -> None:
                     store.data["orgs"][k]["status"], store.data["orgs"][k]["synced"] = "deleted", True
                 store.save()
         core.audit("account.delete", home, user.get("email") or user["uid"])
+        if (email := user.get("email")) and core.mailer.configured:
+            first = (user.get("name") or email.split("@")[0].replace(".", " ").title()).split()
+            core.mailer.queue("account-deleted", email, {"first_name": first[0] if first else "there", "email": email,
+                                                         "deleted": day(None), "owner": owns})
         cache.pop(user["uid"], None)
         out = JSONResponse({"deleted": True})
         out.delete_cookie(COOKIE)

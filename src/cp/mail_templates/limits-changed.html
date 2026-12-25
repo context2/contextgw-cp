@@ -1,0 +1,9 @@
+{% extends "_layout.html" %}
+{% import "_ui.html" as m %}
+{% block body %}
+{{ m.h("Limits for " ~ org_name ~ " changed") }}
+{% call m.p() %}The limits of {{ m.b(org_name) }} changed. The new ones apply now.{% endcall %}
+{{ m.compare(limits) }}
+{{ m.button("View the plans", plans_url) }}
+{% endblock %}
+{% block reason %}You're receiving this because you're an administrator of {{ org_name }}.{% endblock %}

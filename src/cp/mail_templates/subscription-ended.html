@@ -1,0 +1,11 @@
+{% extends "_layout.html" %}
+{% import "_ui.html" as m %}
+{% block body %}
+{{ m.h("Your plan has ended") }}
+{% call m.p() %}The {{ plan }} plan for {{ m.b(org_name) }} was cancelled and has ended. {{ org_name }} is on the {{ next_plan }} plan now.{% endcall %}
+{{ m.facts([("Organization", org_name), ("Previous plan", plan), ("Plan now", next_plan)]) }}
+{% if limits %}{{ m.compare(limits) }}{% endif %}
+{% call m.note() %}Your spaces, documents and settings are kept.{% endcall %}
+{{ m.button("Choose a plan", plans_url) }}
+{% endblock %}
+{% block reason %}You're receiving this because {{ email }} is the billing contact for {{ tenant_name }}.{% endblock %}

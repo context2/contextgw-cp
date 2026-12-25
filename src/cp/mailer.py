@@ -15,7 +15,6 @@ from email.utils import make_msgid, parseaddr
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Protocol
-from urllib.parse import quote
 
 import httpx
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
@@ -26,11 +25,6 @@ ADDRESS = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$")
 EMAIL = r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,}$"  # what a form accepts as an address
 RESEND_API = "https://api.resend.com"
 RESEND_HOST = "smtp.resend.com"
-_MARK = (
-    '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24">'
-    '<circle cx="8.677" cy="12" r="8.308" fill="#0044f4"/><circle cx="15.323" cy="12" r="8.308" fill="#00fabe"/>'
-    '<path d="M12 4.386A8.308 8.308 0 0 1 12 19.614A8.308 8.308 0 0 1 12 4.386Z" fill="{}"/></svg>'
-)
 
 
 class MailError(Exception):
@@ -53,13 +47,10 @@ class MailSettings:
     console_url: str = "https://console.cxt2.xyz"
     docs_url: str = "https://contextgw.cxt2.xyz/docs"
     support_email: str = "support@cxt2.xyz"
-    logo_url: str = ""  # a PNG: Gmail and Outlook do not draw SVG
-    logo_dark_url: str = ""
 
     @classmethod
     def from_env(cls) -> "MailSettings":
         env = os.environ.get
-        base = (env("CP_BASE_URL") or "").rstrip("/")
         return cls(
             host=env("CP_SMTP_HOST", RESEND_HOST),
             port=int(env("CP_SMTP_PORT", "587")),
@@ -72,8 +63,6 @@ class MailSettings:
             api_key=env("CP_RESEND_API_KEY"),
             console_url=env("CP_CONSOLE_URL", cls.console_url),
             support_email=env("CP_SUPPORT_EMAIL", cls.support_email),
-            logo_url=env("CP_MAIL_LOGO_URL", f"{base}/img/mail-logo.png" if base else ""),
-            logo_dark_url=env("CP_MAIL_LOGO_DARK_URL", f"{base}/img/mail-logo-dark.png" if base else ""),
         )
 
 
@@ -242,12 +231,7 @@ class Mailer:
 
     def common(self) -> dict:
         s = self.settings
-        # without a hosted PNG, the mark inline: fine in a browser, not in Gmail
-        light = s.logo_url or "data:image/svg+xml;utf8," + quote(_MARK.format("#111111"))
-        dark = s.logo_dark_url or s.logo_url or "data:image/svg+xml;utf8," + quote(_MARK.format("#ffffff"))
         return {
-            "logo_url": light,
-            "logo_dark_url": dark,
             "console_url": s.console_url,
             "docs_url": s.docs_url,
             "support_email": s.support_email,
@@ -256,9 +240,11 @@ class Mailer:
     def render(self, template: str, data: dict) -> Rendered:
         if template not in self.index:
             raise MailError(f"no mail template '{template}'")
-        data = {**self.common(), **data}
-        html = self.html.get_template(f"{template}.html").render(**data)
-        subject = self.plain.from_string(self.index[template]["subject"]).render(**data)
+        data, held = {**self.common(), **data}, self.index[template]
+        subject = self.plain.from_string(held["subject"]).render(**data)
+        preheader = self.plain.from_string(held["preheader"]).render(**data)
+        page = {**data, "subject": subject, "preheader": preheader, "group": held["group"]}
+        html = self.html.get_template(f"{template}.html").render(**page)
         return Rendered(subject, html, html_to_text(html))
 
     def sample_subject(self, template: str) -> str:
