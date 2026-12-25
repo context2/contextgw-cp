@@ -45,6 +45,7 @@ const SURFACES = {
     '--surface-accent': 'rgb(var(--c-accent-ch) / 0.06)',
     '--radius-card': '16px',
     '--radius-nested': '12px',
+    '--surface-blur': 'blur(15px)',
   },
   dark: {
     '--surface-page': 'radial-gradient(circle at 15% 50%, rgb(47 85 255 / 10%) 0%, rgb(5 5 7 / 0%) 40% 70%), '
@@ -65,14 +66,19 @@ const SURFACES = {
 const ACCENT_VAR = 'var(--c-accent)';
 const MUTED = 'var(--c-muted)';
 const FOCUS = `2px solid ${ACCENT_VAR}`;
-const SHADOW = '0 12px 32px rgb(0 0 0 / 14%)';
+// Every floating surface is the tables' glass: their card tint, hairline and shadow, frosted over what lies behind
+const GLASS = {
+  backgroundColor: 'var(--surface-card)', backgroundImage: 'none', WebkitBackdropFilter: 'var(--surface-blur)', backdropFilter: 'var(--surface-blur)',
+  border: '1px solid var(--surface-card-border)', boxShadow: 'var(--surface-card-shadow)',
+};
+const ROW_TINT = 'var(--surface-row-hover)';
 // Vertical padding that centres one line of text in a field of the given height
 const pad = (height: number) => `calc((${height}px - 1.4375em) / 2)`;
-// Notices keep the raised surface; only the hairline (the tone mixed into the divider) and the icon carry the tone.
+// Notices are glass; only the hairline (the tone mixed into the divider) and the icon carry the tone.
 // Info takes the accent, which keeps its contrast on dark.
 const TONE = { info: 'primary', success: 'success', warning: 'warning', error: 'error' } as const;
 const tone = (severity: keyof typeof TONE) => ({
-  color: 'var(--c-text)', backgroundColor: 'var(--surface-card-raised)',
+  color: 'var(--c-text)', ...GLASS,
   borderColor: `color-mix(in srgb, var(--c-${TONE[severity]}) 32%, var(--c-divider))`,
   '& .MuiAlert-icon': { color: `var(--c-${TONE[severity]})` },
 });
@@ -251,7 +257,8 @@ const ThemeConfig = {
       defaultProps: { size: 'small', IconComponent: SelectChevron },
       styleOverrides: {
         select: {
-          '&.MuiOutlinedInput-input': { paddingTop: pad(40), paddingBottom: pad(40), minHeight: '1.4375em', display: 'flex', alignItems: 'center', gap: 8 },
+          '&.MuiOutlinedInput-input': { paddingTop: pad(40), paddingBottom: pad(40), minHeight: '1.4375em', display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 },
+          '&.MuiSelect-select.MuiInputBase-input.MuiOutlinedInput-input': { paddingRight: 40 },  // the chevron's room: text never runs under it
           '.kit-dense &.MuiOutlinedInput-input': { paddingTop: pad(36), paddingBottom: pad(36) },
         },
         icon: { right: 12, width: 18, height: 18, top: '50%', transform: 'translateY(-50%)', color: MUTED },
@@ -352,11 +359,11 @@ const ThemeConfig = {
           '& .MuiOutlinedInput-root .MuiAutocomplete-input': { padding: '6px 4px', minWidth: 60 },
           '& .MuiAutocomplete-tag': { margin: 0 },
         },
-        paper: { marginTop: 4, backgroundColor: 'var(--surface-card-raised)', backdropFilter: 'none', WebkitBackdropFilter: 'none', border: '1px solid var(--surface-card-border)', borderRadius: 8, boxShadow: SHADOW },
+        paper: { marginTop: 4, ...GLASS, borderRadius: 8 },
         listbox: { padding: 4, maxHeight: 320 },
         option: {
           minHeight: '40px !important', fontSize: '0.875rem', borderRadius: 6, gap: 8,
-          '&[aria-selected="true"]': { backgroundColor: 'var(--c-selected) !important' },
+          '&.Mui-focused, &[aria-selected="true"]': { backgroundColor: `${ROW_TINT} !important` },
         },
         noOptions: { fontSize: '0.875rem', color: MUTED },
         loading: { fontSize: '0.875rem', color: MUTED },
@@ -365,22 +372,15 @@ const ThemeConfig = {
         clearIndicator: { width: 28, height: 28, '& svg': { width: 16, height: 16 } },
       },
     },
-    // Menus and popovers: one surface, 8px corners, a hairline and a soft shadow, rows 40px high
-    MuiPopover: {
-      styleOverrides: {
-        paper: {
-          backgroundColor: 'var(--surface-card-raised)', WebkitBackdropFilter: 'none', backdropFilter: 'none', backgroundImage: 'none',
-          border: '1px solid var(--surface-card-border)', borderRadius: 8, boxShadow: SHADOW,
-        },
-      },
-    },
+    // Menus and popovers: the glass, 8px corners, rows 40px high
+    MuiPopover: { styleOverrides: { paper: { ...GLASS, borderRadius: 8 } } },
     MuiMenu: { styleOverrides: { paper: { maxHeight: 360, minWidth: 160 }, list: { padding: 4 } } },
     MuiMenuItem: {
       styleOverrides: {
         root: {
           minHeight: 40, fontSize: '0.875rem', borderRadius: 6, gap: 8,
-          '&.Mui-focusVisible': { outline: 'none', backgroundColor: 'var(--c-hover)' },
-          '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': { backgroundColor: 'var(--c-selected)' },
+          '&:hover, &.Mui-focusVisible': { outline: 'none', backgroundColor: ROW_TINT },
+          '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': { backgroundColor: ROW_TINT },
           '&.Mui-disabled': { opacity: 0.5 },
           '& svg': { width: 16, height: 16 },
         },
@@ -390,12 +390,11 @@ const ThemeConfig = {
     MuiTooltip: {
       defaultProps: { arrow: true, enterDelay: 300 },
       styleOverrides: {
-        tooltip: { backgroundColor: '#18181b', color: '#ffffff', fontSize: '0.75rem', fontWeight: 400, lineHeight: 1.45, padding: '6px 10px', borderRadius: 6, maxWidth: 300,
-          "html[data-color-scheme='dark'] &": { backgroundColor: '#f4f4f5', color: '#0a0a0b' } },
-        arrow: { color: '#18181b', "html[data-color-scheme='dark'] &": { color: '#f4f4f5' } },
+        tooltip: { ...GLASS, color: 'var(--c-text)', fontSize: '0.75rem', fontWeight: 400, lineHeight: 1.45, padding: '6px 10px', borderRadius: 6, maxWidth: 300 },
+        arrow: { color: 'var(--surface-card)', '&::before': { border: '1px solid var(--surface-card-border)' } },
       },
     },
-    // Notices: compact, on the raised surface, a hairline in their tone, 8px corners, an outlined icon at 18px in the tone
+    // Notices: compact, on the glass, a hairline in their tone, 8px corners, an outlined icon at 18px in the tone
     MuiAlert: {
       defaultProps: { iconMapping: { success: createElement(NoticeSuccess), info: createElement(NoticeInfo), warning: createElement(NoticeWarning), error: createElement(NoticeError) } },
       styleOverrides: {
@@ -412,15 +411,14 @@ const ThemeConfig = {
     MuiDialog: {
       styleOverrides: {
         root: ({ theme }: { theme: ThemeType }) => ({ '& .MuiBackdrop-root': { WebkitBackdropFilter: theme.blur.light, backdropFilter: theme.blur.light } }),
-        paper: { backgroundColor: 'var(--surface-card-raised)', WebkitBackdropFilter: 'none', backdropFilter: 'none', border: '1px solid var(--surface-card-border)',
-          borderRadius: 16, boxShadow: '0 24px 64px rgb(0 0 0 / 22%)' },
+        paper: { ...GLASS, borderRadius: 16 },
       },
     },
     MuiDialogTitle: { styleOverrides: { root: { fontSize: '1.125rem', fontWeight: 600, padding: '20px 24px 8px' } } },
     MuiDialogContent: { styleOverrides: { root: { padding: '8px 24px 24px' } } },
     MuiDrawer: {
       styleOverrides: {
-        paper: { backgroundColor: 'var(--surface-card-raised)', WebkitBackdropFilter: 'none', backdropFilter: 'none', border: 0, borderLeft: '1px solid var(--surface-card-border)', borderRadius: 0 },
+        paper: { ...GLASS, border: 0, borderLeft: '1px solid var(--surface-card-border)', borderRadius: 0 },
       },
     },
     MuiTabs: { styleOverrides: { root: { minHeight: 48 }, indicator: { height: 2 }, scrollButtons: { width: 32, '&.Mui-disabled': { opacity: 0.3 } } } },
@@ -433,7 +431,6 @@ const ThemeConfig = {
       },
     },
     MuiBreadcrumbs: { styleOverrides: { root: { fontSize: '0.8125rem' }, separator: { marginLeft: 6, marginRight: 6, color: MUTED } } },
-    MuiSkeleton: { defaultProps: { animation: 'wave' }, styleOverrides: { rounded: { borderRadius: 8 } } },
     MuiToggleButton: {
       styleOverrides: {
         root: { textTransform: 'none', fontSize: '0.875rem', fontWeight: 500, height: 36, padding: '0 14px', '& svg': { width: 16, height: 16 },

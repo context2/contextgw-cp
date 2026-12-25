@@ -4,11 +4,9 @@ import { TriangleAlert } from '../icons';
 import { Badge, Tooltip } from './kit';
 
 export type Tone = 'success' | 'warning' | 'danger' | 'neutral';
-const COLOR: Record<Tone, string> = { success: 'green', warning: 'yellow', danger: 'red', neutral: 'gray' };
-
-// A text-only badge in its tone; the label reads in capitals, like every status in the console (see .status in components.css)
+// A neutral text-only badge in capitals (see .status in components.css): outlined for a state, filled for a plain one
 export function StatusBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <Badge className="status" color={COLOR[tone]}>{children}</Badge>;
+  return <Badge className="status" variant={tone === 'neutral' ? undefined : 'outline'}>{children}</Badge>;
 }
 
 // A small warning beside a status, its reason in the tooltip; shown only when something needs a look

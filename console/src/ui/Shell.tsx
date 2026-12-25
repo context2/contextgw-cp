@@ -64,11 +64,11 @@ export function ConsoleShell(props: {
             '& > *': { flexShrink: 0, m: '0 !important', position: 'relative' } }}>
             <ColorSchemeToggle />
             <UserMenu>
-              <UserMenu.Trigger name={props.person.name} avatar={avatarUri(props.person.name)} showName={wide}
+              <UserMenu.Trigger name={props.person.name} avatar={avatarUri(props.person.email ?? props.person.name)} showName={wide}
                 aria-label={`${props.person.name}, account menu`}
                 sx={{ maxWidth: 220, width: wide ? 'auto' : 40, height: 40, flexShrink: 0, '& .MuiUserMenu-nameText, & > span:last-of-type': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 160, display: 'block' },
                   '& .MuiAvatar-root': { width: 32, height: 32, flexShrink: 0 } }} />
-              <UserMenu.Header name={props.person.name} avatar={avatarUri(props.person.name)} email={props.person.email ?? ''} />
+              <UserMenu.Header name={props.person.name} avatar={avatarUri(props.person.email ?? props.person.name)} email={props.person.email ?? ''} />
               <UserMenu.Divider />
               <UserMenu.Item icon={<RailIcon name="profile" size={18} />} label="Profile" onClick={props.onProfile} />
               <UserMenu.Divider />

@@ -4,7 +4,7 @@
   Context Gateway Control
 </h1>
 
-<p align="center">The control plane for managed Context Gateway deployments: tenants, plans, models, plugins and billing, from one console.</p>
+<p align="center">The control plane for managed Context Gateway deployments: tenants, plans, models, modules and billing, from one console.</p>
 
 ## Run
 
@@ -35,7 +35,7 @@ In a cluster it is one service of the [SaaS chart](https://github.com/context2/c
 ## What it does
 
 - **Gateways.** Register a gateway, connect it (turns managed mode on), watch its health and version.
-- **Tenants and organizations.** Every person who signs in to a gateway is a tenant: the poller adopts it and puts its organizations on the Basic plan. Create customers here too; change plan, limits and status; mint a first admin token; delete.
+- **Tenants and organizations.** Every person who signs in to a gateway is a tenant: the poller adopts it and puts its organizations on the Basic plan. Nobody makes tenants by hand. Change plan, limits and status; mint a first admin token; delete.
 - **Plans and models.** Edit a plan's price, limits and features, and roll an embedder or reranker out to an organization, a tenant, a plan, a gateway or everything. Customers never see the models.
 
   | Plan id | Name | Price |
@@ -45,7 +45,7 @@ In a cluster it is one service of the [SaaS chart](https://github.com/context2/c
   | `pro` | Ultimate | $399 a month |
 
   The ids stay as they are; a state saved before keeps any name an operator chose.
-- **Plugins.** Each gateway's own module list, installed, updated and removed from here only; a gateway that runs module jobs installs in the background.
+- **Modules.** Each gateway's own module list (a module adds plugins to its gateway), installed, updated and uninstalled from here only; a gateway that runs module jobs installs in the background.
 - **Accounts and agents.** The people and agents in the identity provider, tied to the tenant they own or the organization whose handle is their unit.
 - **Usage and billing.** A poller keeps each gateway's daily counts, and a tenant's page shows its invoice; with Stripe set, invoices are made once per tenant and month.
 - **Sign-up.** An optional page that makes a tenant, its organization on the Basic plan, and its first token.

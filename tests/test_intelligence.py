@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from cp import poller
 from cp.app import build_app
 from cp.auth import COOKIE, Auth
-from tests.conftest import reach
+from tests.conftest import add_tenant, reach
 
 
 @pytest.fixture
@@ -16,7 +16,7 @@ def three(registered, fake, store, settings):
     fake.adapter = 3
     make = reach(settings)
     poller.poll_once(store, make)
-    registered.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1", "plan_id": "pro"})
+    add_tenant(registered, "acme", plan_id="pro")
     registered.post("/api/orgs", json={"org_id": "acme-eu", "name": "Acme EU", "tenant": "acme"})
     return registered
 
@@ -95,10 +95,9 @@ def test_the_insights_switch_reaches_a_gateway_that_knows_it_and_spares_one_that
                                                                                        settings):
     fake.adapter, fake.playground = 3, True
     poller.poll_once(store, reach(settings))
-    registered.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1", "plan_id": "free"})
+    add_tenant(registered, "acme", plan_id="free")
     assert fake.orgs["acme"]["plan"]["features"]["intelligence_features"] == {"playground_insights": True}
     fake.playground = False
     poller.poll_once(store, reach(settings))
-    registered.post("/api/tenants", json={"tenant_id": "globex", "name": "Globex", "gateway": "eu-1",
-                                          "plan_id": "free"})
+    add_tenant(registered, "globex", plan_id="free")
     assert "intelligence_features" not in fake.orgs["globex"]["plan"]["features"]  # an older gateway refuses it

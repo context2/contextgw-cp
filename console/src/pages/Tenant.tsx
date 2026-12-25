@@ -3,7 +3,7 @@ import { type Agents as AgentData, type OrgDetail, type TenantRow, useApi } from
 import { ExternalLink, Plus } from '../icons';
 import { type Column, DataTable, ErrorBlock, Facts, Page, Section, useGo, useListing } from '../ui';
 import { Anchor, Button, Group, Text } from '../ui/kit';
-import { Loading } from '../ui/Loading';
+import { SectionSkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { Warn } from '../ui/status';
 import { AgentList } from './Agents';
@@ -28,6 +28,8 @@ export default function Tenant({ id }: { id?: string }) {
   const tenants = useApi<{ tenants: TenantRow[] }>('/tenants');
   const billing = useApi<{ month: string; invoices: Bill[] }>('/billing');
   const agents = useApi<AgentData>(id ? `/agents?tenant=${encodeURIComponent(id)}` : null);
+  const ready = useSettled(!!((orgs.data && tenants.data) || orgs.error));
+  const billed = useSettled(!!(billing.data || billing.error));
   const rows = orgs.data?.orgs ?? [];
   const tenant = tenants.data?.tenants.find((t) => t.tenant_id === id);
   const bills = billing.data?.invoices.filter((b) => b.tenant_id === id) ?? [];
@@ -53,7 +55,7 @@ export default function Tenant({ id }: { id?: string }) {
     { key: 'usage', title: 'Usage', render: (o) => <Text size="xs" c="dimmed">{usage(o)}</Text> },
   ];
 
-  const invoice = billing.error ? <ErrorBlock error={billing.error} /> : !billing.data ? <Loading /> : !bills.length
+  const invoice = billing.error ? <ErrorBlock error={billing.error} /> : !billed || !billing.data ? <TableSkeleton toolbar={false} rows={3} columns={['text', 'num']} /> : !bills.length
     ? <Text size="sm" c="dimmed">Nothing to invoice for {billing.data.month}.</Text> : bills.map((bill) => (
       <div key={bill.org_key}>
         {bills.length > 1 && <Text size="sm" fw={600} mb={8}>{bill.org_name}</Text>}
@@ -72,7 +74,7 @@ export default function Tenant({ id }: { id?: string }) {
     <Page title={tenant?.name ?? ''} crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: tenant?.name ?? '' }]}
       description="Its organizations, members, agents and billing."
       actions={<Button leftSection={<Plus size={16} />} onClick={() => go('organization', `${id}/new`)}>Add organization</Button>}
-      lead={tenant && orgs.data && (
+      lead={!ready ? !orgs.error && <SectionSkeleton rows={8} cols /> : tenant && (
         <Section title="Details">
           <Facts cols items={[
             ['Handle', <span key="h" className="mono">{tenant.tenant_id}</span>],
@@ -87,8 +89,8 @@ export default function Tenant({ id }: { id?: string }) {
           ]} />
         </Section>
       )}
-      tabs={orgs.data && <PageTabs id="tenant" tabs={TENANT_TABS} value={tab} onChange={setTab} />}>
-      {orgs.error ? <ErrorBlock error={orgs.error} /> : !orgs.data ? <Loading /> : (
+      tabs={<PageTabs id="tenant" tabs={TENANT_TABS} value={tab} onChange={setTab} />}>
+      {orgs.error ? <ErrorBlock error={orgs.error} /> : !ready ? <TableSkeleton toolbar={false} columns={['two', 'text', 'badge', 'text']} /> : (
         <TabPanel id="tenant" value={tab}>
           {tab === 'orgs' && (
             <Section title="Organizations">

@@ -5,7 +5,7 @@ from cp import poller
 from cp.agentsync import MESSAGES
 from cp.app import build_app
 from cp.idp import agent
-from tests.conftest import CONSOLE, reach
+from tests.conftest import CONSOLE, add_tenant, reach
 from tests.test_adoption import GATEWAY, TOP, row
 
 
@@ -50,7 +50,7 @@ def test_agents_are_tied_by_owner_then_by_unit_and_read_with_include_all(store, 
         [bot(n) for n in range(10, 160)]
     with with_idp(store, settings, idp) as cp:
         connected(cp, store, settings, fake)
-        cp.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1"})
+        add_tenant(cp, "acme")
         out = cp.get("/api/agents").json()
         assert out["sources"]["identity"] == {"configured": True, "allowed": True, "error": None, "sync": "pending",
                                               "write": None, "message": MESSAGES["pending"]}
@@ -108,7 +108,7 @@ def test_tenant_and_source_filter_both_sources(store, settings, idp, fake):
     idp.agents = [bot(2, ou="acme")]
     with with_idp(store, settings, idp) as cp:
         connected(cp, store, settings, fake)
-        cp.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1"})
+        add_tenant(cp, "acme")
         mine = cp.get("/api/agents", params={"tenant": TOP}).json()["agents"]
         assert sorted((a["name"], a["status"]) for a in mine) == [("cal", "idle"), ("ops", "revoked")]
         assert [a["name"] for a in cp.get("/api/agents", params={"tenant": "acme"}).json()["agents"]] == ["Agent 2"]

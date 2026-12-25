@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The one avatar: a filled halftone pattern generated from the name for a person (circle) or an organization (rounded
-// square), an icon for an agent or an app. One colour for everyone; only the pattern changes with the name.
+// square), an icon for an agent. One colour for everyone; only the pattern changes with the name.
 import { Avatar } from '@wso2/oxygen-ui';
 import { RailIcon } from './RailIcon';
 
@@ -37,8 +37,9 @@ export function avatarUri(name: string): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-export function NameAvatar({ name, kind = 'person', size = 32 }: { name: string; kind?: 'person' | 'agent' | 'app' | 'org'; size?: number }) {
-  const icon = kind === 'agent' ? 'agents' : kind === 'app' ? 'apps' : null;
+// name: what seeds the pattern; for a person their email, so the same person looks the same everywhere
+export function NameAvatar({ name, kind = 'person', size = 32 }: { name: string; kind?: 'person' | 'agent' | 'org'; size?: number }) {
+  const icon = kind === 'agent' ? 'agents' : null;
   return (
     <Avatar aria-hidden="true" variant={kind === 'org' ? 'rounded' : 'circular'}
       sx={(t) => ({

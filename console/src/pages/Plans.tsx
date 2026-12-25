@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { type Catalog, type Org, type Plan, api, useApi } from '../api';
 import { Plus, RefreshCw, Trash } from '../icons';
 import { ActionButton, type Column, Confirm, type ConfirmState, DataTable, ErrorBlock, Page, Section, notify, useGo, useSaving } from '../ui';
-import { PageLoading } from '../ui/Loading';
+import { PageLoading, TableSkeleton, useSettled } from '../ui/Loading';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { StatusBadge } from '../ui/status';
 import { HANDLE, label, money } from './shared';
@@ -156,8 +156,12 @@ export default function Plans({ id }: { id?: string }) {
   const view = useApi<Catalog>('/catalog');
   const orgs = useApi<{ orgs: Org[] }>('/orgs');
   const stripe = useApi<Stripe>('/billing/stripe');
+  const ready = useSettled(!!(view.data || view.error));
   if (view.error) return <Page title="Plans"><ErrorBlock error={view.error} /></Page>;
-  if (!view.data) return <PageLoading />;
+  if (!ready || !view.data) {
+    if (id) return <PageLoading />;
+    return <Page title="Plans" description="What each plan costs and allows."><TableSkeleton toolbar={false} rows={3} columns={['text', 'text', 'num', 'num', 'num', 'badge']} /></Page>;
+  }
   const catalog = view.data;
   if (id === 'new') return <Editor id="" plan={{ ...BLANK, models: { embedder: catalog.models.embedder[0], reranker: catalog.models.reranker[0] } }} catalog={catalog} isNew onSaved={(h) => go('plans', h)} />;
   if (id && catalog.plans[id]) return <Editor key={id} id={id} plan={catalog.plans[id]} catalog={catalog} isNew={false} onSaved={view.refresh} />;

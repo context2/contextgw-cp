@@ -58,6 +58,9 @@ JOB_DONE = ("succeeded", "failed")
 JOB_DAYS = 7  # finished plugin jobs are kept this long
 PlanId = Annotated[str, Field(pattern=HANDLE)]
 BILLED = ("active", "past_due")  # what counts in MRR
+OVERVIEW_SECONDS = 30  # how long the overview's plan, growth, today and invoice figures stand before a recount
+DAY_LIMITS = {"searches": "searches_per_day", "context_tokens": "context_tokens_per_day",
+              "intelligence_calls": "intelligence_calls_per_day"}  # each day's counter and the plan limit on it
 who: ContextVar[str] = ContextVar("who", default="system")
 
 
@@ -149,14 +152,6 @@ class Features(BaseModel):
     intelligence: bool | None = None
     intelligence_features: dict[str, bool] | None = None
     reset: bool = False  # drop this organization's own switches first
-
-
-class TenantBody(BaseModel):
-    email: str | None = Field(None, pattern=EMAIL)  # who the tenant's mail goes to
-    tenant_id: str = Field(pattern=HANDLE)
-    name: str
-    gateway: str
-    plan_id: PlanId = "basic"
 
 
 class OrgBody(BaseModel):
@@ -691,7 +686,7 @@ def build_app(
         return {"deleted": True}
 
     @app.get("/api/overview")
-    def overview(audit: int = 12):
+    def overview():
         if missing := [g for g in store.data["gateways"] if g not in store.data["health"]]:
             poller.poll_once(store, gateway, missing)
         gateways = []
@@ -723,8 +718,74 @@ def build_app(
             "suspended": sum(o["status"] == "suspended" for o in orgs),
             "mrr": mrr,
             "unsynced": sum(not o["synced"] for o in orgs),
-            "audit": store.data["audit"][:audit],
+            **overview_figures(visible, paying),
         }
+
+    figures: dict = {}  # the last overview figures and when they were counted
+
+    def overview_figures(visible: list[dict], paying: list[dict]) -> dict:
+        """Plans, growth, today's use and invoices for the overview, counted again at most every OVERVIEW_SECONDS."""
+        if figures and time.monotonic() - figures["at"] < OVERVIEW_SECONDS:
+            return figures["value"]
+        now = datetime.now(UTC)
+        month, today = now.strftime("%Y-%m"), now.strftime("%Y-%m-%d")
+        last = (now.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+        on: dict[str, int] = {}
+        for r in visible:
+            on[r["plan_id"]] = on.get(r["plan_id"], 0) + 1
+        mix = [{"plan_id": pid, "name": plans[pid]["name"], "price": plans[pid]["price"], "orgs": on.get(pid, 0),
+                "share": round(on.get(pid, 0) * 100 / len(visible), 1) if visible else 0,
+                "mrr": plans[pid]["price"] * sum(r["plan_id"] == pid for r in paying)}
+               for pid in sorted(plans, key=lambda p: (plans[p].get("order", 9), p))
+               if plans[pid].get("enabled", True) or on.get(pid)]
+        born = [(r.get("created_at") or (store.data["tenants"].get(r["tenant"]) or {}).get("created_at") or "")[:7]
+                for r in visible]  # an organization made before it carried its own date takes its tenant's
+        ended = {a["subject"] for a in store.data["audit"] if a["action"] == "billing.canceled"
+                 and a["at"].startswith(month)}
+        ended |= {key_of(r["gateway"], r["org_id"]) for r in visible
+                  if ((r.get("billing") or {}).get("cancel_at") or "").startswith(month)}
+        searches = tokens = 0
+        used: dict[tuple[str, str], dict] = {}
+        for row in store.data["usage"].values():
+            if row["day"] == today and not hidden(row["gateway"], row["org"]):
+                searches += row["counts"].get("searches", 0)
+                tokens += row["counts"].get("context_tokens", 0)
+                used[(row["gateway"], row["org"])] = row["counts"]
+        near = full = 0
+        busy = []
+        for r in visible:
+            counts, limits = used.get((r["gateway"], r["org_id"])) or {}, plan_of(r)["limits"]
+            share = max((counts.get(name, 0) / limits[cap] for name, cap in DAY_LIMITS.items()
+                         if (limits.get(cap) or 0) > 0), default=0)
+            near, full = near + (0.8 <= share < 1), full + (share >= 1)
+            if counts.get("searches") or counts.get("context_tokens"):
+                busy.append({"key": key_of(r["gateway"], r["org_id"]), "tenant": r["tenant"], "org_id": r["org_id"],
+                             "name": r["name"], "plan_name": plans[r["plan_id"]]["name"],
+                             "searches": counts.get("searches", 0), "tokens": counts.get("context_tokens", 0)})
+        unpaid = [k for k, v in store.data["invoices"].items() if v.get("status") == "open"]
+        figures.update(at=time.monotonic(), value={
+            "plans_mix": mix,
+            "growth": {"new_this_month": born.count(month), "new_last_month": born.count(last), "paid": len(paying),
+                       "cancellations": len(ended)},
+            "today": {"searches": searches, "tokens": tokens, "near_limit": near, "at_limit": full,
+                      "busiest": sorted(busy, key=lambda o: (o["searches"], o["tokens"]), reverse=True)[:5]},
+            "invoices": {
+                "open": len(unpaid),
+                "open_amount": sum(invoiced(k) for k in unpaid),
+                "paid_month": sum(v.get("amount_paid") or 0 for v in store.data["billing_invoices"].values()
+                                  if v.get("status") == "paid" and (v.get("created") or "").startswith(month)) / 100,
+                "failed": sum((r.get("billing") or {}).get("status") in ("past_due", "unpaid") for r in visible),
+            },
+        })
+        return figures["value"]
+
+    def invoiced(key: str) -> float:
+        """What a manual invoice asks for, counted again from its organization's plan and that month's usage."""
+        org, _, month = key.partition("|")
+        if ":" not in org:  # kept under the tenant: its own organization
+            org = key_of((store.data["tenants"].get(org) or {}).get("gateway", ""), org)
+        record = store.data["orgs"].get(org)
+        return sum(c for _, c in invoice_lines(record, month)) / 100 if record else 0
 
     idp = (
         IdentityProvider(
@@ -892,6 +953,7 @@ def build_app(
             "models": {},
             "synced": False,
             "error": None,
+            "created_at": now_iso(),
         }
         store.data["tenants"][tenant_id] = {"name": name, "gateway": gateway_id, "origin": "control",
                                             "created_at": now_iso(),
@@ -901,9 +963,7 @@ def build_app(
         audit("tenant.create", tenant_id, f"{plan_id} on {gateway_id}")
         return view(record)
 
-    @app.post("/api/tenants", status_code=201)
-    def create_tenant(body: TenantBody):
-        return make_tenant(body.tenant_id, body.name, body.gateway, body.plan_id, body.email)
+    app.state.make_tenant = make_tenant  # the sign-up's way to make a tenant, which tests use too
 
     def live_of(record: dict) -> dict:
         try:
@@ -939,6 +999,7 @@ def build_app(
             "models": {},
             "synced": False,
             "error": None,
+            "created_at": now_iso(),
         }
         store.data["orgs"][key] = record
         push(record)

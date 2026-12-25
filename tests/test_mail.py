@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from cp import mailer as mailer_module
 from cp.app import build_app
 from cp.mailer import TEMPLATES, Mailer, MailError, MailSettings, ResendClient, html_to_text
-from tests.conftest import SECRET
+from tests.conftest import SECRET, add_tenant
 
 GATEWAY = {"gateway_id": "eu-1", "name": "F", "url": "http://gateway.test", "secret": SECRET}
 
@@ -55,12 +55,7 @@ def mcp(store, settings, mailer):
 
 
 def tenant(cp, tenant_id="acme", plan="pro", email="billing@acme.example"):
-    reply = cp.post(
-        "/api/tenants",
-        json={"tenant_id": tenant_id, "name": tenant_id.title(), "gateway": "eu-1", "plan_id": plan, "email": email},
-    )
-    assert reply.status_code == 201, reply.text
-    return reply.json()
+    return add_tenant(cp, tenant_id, plan_id=plan, email=email)
 
 
 # The templates

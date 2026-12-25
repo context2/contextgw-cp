@@ -3,7 +3,7 @@
 // the component library, so every page takes the console's look and the theme's breakpoints without a rewrite of its logic.
 // oxlint-disable typescript/no-explicit-any -- each block takes the open set of props its callers pass
 import {
-  Alert as MuiAlert, AlertTitle, Autocomplete as MuiAutocomplete, Box, Button as MuiButton, Card as MuiCard, Checkbox as MuiCheckbox, Chip as MuiChip, CircularProgress, Dialog, DialogContent, DialogTitle, FormControlLabel, FormHelperText, IconButton, InputAdornment, Link, ListSubheader, MenuItem, Popover as MuiPopover, Skeleton as MuiSkeleton, Switch as MuiSwitch, TextField, ToggleButton, ToggleButtonGroup, Tooltip as MuiTooltip, Typography, useMediaQuery as useMuiMediaQuery,
+  Alert as MuiAlert, AlertTitle, Autocomplete as MuiAutocomplete, Box, Button as MuiButton, Card as MuiCard, Checkbox as MuiCheckbox, Chip as MuiChip, Dialog, DialogContent, DialogTitle, FormControlLabel, FormHelperText, IconButton, InputAdornment, Link, ListSubheader, MenuItem, Popover as MuiPopover, Switch as MuiSwitch, TextField, ToggleButton, ToggleButtonGroup, Tooltip as MuiTooltip, Typography, useMediaQuery as useMuiMediaQuery,
 } from '@wso2/oxygen-ui';
 import {
   Check, Eye, EyeOff, X,
@@ -173,29 +173,15 @@ export function Anchor({ children, size: s, component, sx: more, underline = 'ho
   );
 }
 
-// Badges as chips: outlined in their colour, grey ones filled
-const CHIP: Record<string, string> = { red: 'error', green: 'success', teal: 'success', yellow: 'warning', orange: 'warning', blue: 'primary', indigo: 'primary', violet: 'secondary', cyan: 'info', grape: 'secondary' };
+// Badges as neutral chips: a toned one is outlined, a grey one filled; no badge takes a colour of its own
 export function Badge({ children, color: c = 'gray', variant, leftSection, size: s, component, sx: more, ...props }: P) {
   const [sx, rest] = split(props);
-  const tone = CHIP[c] ?? 'default';
   return (
     // Text only, as every status in the console reads: the leading icon a caller passes is not drawn
-    <MuiChip size="small" color={tone as 'default'} variant={tone === 'default' && variant !== 'outline' ? 'filled' : 'outlined'} data-icon={leftSection ? 'dropped' : undefined}
+    <MuiChip size="small" variant={c === 'gray' && variant !== 'outline' ? 'filled' : 'outlined'} data-icon={leftSection ? 'dropped' : undefined}
       label={children} component={component} clickable={!!rest.onClick || component === 'button'}
-      sx={merge({ height: s === 'lg' || s === 'xl' ? 28 : 24, fontWeight: 500, maxWidth: '100%',
-        ...(tone !== 'default' ? { bgcolor: `rgb(var(--c-${tone}-ch) / 0.1)`, borderColor: `rgb(var(--c-${tone}-ch) / 0.35)` } : {}), ...sx }, more)} {...rest} />
+      sx={merge({ height: s === 'lg' || s === 'xl' ? 28 : 24, fontWeight: 500, maxWidth: '100%', ...sx }, more)} {...rest} />
   );
-}
-
-export function Loader({ size: s = 'md' }: P) {
-  const n = typeof s === 'number' ? s : ({ xs: 14, sm: 18, md: 24, lg: 32, xl: 40 } as P)[s] ?? 24;
-  return <CircularProgress size={n} aria-label="Loading" />;
-}
-
-export function Skeleton({ height = 16, width = '100%', circle, radius: _r, visible = true, children, component, display, sx: more, ...props }: P) {
-  const [sx, rest] = split(props);
-  if (!visible) return children ?? null;
-  return <MuiSkeleton component={component} variant={circle ? 'circular' : 'rounded'} height={height} width={circle ? height : width} sx={merge({ display, ...sx }, more)} {...rest} />;
 }
 
 export function Tooltip({ label, children, disabled, position = 'top', multiline: _m, maw, withArrow: _w, openDelay = 300, events: _e, offset: _o, ...rest }: P) {
@@ -318,7 +304,7 @@ export function Select({ data, value, onChange, placeholder, renderOption, clear
         ...f.slotProps,
         select: {
           displayEmpty: !!placeholder,
-          renderValue: () => (shown ? shown.label : <span className="placeholder">{placeholder ?? ''}</span>),
+          renderValue: () => <span className={shown ? 'select-value' : 'select-value placeholder'}>{shown ? shown.label : placeholder ?? ''}</span>,
           MenuProps: { slotProps: { paper: { sx: { maxHeight: 360, mt: 0.5 } } } },
         },
       }}
@@ -479,8 +465,7 @@ Popover.Dropdown = function PopoverDropdown({ children, p, ...rest }: P) {
   const o = origin(ctx.position) as P;
   return (
     <MuiPopover open={ctx.open && !!ctx.anchor} anchorEl={ctx.anchor} onClose={() => ctx.setOpen(false)} {...o} marginThreshold={12}
-      slotProps={{ paper: { sx: { width: size(ctx.width) as string, maxWidth: 'calc(100vw - 24px)', p: px(p ?? 'sm'), mt: o.anchorOrigin.vertical === 'bottom' ? `${ctx.offset}px` : undefined,
-        bgcolor: 'var(--surface-card-raised)', backdropFilter: 'none', border: 1, borderColor: 'var(--surface-card-border)', boxShadow: '0 12px 32px rgb(0 0 0 / 14%)' },
+      slotProps={{ paper: { sx: { width: size(ctx.width) as string, maxWidth: 'calc(100vw - 24px)', p: px(p ?? 'sm'), mt: o.anchorOrigin.vertical === 'bottom' ? `${ctx.offset}px` : undefined },
         role: rest.role, 'aria-label': rest['aria-label'] } as P }}>
       {children}
     </MuiPopover>

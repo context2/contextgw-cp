@@ -4,11 +4,11 @@ from fastapi.testclient import TestClient
 from cp.app import build_app
 from cp.catalog import ADAPTER1_LIMITS, FIELDS, INTELLIGENCE_FEATURES, LIMITS, PLANS
 from cp.store import Store
-from tests.conftest import CONSOLE
+from tests.conftest import CONSOLE, add_tenant
 
 
 def tenant(cp, tid="acme", plan="basic"):
-    return cp.post("/api/tenants", json={"tenant_id": tid, "name": tid.title(), "gateway": "eu-1", "plan_id": plan})
+    return add_tenant(cp, tid, plan_id=plan)
 
 
 def test_the_plans_carry_what_customers_compare():

@@ -5,6 +5,7 @@ import { type Audit, useApi } from '../api';
 import { Braces, ChevronRight, Copy, Download } from '../icons';
 import { CodeBlock, type Column, DataTable, ListShell, Page, useListing } from '../ui';
 import { Filter } from '../ui/Filter';
+import { useSettled } from '../ui/Loading';
 import { NameAvatar } from '../ui/NameAvatar';
 import { RowMenu } from '../ui/RowMenu';
 import { stamp } from '../ui/stamp';
@@ -47,6 +48,7 @@ export default function AuditLog() {
   }
   const records = useApi<{ records: Record[] }>(`/audit?${query}`);
   const all = records.data?.records ?? [];
+  const settled = useSettled(!!(records.data || records.error));
   const chosen = all.filter((r) => (Object.keys(FACETS) as Facet[])
     .every((f) => filters[f].length === 0 || FACETS[f].values(r).some((v) => filters[f].includes(v))));
   const times = chosen.map((r) => new Date(r.at).getTime());
@@ -98,7 +100,8 @@ export default function AuditLog() {
           <Button variant="default" leftSection={<Download size={16} />} disabled={list.filtered.length === 0} onClick={download}>Export</Button>
         </Group>
       )}>
-      <ListShell state={{ loading: records.loading && !records.data, error: records.error, count: Math.max(all.length, 1), filtered: list.filtered.length }}
+      <ListShell skeleton={['caret', 'text', 'avatar', 'text', 'two', 'menu']}
+        state={{ loading: !settled, error: records.error, count: Math.max(all.length, 1), filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search who, action, detail"
         empty={{ art: 'audit', title: 'No events yet', description: 'Every change here is recorded.',
           action: <Button variant="default" onClick={() => { setRange('all'); setAnchor(new Date()); setSlot(null); }}>Show all time</Button> }}

@@ -189,6 +189,11 @@ def reach(settings):
     return lambda _gid: Gateway("http://gateway.test", SECRET, ISSUER, settings.gateway_client)
 
 
+@pytest.fixture(autouse=True)
+def fresh_overview(monkeypatch):
+    monkeypatch.setattr("cp.app.OVERVIEW_SECONDS", 0)  # tests change the store between calls: always recount
+
+
 @pytest.fixture
 def fake():
     return FakeGateway()
@@ -220,6 +225,11 @@ def registered(cp):
     assert cp.post("/api/gateways", json=body).status_code == 201
     assert cp.post("/api/gateways/eu-1/connect").status_code == 200
     return cp
+
+
+def add_tenant(client, tenant_id, name=None, gateway="eu-1", plan_id="basic", email=None) -> dict:
+    """A tenant made the way sign-up makes one, as the console no longer makes them by hand."""
+    return client.app.state.make_tenant(tenant_id, name or tenant_id.title(), gateway, plan_id, email)
 
 
 class FakeIdentityProvider:

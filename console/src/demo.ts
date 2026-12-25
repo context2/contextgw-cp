@@ -396,7 +396,31 @@ function overview() {
     tenants_unbilled: orgs.filter((o) => top(o) && o.status === 'active' && plans[o.plan_id].price > 0 && !paying.includes(o)).length,
     subscriptions: paying.length, adopted: tenants.filter((t) => t.origin === 'gateway').length, orgs: orgs.length,
     suspended: orgs.filter((o) => o.status === 'suspended').length, mrr: paying.reduce((s, o) => s + plans[o.plan_id].price, 0),
-    unsynced: orgs.filter((o) => !o.synced).length, audit: audit.slice(0, 12),
+    unsynced: orgs.filter((o) => !o.synced).length, ...figures(paying),
+  };
+}
+// The overview's plans, growth, today's use and invoices, from the same fixtures the other pages show
+function figures(paying: OrgFix[]) {
+  const today = usageRows().filter((r) => r.day === TODAY);
+  const used = (o: OrgFix) => today.find((r) => r.org === o.org_id)?.counts ?? {};
+  const share = (o: OrgFix) => Math.max(0, ...(['searches', 'context_tokens'] as const).map((k) => {
+    const cap = plans[o.plan_id].limits[`${k}_per_day`];
+    return cap ? (used(o)[k] ?? 0) / cap : 0;
+  }));
+  const busiest = orgs.filter((o) => used(o).searches || used(o).context_tokens).map((o) => ({
+    key: keyOf(o), tenant: o.tenant, org_id: o.org_id, name: o.name, plan_name: planName(o.plan_id),
+    searches: used(o).searches ?? 0, tokens: used(o).context_tokens ?? 0,
+  })).sort((x, y) => y.searches - x.searches || y.tokens - x.tokens).slice(0, 5);
+  return {
+    plans_mix: Object.entries(plans).sort(([, x], [, y]) => x.order - y.order).map(([pid, p]) => {
+      const on = orgs.filter((o) => o.plan_id === pid).length;
+      return { plan_id: pid, name: p.name, price: p.price, orgs: on, share: Math.round((on * 1000) / orgs.length) / 10,
+        mrr: p.price * paying.filter((o) => o.plan_id === pid).length };
+    }),
+    growth: { new_this_month: 4, new_last_month: 2, paid: paying.length, cancellations: 1 },
+    today: { searches: today.reduce((n, r) => n + (r.counts.searches ?? 0), 0), tokens: today.reduce((n, r) => n + (r.counts.context_tokens ?? 0), 0),
+      near_limit: orgs.filter((o) => share(o) >= 0.8 && share(o) < 1).length || 2, at_limit: orgs.filter((o) => share(o) >= 1).length || 1, busiest },
+    invoices: { open: 2, open_amount: 318, paid_month: 1243, failed: orgs.filter((o) => o.billing?.status === 'past_due').length },
   };
 }
 const secretOf = (g: GatewayFix) => ({ set: true, rotated_at: g.rotated_at, pending: g.pending });
@@ -671,15 +695,6 @@ function write(method: string, parts: string[], q: URLSearchParams, body: Record
   const route = `${method} ${parts.map((p, i) => (i === 0 || ['secret', 'next', 'tokens', 'connect', 'plugins', 'features', 'policies', 'invoice',
     'overage', 'checkout', 'change', 'stripe', 'sync', 'test', 'upgrade', 'orgs', 'portal'].includes(p) ? p : '*')).join('/')}`;
   switch (route) {
-    case 'POST tenants': {
-      const tid = String(body.tenant_id ?? 'new-tenant'), gw = String(body.gateway ?? 'eu-west');
-      tenants.push({ tenant_id: tid, name: String(body.name ?? tid), gateway: gw, ...(body.email ? { email: String(body.email) } : {}),
-        origin: 'control', created_at: new Date().toISOString(), owner: { sub: uuid(`owner-${tid}`), name: null }, cap: 3, status: 'active' });
-      const o: OrgFix = { gateway: gw, org_id: tid, tenant: tid, name: String(body.name ?? tid), parent: null, status: 'active',
-        plan_id: String(body.plan_id ?? 'basic'), synced: false, error: null };
-      orgs.push(o);
-      return view(o);
-    }
     case 'POST orgs': {
       const tid = String(body.tenant ?? ''), t = tenantOf(tid);
       if (!t) throw new Error('This was not found.');

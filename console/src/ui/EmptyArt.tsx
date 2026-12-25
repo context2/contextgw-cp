@@ -22,7 +22,7 @@ const SCENES: Record<string, [IconType, IconType[]]> = {
   billing: [PiCreditCard, [PiReceipt, PiTag, PiCheck, PiClock, PiBuildings]],
   invoices: [PiReceipt, [PiCreditCard, PiFileText, PiCheck, PiClock, PiEnvelopeSimple]],
   plans: [PiTag, [PiCreditCard, PiCheck, PiLightning, PiDatabase, PiUsers]],
-  plugins: [PiPlugsConnected, [PiAppWindow, PiCheck, PiDatabase, PiLink, PiLightning]],
+  modules: [PiPlugsConnected, [PiAppWindow, PiCheck, PiDatabase, PiLink, PiLightning]],
   overrides: [PiSlidersHorizontal, [PiTreeStructure, PiCheck, PiLightning, PiTag, PiShieldCheck]],
   mail: [PiEnvelopeSimple, [PiUsers, PiCheck, PiClock, PiLink, PiFileText]],
   noMatches: [PiMagnifyingGlass, [PiFileText, PiFolderSimple, PiDatabase, PiClipboardText, PiLightning]],

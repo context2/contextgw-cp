@@ -6,7 +6,7 @@ import { api, useApi } from '../api';
 import {
   type Column, CodeBlock, DataTable, ErrorBlock, Page, Section, Stamp, Summary, notify, useGo, useListing,
 } from '../ui';
-import { Loading } from '../ui/Loading';
+import { SectionSkeleton, SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
 
 interface Status {
@@ -31,12 +31,13 @@ function Template({ id }: { id: string }) {
     await notify(api('/mail/test', 'POST', { template: id, to }), `Sent a test to ${to}`);
     setBusy(false);
   };
-  const d = view.data;
+  const ready = useSettled(!!(view.data || view.error));
+  const d = ready ? view.data : undefined;
   return (
     <Page title={d?.name ?? ''} crumbs={[{ label: 'Mail', to: ['mail'] }, { label: d?.name ?? '' }]}
       description={d ? `Subject: ${d.subject}. Sample data fills the preview.` : undefined}
       actions={<SegmentedControl aria-label="Show as" value={as} onChange={setAs} data={[{ value: 'preview', label: 'Preview' }, { value: 'text', label: 'Plain text' }]} />}>
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !d ? <><SectionSkeleton rows={6} /><SectionSkeleton rows={1} /></> : (
         <>
           <Section title="Message">
             {as === 'preview' ? (
@@ -64,7 +65,8 @@ export default function Mail({ id }: { id?: string }) {
   const go = useGo();
   const status = useApi<Status>('/mail');
   const log = useApi<{ mail: Entry[] }>('/mail/log');
-  const s = status.data;
+  const ready = useSettled(!!(status.data || status.error));
+  const s = ready ? status.data : undefined;
   const entries = log.data?.mail ?? [];
   const list = useListing(entries, { search: (m) => [m.to, m.template, m.subject], sorts: { at: (m) => m.at }, sort: ['at', 'desc'], pageSize: 10 });
   if (id) return <Template id={id} />;
@@ -82,7 +84,7 @@ export default function Mail({ id }: { id?: string }) {
   ];
   return (
     <Page title="Mail" description="Every message the control plane sends, and how.">
-      {status.error ? <ErrorBlock error={status.error} /> : !s ? <Loading /> : (
+      {status.error ? <ErrorBlock error={status.error} /> : !s ? <><SummarySkeleton count={3} /><TableSkeleton toolbar={false} columns={['text', 'text', 'text']} /></> : (
         <>
           {!s.configured && (
             <Alert color="yellow" title="Mail is not set up">
@@ -90,7 +92,7 @@ export default function Mail({ id }: { id?: string }) {
               <span className="mono"> CP_MAIL_FROM</span> to an address on a domain verified in Resend. Nothing is sent until then.
             </Alert>
           )}
-          <Summary items={[
+          <Summary icon="mail" items={[
             { label: 'Transport', info: 'How mail goes out: the Resend REST API, or SMTP.', value: s.transport === 'api' ? 'REST API' : 'SMTP' },
             { label: 'Sent', info: 'Messages handed to Resend, from the recent log.', value: s.sent },
             { label: 'Failed', info: 'Messages that could not be handed over.', value: s.failed },

@@ -9,7 +9,7 @@ import {
 // A page id to the icon that stands for it
 const ART: Record<string, IconType> = {
   overview: PiSquaresFourFill, gateways: PiHardDrivesFill, tenants: PiBuildingsFill, organizations: PiTreeStructureFill, orgs: PiTreeStructureFill,
-  users: PiUsersFill, agents: PiRobotFill, plans: PiTagFill, models: PiCpuFill, plugins: PiPlugsConnectedFill, intelligence: PiBrainFill,
+  users: PiUsersFill, agents: PiRobotFill, plans: PiTagFill, models: PiCpuFill, modules: PiPlugsConnectedFill, intelligence: PiBrainFill,
   billing: PiCreditCardFill, usage: PiChartBarFill, mail: PiEnvelopeFill, audit: PiClipboardTextFill, profile: PiUserCircleFill,
 };
 

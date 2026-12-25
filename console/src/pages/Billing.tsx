@@ -2,7 +2,7 @@
 import { Anchor, Button, Group, Text } from '../ui/kit';
 import { useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, Facts, ListShell, Page, Section, Summary, useGo, useListing } from '../ui';
-import { Loading } from '../ui/Loading';
+import { SectionSkeleton, SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { StatusBadge } from '../ui/status';
 import { billingStatus, money, num, statusOf } from './shared';
@@ -24,7 +24,8 @@ const LIST_TABS = [{ id: 'subscriptions', label: 'Subscriptions' }, { id: 'invoi
 function Preview({ id }: { id: string }) {
   const view = useApi<Data>('/billing');
   const [tab, setTab] = useTab(BILL_TABS);
-  const d = view.data;
+  const ready = useSettled(!!(view.data || view.error));
+  const d = ready ? view.data : undefined;
   const row = d?.invoices.find((r) => r.org_key === id);
   const usage: [string, string][] = [['requests', 'Requests'], ['searches', 'Searches'], ['reads', 'Reads'], ['writes', 'Writes'], ['errors', 'Errors']];
   const lines: Column<Row['lines'][number]>[] = [
@@ -51,7 +52,7 @@ function Preview({ id }: { id: string }) {
         </Section>
       )}
       tabs={row && <PageTabs id="bill" tabs={BILL_TABS} value={tab} onChange={setTab} />}>
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : !row ? <ErrorBlock error={`There is no invoice preview for ${id}.`} /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !d ? <SectionSkeleton rows={6} /> : !row ? <ErrorBlock error={`There is no invoice preview for ${id}.`} /> : (
         <TabPanel id="bill" value={tab}>
           {tab === 'lines' && (
             <Section title="Invoice lines">
@@ -113,7 +114,8 @@ function Overview() {
   const go = useGo();
   const view = useApi<Data & { orgs: OrgRow[] }>('/billing');
   const [tab, setTab] = useTab(LIST_TABS);
-  const d = view.data;
+  const ready = useSettled(!!(view.data || view.error));
+  const d = ready ? view.data : undefined;
   const rows = (d?.orgs ?? []).filter((o) => o.price > 0 || (o.billing.status ?? 'none') !== 'none' || o.manual_invoice);
   const list = useListing(rows, LIST);
   const previews = d?.invoices ?? [];
@@ -135,15 +137,15 @@ function Overview() {
   const live = rows.filter((o) => ['active', 'past_due'].includes(o.billing.status ?? ''));
   return (
     <Page title="Billing" description="Subscriptions and invoices of every organization."
-      lead={d && (
-          <Summary items={[
+      lead={!d ? !view.error && <SummarySkeleton count={3} /> : (
+          <Summary icon="billing" items={[
             { label: 'Subscribed', info: 'Organizations with a live subscription.', value: live.length },
             { label: 'Monthly', info: 'Plan prices of the live subscriptions.', value: money(live.reduce((n, o) => n + o.price, 0)) },
             { label: 'Past due', info: 'Subscriptions whose last payment failed.', value: rows.filter((o) => o.billing.status === 'past_due').length },
           ]} />
       )}
-      tabs={d && <PageTabs id="billing" tabs={LIST_TABS} value={tab} onChange={setTab} />}>
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : (
+      tabs={<PageTabs id="billing" tabs={LIST_TABS} value={tab} onChange={setTab} />}>
+      {view.error ? <ErrorBlock error={view.error} /> : !d ? <TableSkeleton columns={tab === 'invoices' ? ['two', 'num', 'num', 'badge'] : ['two', 'text', 'badge', 'num']} /> : (
         <>
           <TabPanel id="billing" value={tab}>
             {tab === 'subscriptions' && (

@@ -8,8 +8,8 @@ import { RailIcon } from './RailIcon';
 
 interface SummaryItem { label: string; info: string; value: ReactNode; onClick?: () => void; icon?: string }
 
-// An icon for a figure from its label, so every page gets one without naming it
-function iconFor(label: string): string {
+// An icon for a figure from its label, so every page gets one without naming it; none when the label names no thing
+function iconFor(label: string): string | undefined {
   const l = label.toLowerCase();
   if (/gateway/.test(l)) return 'gateways';
   if (/tenant|customer/.test(l)) return 'tenants';
@@ -17,15 +17,15 @@ function iconFor(label: string): string {
   if (/agent/.test(l)) return 'agents';
   if (/account|user|member|people/.test(l)) return 'users';
   if (/plan/.test(l)) return 'plans';
-  if (/mrr|price|invoice|bill|revenue|\$/.test(l)) return 'billing';
-  if (/search|usage|month|today|document/.test(l)) return 'usage';
-  if (/plugin/.test(l)) return 'plugins';
+  if (/mrr|price|invoice|bill|revenue|subscri|monthly|past due|paid|\$/.test(l)) return 'billing';
+  if (/search|usage|today|document/.test(l)) return 'usage';
+  if (/module/.test(l)) return 'modules';
   if (/model/.test(l)) return 'models';
   if (/mail|sent/.test(l)) return 'mail';
-  return 'overview';
+  return undefined;
 }
 
-function Tile({ item }: { item: SummaryItem }) {
+function Tile({ item, icon }: { item: SummaryItem; icon: string }) {
   const hint = useId();
   const open = !!item.onClick;
   const inner = (
@@ -42,7 +42,7 @@ function Tile({ item }: { item: SummaryItem }) {
         </Box>
         <Box aria-hidden="true" sx={{ width: 32, height: 32, flexShrink: 0, borderRadius: '10px', display: 'grid', placeItems: 'center',
           color: 'primary.main', bgcolor: 'rgb(var(--c-accent-ch) / 0.1)' }}>
-          <RailIcon name={item.icon ?? iconFor(item.label)} size={18} />
+          <RailIcon name={item.icon ?? iconFor(item.label) ?? icon} size={18} />
         </Box>
       </Box>
       <Typography component="div" className="kpi-value" sx={{ fontSize: '1.875rem', fontWeight: 600, lineHeight: 1.15, letterSpacing: '-0.02em',
@@ -64,12 +64,12 @@ function Tile({ item }: { item: SummaryItem }) {
   );
 }
 
-/** The one summary of a list page: three or four figures as tiles, side by side on a desktop and two across on a phone. */
-export function Summary({ items }: { items: SummaryItem[] }) {
+/** The one summary of a list page: three or four tiles; `icon` is the page's own, for a label that names no thing. */
+export function Summary({ items, icon = 'overview' }: { items: SummaryItem[]; icon?: string }) {
   return (
     <Box component="section" aria-label="Summary" className="kpi"
       sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: `repeat(${Math.min(items.length, 4)}, minmax(0, 1fr))` } }}>
-      {items.map((item) => <Tile key={item.label} item={item} />)}
+      {items.map((item) => <Tile key={item.label} item={item} icon={icon} />)}
     </Box>
   );
 }

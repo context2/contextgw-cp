@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { api, useApi } from '../../api';
 import { Check } from '../../icons';
 import { EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../../ui';
-import { Loading } from '../../ui/Loading';
+import { CardsSkeleton, SectionSkeleton, useSettled } from '../../ui/Loading';
 import { TestBanner, count, date, price, useAccount } from '../shared';
 import type { CustomerPlan, OrgCard } from '../types';
 
@@ -44,8 +44,11 @@ export default function Plans() {
   const [key, setKey] = useState(() => (owned.some((o) => o.key === wanted) ? wanted : owned[0]?.key) ?? null);
   const [busy, setBusy] = useState('');
   const org = owned.find((o) => o.key === key);
+  const ready = useSettled(!!(data || error));
   if (error) return <Page title="Plans"><ErrorBlock error={error} /></Page>;
-  if (!data) return <Page title="Plans"><Loading /></Page>;
+  if (!ready || !data) {
+    return <Page title="Plans" description="Compare plans and pick one per organization."><CardsSkeleton /><SectionSkeleton rows={10} /></Page>;
+  }
   if (data.plans.length === 0) {
     return (
       <Page title="Plans" description="Compare plans and pick one per organization.">

@@ -3,7 +3,7 @@
 
 /* Every status label reads in capitals, as a text-only badge */
 .status, .badge-status { text-transform: uppercase; letter-spacing: 0.03em; }
-.warn { display: inline-flex; color: var(--c-warning); cursor: help; border-radius: 4px; }
+.warn { display: inline-flex; color: var(--c-muted); cursor: help; border-radius: 4px; }
 .warn:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 
 /* Sections as settings cards: one card, 24px inside, the title over its line, actions on the right */
@@ -86,8 +86,8 @@
 .expand-table .head-cell { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
 .table-wrap.expand-table { overflow-x: auto; position: relative; }
 .table-foot { border-top: 1px solid var(--c-divider); color: var(--c-muted); }
-/* The page size menu of a table's footer: the raised surface */
-.grid-popper .MuiPaper-root { min-width: 200px; border-radius: 12px; border: 1px solid var(--c-divider); background-color: var(--surface-card-raised) !important; background-image: none; box-shadow: 0 12px 32px rgb(0 0 0 / 14%); }
+/* The page size menu of a table's footer: the theme's glass, a little rounder */
+.grid-popper .MuiPaper-root { min-width: 200px; border-radius: 12px; }
 
 /* Code and secrets */
 .code { margin: 0; padding: 14px 16px; border-radius: var(--radius-control); border: 1px solid var(--c-divider); background: var(--surface-header);
@@ -105,12 +105,10 @@
 .dialog-error { margin: 0; font-size: 0.875rem; color: var(--c-error); }
 .dialog-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 
-/* A count against its limit as plain figures: the count, a muted 'of' limit, a note only when nearly full */
-.amount { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* A count against its limit as plain figures: the count, a muted 'of' limit, a neutral badge only when nearly full */
+.amount { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .amount b { font-weight: 500; }
 .amount small { font-size: 0.85em; color: var(--c-muted); }
-.amount[data-tone='warning'] .amount-note { color: var(--c-warning); }
-.amount[data-tone='danger'] .amount-note { color: var(--c-error); }
 
 /* Forms on a page */
 .form-grid > * { min-width: 0; }
@@ -119,6 +117,8 @@
 .kit-accordion .MuiAccordion-root { border-radius: var(--radius-card) !important; background: var(--surface-card); }
 
 /* Page specific */
+.overview-pair { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.overview-pair > * { min-width: 0; }
 .signup { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; box-sizing: border-box; }
 .signup .card-box { width: min(440px, 100%); }
 .mail-frame { width: 100%; margin: 0 auto; }
@@ -176,6 +176,9 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 /* One hairline between rows and above the footer: a cell draws only its bottom line, and the last row none */
 .data-grid .MuiDataGrid-cell { border-top: 0 !important; }
 .data-grid .MuiDataGrid-row--lastVisible .MuiDataGrid-cell { border-bottom: 0 !important; }
+
+/* A module's state on its row: one quiet line under what it adds */
+.module-note { display: flex; align-items: center; gap: 6px; min-height: 18px; font-size: 12px; line-height: 18px; color: var(--c-muted); overflow-wrap: anywhere; }
 
 /* The agent's sources, as small icons beside its name */
 .source-mark { display: inline-flex; color: var(--c-muted); }

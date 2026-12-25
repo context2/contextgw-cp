@@ -10,10 +10,10 @@ import { type CSSProperties, Fragment, type ReactNode, isValidElement, useContex
 import { Check, Copy, Search } from './icons';
 import { EmptyArt } from './ui/EmptyArt';
 import { DetailsList } from './ui/FormRows';
-import { ActionIcon, Button, DirtyActions, Modal, Skeleton, Stack, Text, Tooltip, useMediaQuery } from './ui/kit';
+import { ActionIcon, Button, DirtyActions, Modal, Stack, Text, Tooltip, useMediaQuery } from './ui/kit';
 import { Navigation, routeHref } from './ui/context';
 import { useCopy } from './ui/copy';
-import { TableLoading } from './ui/Loading';
+import { InlineBone, type SkeletonColumn, TableRows } from './ui/Loading';
 import { type ToastOptions, notice, updateToast } from './ui/notices';
 import { stamp } from './ui/stamp';
 
@@ -37,7 +37,7 @@ function useTitle(title: string) {
 
 // An empty label or title is a name still loading: a placeholder holds its place, so a raw id never shows before it
 interface Crumb { label: string; to?: [string, string?] }
-const loading = (text: string, height: number, width: number) => text || <Skeleton component="span" display="inline-block" height={height} width={width} />;
+const loading = (text: string, height: number, width: number) => text || <InlineBone w={width} h={height} />;
 
 function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
   const go = useContext(Navigation);
@@ -106,7 +106,7 @@ export function Section({ title, description, actions, children }: {
 export { Summary } from './ui/Summary';
 
 /** Facts as a details list: the label on the left in muted type, the value on the right, a hairline between rows. */
-export function Facts({ items, cols }: { items: [string, ReactNode][]; cols?: boolean }) {
+export function Facts({ items, cols }: { items: [ReactNode, ReactNode][]; cols?: boolean }) {
   return <DetailsList items={items} cols={cols} />;
 }
 
@@ -169,23 +169,26 @@ interface ListState { loading: boolean; error?: string; count: number; filtered:
 /** A list as the data grid card: the search, filters and actions in its toolbar, the grid under it, one frame round both. */
 export function ListShell(props: {
   state: ListState; search?: string; onSearch?: (value: string) => void; placeholder?: string; empty: EmptyState;
-  toolbar?: ReactNode; actions?: ReactNode; children: ReactNode; onClear?: () => void;
+  toolbar?: ReactNode; actions?: ReactNode; children: ReactNode; onClear?: () => void; skeleton?: SkeletonColumn[];
+  /** A picker that scopes the whole list, such as a gateway: it sits before the search, as on the gateway console. */
+  before?: ReactNode;
 }) {
   const { loading, error, count, filtered } = props.state;
   let body = props.children;
   if (error) body = <ErrorBlock error={error} />;
-  else if (loading) body = <TableLoading />;
+  else if (loading) body = <div className="skeleton" role="status" aria-label="Loading"><TableRows columns={props.skeleton ?? ['two', 'text', 'text', 'badge']} /></div>;
   else if (count === 0) return <EmptyBlock {...props.empty} />;
   else if (filtered === 0) {
     const clear = () => { props.onSearch?.(''); props.onClear?.(); };
     body = <EmptyBlock art="noMatches" title="No matches" description="Try another search or filter."
       action={<MuiButton variant="outlined" onClick={clear}>Clear filters</MuiButton>} />;
   }
-  const inner = error || loading || filtered === 0;
+  const inner = error || (!loading && filtered === 0);
   return (
     <div className="list-box grid-card">
       {(props.onSearch || props.toolbar || props.actions) && (
         <div className="toolbar">
+          {props.before}
           {props.onSearch && (
             <TextField size="small" placeholder={props.placeholder} value={props.search} className="search-field kit-dense"
               onChange={(e) => props.onSearch?.(e.currentTarget.value)}

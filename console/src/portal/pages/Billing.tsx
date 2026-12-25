@@ -3,7 +3,7 @@ import { Button, Select, Text } from '../../ui/kit';
 import { useState } from 'react';
 import { useApi } from '../../api';
 import { ActionButton, EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../../ui';
-import { TableLoading } from '../../ui/Loading';
+import { TableSkeleton, useSettled } from '../../ui/Loading';
 import { InvoiceTable, TestBanner, openBilling, useAccount } from '../shared';
 import type { Invoice } from '../types';
 
@@ -27,6 +27,7 @@ export default function Billing() {
   const [key, pick] = usePicked(owned.map((o) => o.key));
   const path = key ? `/account/invoices?org=${encodeURIComponent(key)}` : null;
   const { data, error } = useApi<{ invoices: Invoice[] }>(path);
+  const ready = useSettled(!!(data || error));
   if (!owned.length) {
     const owner = account.orgs.find((o) => o.billing.owner_name)?.billing.owner_name;
     return (
@@ -51,7 +52,7 @@ export default function Billing() {
       )}>
       <TestBanner />
       <Section title="Invoices" description={owned.length === 1 ? owned[0].name : owned.find((o) => o.key === key)?.name}>
-        {error ? <ErrorBlock error={error} /> : !data ? <TableLoading /> : data.invoices.length === 0
+        {error ? <ErrorBlock error={error} /> : !ready || !data ? <TableSkeleton toolbar={false} rows={3} columns={['text', 'text', 'num', 'badge', 'text']} /> : data.invoices.length === 0
           ? <EmptyBlock art="invoices" title="No invoices yet" description="Invoices appear after a payment."
             action={<Button onClick={() => go('plans')}>See plans</Button>} />
           : <InvoiceTable invoices={data.invoices} />}

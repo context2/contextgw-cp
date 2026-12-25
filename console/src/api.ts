@@ -93,8 +93,15 @@ export interface GatewayDetail {
 }
 export interface Audit { at: string; actor: string; action: string; subject: string; detail: string }
 export interface Overview {
-  gateways: Gateway[]; tenants: number; orgs: number; suspended: number; mrr: number; unsynced: number; audit: Audit[];
+  gateways: Gateway[]; tenants: number; orgs: number; suspended: number; mrr: number; unsynced: number;
   tenants_unbilled: number; adopted: number; subscriptions: number;
+  plans_mix: { plan_id: string; name: string; price: number; orgs: number; share: number; mrr: number }[];
+  growth: { new_this_month: number; new_last_month: number; paid: number; cancellations: number };
+  today: {
+    searches: number; tokens: number; near_limit: number; at_limit: number;
+    busiest: { key: string; tenant: string; org_id: string; name: string; plan_name: string; searches: number; tokens: number }[];
+  };
+  invoices: { open: number; open_amount: number; paid_month: number; failed: number };
 }
 export interface Plan {
   name: string; price: number; searches_per_1k_cents: number; limits: Record<string, number>;

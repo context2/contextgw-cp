@@ -5,7 +5,6 @@ from pathlib import Path
 
 CONSOLE = Path(__file__).parent.parent / "console"
 SOURCES = sorted((CONSOLE / "src").rglob("*.tsx"))
-SPINNER_IN_CONTROL = {"pages/Plugins.tsx"}  # its spinners sit inside a button or a status badge
 
 
 def hits(pattern: str, skip: set[str] = frozenset()) -> list[str]:
@@ -19,7 +18,7 @@ def hits(pattern: str, skip: set[str] = frozenset()) -> list[str]:
 
 
 def test_pages_use_the_shared_loader_not_their_own():
-    assert hits(r"<Loader\b", SPINNER_IN_CONTROL) == []
+    assert hits(r"<Loader\b") == []
     assert hits(r"<Skeleton\b", {"ui.tsx", "ui/Loading.tsx"}) == []
 
 

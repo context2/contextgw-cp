@@ -3,7 +3,7 @@ import { Button, Text } from '../ui/kit';
 import { useMemo } from 'react';
 import { useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, useGo, useListing } from '../ui';
-import { TableLoading } from '../ui/Loading';
+import { TableSkeleton, useSettled } from '../ui/Loading';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { num } from './shared';
 
@@ -48,6 +48,7 @@ export default function Usage() {
   const view = useApi<{ usage: Row[] }>('/usage');
   const [tab, setTab] = useTab(TABS);
   const rows = useMemo(() => view.data?.usage ?? [], [view.data]);
+  const ready = useSettled(!!(view.data || view.error));
   const orgs = useMemo(() => sum(rows, (r) => [`${r.gateway}|${r.org}`, r.gateway, r.org]), [rows]);
   const gateways = useMemo(() => sum(rows, (r) => [r.gateway, r.gateway, '']), [rows]);
   const daily = useListing(rows, DAYS);
@@ -82,7 +83,7 @@ export default function Usage() {
   return (
     <Page title="Usage" description="Daily counts from every gateway. No content."
       tabs={<PageTabs id="usage" tabs={TABS} value={tab} onChange={setTab} />}>
-      {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <TableLoading /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !ready || !view.data ? <TableSkeleton columns={['text', 'two', ...KINDS.map(() => 'num' as const)]} /> : (
         <TabPanel id="usage" value={tab}>
           <ListShell state={{ loading: false, count: rows.length, filtered: listing.filtered.length }}
             search={listing.search} onSearch={listing.setSearch} placeholder={placeholder}

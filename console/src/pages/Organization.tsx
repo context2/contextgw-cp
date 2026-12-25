@@ -7,7 +7,7 @@ import {
 } from '../ui';
 import { Row, Rows } from '../ui/FormRows';
 import { Button, NumberInput, SegmentedControl, Select, TextInput } from '../ui/kit';
-import { PageLoading } from '../ui/Loading';
+import { PageLoading, SectionSkeleton, useSettled } from '../ui/Loading';
 import { Amount } from '../ui/Stat';
 import { StatusBadge } from '../ui/status';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
@@ -214,13 +214,26 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
   );
 }
 
+// The organization page while it loads: its frame, crumbs and tabs, with the details and the open tab as skeletons
+function Waiting({ tenant }: { tenant: string }) {
+  const [tab, setTab] = useTab(ORG_TABS);
+  return (
+    <Page title="" crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: tenant, to: ['tenant', tenant] }, { label: '' }]}
+      description="Its plan, usage, billing, access and features." lead={<SectionSkeleton rows={6} cols />}
+      tabs={<PageTabs id="organization" tabs={ORG_TABS} value={tab} onChange={setTab} />}>
+      <SectionSkeleton rows={5} />
+    </Page>
+  );
+}
+
 export default function Organization({ id }: { id?: string }) {
   const [tenant, org] = (id ?? '').split('/');
   const orgs = useApi<{ orgs: OrgDetail[] }>(tenant ? `/orgs?tenant=${encodeURIComponent(tenant)}&detail=true` : null);
   const catalog = useApi<Catalog>('/catalog');
   const found = orgs.data?.orgs.find((o) => o.org_id === org);
+  const ready = useSettled(!!((orgs.data && catalog.data) || orgs.error || catalog.error));
   if (orgs.error || catalog.error) return <Page title="Organization"><ErrorBlock error={(orgs.error ?? catalog.error) as string} /></Page>;
-  if (!orgs.data || !catalog.data) return <PageLoading />;
+  if (!ready || !orgs.data || !catalog.data) return org === 'new' ? <PageLoading /> : <Waiting tenant={tenant} />;
   if (org === 'new') return <Add tenant={tenant} orgs={orgs.data.orgs} />;
   if (!found) return <Page title="Organization"><ErrorBlock error={`There is no organization called ${org}.`} /></Page>;
   return <Edit key={key(found)} tenant={tenant} org={found} catalog={catalog.data} reload={orgs.refresh} />;

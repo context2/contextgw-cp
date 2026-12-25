@@ -5,7 +5,8 @@ import { api, useApi } from '../../api';
 import {
   ActionButton, type Column, DataTable, EmptyBlock, ErrorBlock, Facts, Page, Section, notify, toast, useGo,
 } from '../../ui';
-import { Loading, PageLoading } from '../../ui/Loading';
+import { Loading, SectionSkeleton, useSettled } from '../../ui/Loading';
+import { NameAvatar } from '../../ui/NameAvatar';
 import { Amount } from '../../ui/Stat';
 import { PageTabs, TabPanel, useTab } from '../../ui/Tabs';
 import {
@@ -47,6 +48,7 @@ export default function Organization({ id }: { id?: string }) {
     { id: 'plan', label: 'Plan' }, { id: 'usage', label: 'Usage' }, { id: 'members', label: 'Members' },
     { id: 'billing', label: 'Billing' }];
   const [tab, setTab] = useTab(tabs);
+  const ready = useSettled(!!(data || error));
   if (session && id) {
     return <Page title="Organization"><Returning id={id} session={session} onDone={() => { setSession(null); reload(); }} /></Page>;
   }
@@ -58,9 +60,18 @@ export default function Organization({ id }: { id?: string }) {
       </Page>
     );
   }
-  if (!data) return <PageLoading />;
+  if (!ready || !data) {
+    const name = account.orgs.find((o) => o.key === id)?.name ?? '';
+    return (
+      <Page title={name} description="Its plan, usage, members and invoices." crumbs={[{ label: 'Organizations', to: ['organizations'] }, { label: name }]}
+        lead={<SectionSkeleton rows={6} cols />} tabs={<PageTabs id="org" tabs={tabs} value={tab} onChange={setTab} />}>
+        <SectionSkeleton rows={tab === 'usage' ? 6 : 1} />
+      </Page>
+    );
+  }
   const members: Column<Member>[] = [
-    { key: 'name', title: 'Name', render: (m) => m.name || m.email || 'Not set' },
+    { key: 'name', title: 'Name', render: (m) => (
+      <Group gap={12} wrap="nowrap"><NameAvatar name={m.email || m.name || ''} size={32} /><Text size="sm">{m.name || m.email || 'Not set'}</Text></Group>) },
     { key: 'email', title: 'Email', render: (m) => m.email || 'Not set' },
     { key: 'role', title: 'Role', render: (m) => (m.relation === 'owner' ? 'Owner' : (m.role ?? 'member').replace(/^./, (c) => c.toUpperCase())) },
     { key: 'joined', title: 'Joined', render: (m) => date(m.joined_at) },

@@ -4,9 +4,8 @@ import { Row, Rows } from '../ui/FormRows';
 import { PageTabs, TabPanel } from '../ui/Tabs';
 import { useMemo, useState } from 'react';
 import { type Catalog, type Org, api, useApi } from '../api';
-import { Plus } from '../icons';
 import { ActionButton, type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Section, notify, useGo, useListing } from '../ui';
-import { Loading } from '../ui/Loading';
+import { SectionSkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
 import { orgOptions, short, statusOf } from './shared';
 
@@ -14,7 +13,7 @@ import { orgOptions, short, statusOf } from './shared';
 function NoOrgs() {
   const go = useGo();
   return <EmptyBlock art="orgs" title="No organizations yet" description="They appear when people sign up."
-    action={<Button leftSection={<Plus size={16} />} onClick={() => go('tenants', 'new')}>New tenant</Button>} />;
+    action={<Button variant="default" onClick={() => go('tenants')}>Open tenants</Button>} />;
 }
 
 function Organizations({ orgs }: { orgs: Org[] }) {
@@ -36,7 +35,7 @@ function Organizations({ orgs }: { orgs: Org[] }) {
   return (
     <ListShell state={{ loading: false, count: orgs.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
       placeholder="Search organizations" empty={{ art: 'orgs', title: 'No organizations yet', description: 'They appear when people sign up.',
-        action: <Button leftSection={<Plus size={16} />} onClick={() => go('tenants', 'new')}>New tenant</Button> }}>
+        action: <Button variant="default" onClick={() => go('tenants')}>Open tenants</Button> }}>
       <DataTable label="Organizations" columns={columns} rows={orgs} listing={list} rowKey={(o) => `${o.gateway}:${o.org_id}`}
         onRowClick={(o) => go('organization', `${o.tenant}/${o.org_id}`)} />
     </ListShell>
@@ -100,11 +99,13 @@ export default function Models({ id }: { id?: string }) {
   const catalog = useApi<Catalog>('/catalog');
   const orgs = useApi<{ orgs: Org[] }>('/orgs');
   const error = catalog.error ?? orgs.error;
+  const ready = useSettled(!!((catalog.data && orgs.data) || error));
   const tab = TABS.some((t) => t.id === id) ? id! : 'rollout';
   const tabs = <PageTabs id="models" tabs={TABS} value={tab} onChange={(v) => go('models', v === 'rollout' ? undefined : v)} />;
   return (
     <Page title="Models" description="The models each organization embeds and reranks with." tabs={tabs}>
-      {error ? <ErrorBlock error={error} /> : !catalog.data || !orgs.data ? <Loading /> : (
+      {error ? <ErrorBlock error={error} /> : !ready || !catalog.data || !orgs.data ? (tab === 'organizations'
+        ? <TableSkeleton columns={['two', 'text', 'text', 'two', 'badge']} /> : <><SectionSkeleton rows={2} /><SectionSkeleton rows={2} /></>) : (
         <TabPanel id="models" value={tab}>
           {tab === 'organizations' ? <Organizations orgs={orgs.data.orgs} /> : (
             <>

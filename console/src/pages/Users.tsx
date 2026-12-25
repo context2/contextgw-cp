@@ -5,7 +5,7 @@ import { useApi } from '../api';
 import {
   type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Summary, useGo, useListing,
 } from '../ui';
-import { TableLoading } from '../ui/Loading';
+import { SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { NameAvatar } from '../ui/NameAvatar';
 import { StatusBadge } from '../ui/status';
 
@@ -32,11 +32,12 @@ export function Accounts({ tenant }: { tenant?: string }) {
     search: (u) => [u.name, u.email, u.username, u.tenant, u.org], sorts: { name: (u) => u.name.toLowerCase() },
     sort: ['name', 'asc'], pageSize: 25,
   });
+  const ready = useSettled(!!(view.data || view.error));
   const tenants = [...new Set((view.data?.users ?? []).map((u) => u.tenant).filter((t): t is string => !!t))].sort();
   // The organization sits under the tenant, so the table needs no column of its own for it
   const columns: Column<Account>[] = [
-    { key: 'name', title: 'Account', sortable: true, render: (u) => (
-      <Group gap={12} wrap="nowrap"><NameAvatar name={u.name} size={32} /><div><Text size="sm" fw={500}>{u.name}</Text>
+    { key: 'name', title: 'User', sortable: true, render: (u) => (
+      <Group gap={12} wrap="nowrap"><NameAvatar name={u.email ?? u.name} size={32} /><div><Text size="sm" fw={500}>{u.name}</Text>
         <Text size="xs" c="dimmed">{u.email ?? u.username ?? u.id}</Text></div></Group>) },
     { key: 'tenant', title: 'Tenant', render: (u) => (u.tenant
       ? <div><a href={`/tenant/${u.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', u.tenant!); }}>{u.tenant}</a>
@@ -51,7 +52,9 @@ export function Accounts({ tenant }: { tenant?: string }) {
       </span>) },
   ];
   if (view.error) return <ErrorBlock error={view.error} />;
-  if (!view.data) return <TableLoading />;
+  if (!ready || !view.data) {
+    return <>{!tenant && <SummarySkeleton count={3} />}<TableSkeleton columns={['avatar', 'text', 'text', 'text', 'badge']} filters={tenant ? 1 : 2} /></>;
+  }
   if (!view.data.configured) {
     return <EmptyBlock art="users" title="Identity not connected" description="Set the identity client first."
       action={<Button variant="default" component="a" href="https://github.com/context2/contextgw-cp#identity" target="_blank" rel="noreferrer">Read setup guide</Button>} />;
@@ -59,14 +62,14 @@ export function Accounts({ tenant }: { tenant?: string }) {
   return (
     <>
       {!tenant && (
-        <Summary items={[
-          { label: 'Accounts', info: 'Every account in the identity provider.', value: view.data.users.length },
-          { label: 'In a tenant', info: 'Accounts that own a tenant, or whose unit is one of its organizations.', value: view.data.users.filter((u) => u.tenant).length },
-          { label: 'Locked or suspended', info: 'Accounts that cannot sign in.', value: view.data.users.filter((u) => u.status !== 'ACTIVE').length },
+        <Summary icon="users" items={[
+          { label: 'Users', info: 'Every user in the identity directory.', value: view.data.users.length },
+          { label: 'In a tenant', info: 'Users who own a tenant, or belong to one of its organizations.', value: view.data.users.filter((u) => u.tenant).length },
+          { label: 'Locked or suspended', info: 'Users who cannot sign in.', value: view.data.users.filter((u) => u.status !== 'ACTIVE').length },
         ]} />
       )}
       <ListShell state={{ loading: false, count: view.data.users.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
-        placeholder="Search accounts" empty={{ art: 'users', title: 'No accounts yet', description: 'Accounts appear after sign-up.',
+        placeholder="Search users" empty={{ art: 'users', title: 'No users yet', description: 'Users appear after sign-up.',
           action: <Button variant="default" component="a" href="/signup" target="_blank">Open sign-up page</Button> }}
         toolbar={(
           <>
@@ -75,7 +78,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
             <Select aria-label="Status" w={170} value={status} onChange={(v) => v && setStatus(v)} data={STATUSES} />
           </>
         )}>
-        <DataTable label="Accounts" columns={columns} rows={rows} listing={list} rowKey={(u) => u.id} />
+        <DataTable label="Users" columns={columns} rows={rows} listing={list} rowKey={(u) => u.id} />
       </ListShell>
     </>
   );
@@ -83,7 +86,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
 
 export default function Users() {
   return (
-    <Page title="Users" description="Accounts of every tenant, from the identity directory.">
+    <Page title="Users" description="People of every tenant, from the identity directory.">
       <Accounts />
     </Page>
   );

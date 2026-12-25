@@ -1,5 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Figures as plain text: shortened the one way, a count against its limit inline; never a bar.
+import { Badge } from './kit';
 
 // 950, 1.2k, 3.4M, 5.6B: one way to shorten a big figure everywhere
 export function compact(n: number): string {
@@ -10,13 +11,11 @@ export function compact(n: number): string {
   return n.toLocaleString();
 }
 
-// How full a count is: warning from 80 percent, danger at 100; below that it says nothing
-function fill(used: number | null | undefined, cap: number | null | undefined) {
-  if (used === null || used === undefined || !cap) return { tone: undefined, note: '' };
-  const pct = Math.floor((used * 100) / cap);
-  if (pct >= 100) return { tone: 'danger', note: `${Math.min(pct, 999)}% used` };
-  if (pct >= 80) return { tone: 'warning', note: `${pct}% used` };
-  return { tone: undefined, note: '' };
+// How full a count is, as a neutral word: Near limit from 80 percent, Limit reached at 100; below that nothing
+function fill(used: number | null | undefined, cap: number | null | undefined): string {
+  if (used === null || used === undefined || !cap) return '';
+  const pct = (used * 100) / cap;
+  return pct >= 100 ? 'Limit reached' : pct >= 80 ? 'Near limit' : '';
 }
 
 // A figure shortened the one way, its exact value in the title
@@ -29,12 +28,12 @@ function Count({ n }: { n: number | null | undefined }) {
 export function Amount({ used, cap, unlimited = 'Unlimited' }: {
   used?: number | null; cap?: number | null; unlimited?: string | null;
 }) {
-  const { tone, note } = fill(used, cap);
+  const note = fill(used, cap);
   return (
-    <span className="amount" data-tone={tone}>
+    <span className="amount">
       <b><Count n={used} /></b>
       {cap ? <small>of <Count n={cap} /></small> : unlimited && <small>{unlimited}</small>}
-      {note && <small className="amount-note">{note}</small>}
+      {note && <Badge variant="outline">{note}</Badge>}
     </span>
   );
 }

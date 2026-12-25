@@ -16,7 +16,7 @@ export default function Profile() {
       actions={<Button variant="default" leftSection={<LogOut size={16} />} onClick={session.signOut}>Sign out</Button>}>
       <Section title="Account">
         <Group gap={16} wrap="nowrap">
-          <NameAvatar name={name} size={48} />
+          <NameAvatar name={claims.email ?? name} size={48} />
           <div style={{ minWidth: 0 }}>
             <Text size="lg" fw={600}>{name}</Text>
             {claims.email && <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>{claims.email}</Text>}

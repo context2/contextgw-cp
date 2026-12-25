@@ -4,7 +4,7 @@ import { type Org, useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, Summary, useGo, useListing } from '../ui';
 import { Filter } from '../ui/Filter';
 import { Button, Group, Text } from '../ui/kit';
-import { TableLoading } from '../ui/Loading';
+import { SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { NameAvatar } from '../ui/NameAvatar';
 import { Warn } from '../ui/status';
 import { statusOf } from './shared';
@@ -32,13 +32,14 @@ export default function Organizations() {
     { key: 'status', title: 'Status', render: (o) => (
       <Group gap={6} wrap="nowrap">{statusOf(o.status)}{!o.synced && <Warn label={o.error ? `Not synced: ${o.error}` : 'Not synced'} />}</Group>) },
   ];
+  const ready = useSettled(!!(view.data || view.error));
   const planNames = [...new Set(all.map((o) => o.plan_name))].sort();
   return (
     <Page title="Organizations" description="Every organization on every gateway, by tenant.">
-      {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <TableLoading /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !ready || !view.data ? <><SummarySkeleton /><TableSkeleton columns={['avatar', 'text', 'text', 'text', 'badge']} filters={2} /></> : (
         <>
           {all.length > 0 && (
-            <Summary items={[
+            <Summary icon="organizations" items={[
               { label: 'Organizations', info: 'Every organization on every gateway.', value: all.length },
               { label: 'Tenants', info: 'Tenants that own at least one organization.', value: new Set(all.map((o) => o.tenant)).size },
               { label: 'Suspended', info: 'Organizations that refuse every call.', value: all.filter((o) => o.status !== 'active').length },

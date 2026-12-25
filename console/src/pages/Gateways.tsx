@@ -7,7 +7,7 @@ import {
 } from '../ui';
 import { Inline, Row, Rows } from '../ui/FormRows';
 import { Alert, Button, Checkbox, PasswordInput, Text, TextInput } from '../ui/kit';
-import { Loading, PageLoading } from '../ui/Loading';
+import { SectionSkeleton, SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { GatewayTable } from './Overview';
@@ -100,7 +100,8 @@ function Detail({ gid }: { gid: string }) {
   const [rotating, setRotating] = useState(false);
   const [saving, save] = useSaving();
   const [tab, setTab] = useTab(DETAIL_TABS);
-  const g = view.data;
+  const ready = useSettled(!!(view.data || view.error));
+  const g = ready ? view.data : undefined;
   useEffect(() => { if (g) setDraft({ name: g.name, url: g.url, region: g.region }); }, [g]);
   const changed = !!g && (draft.name !== g.name || draft.url !== g.url || draft.region !== g.region);
   const apply = async () => {
@@ -114,7 +115,14 @@ function Detail({ gid }: { gid: string }) {
   };
   const abandon = async () => { if (await notify(api(`/gateways/${gid}/secret/next`, 'DELETE'), 'Rotation abandoned')) view.refresh(); };
   if (view.error) return <Page title="Gateway"><ErrorBlock error={view.error} /></Page>;
-  if (!g) return <PageLoading />;
+  if (!g) {
+    return (
+      <Page title="" crumbs={[{ label: 'Gateways', to: ['gateways'] }, { label: '' }]}
+        tabs={<PageTabs id="gateway" tabs={DETAIL_TABS} value={tab} onChange={setTab} />}>
+        <SectionSkeleton rows={10} cols />
+      </Page>
+    );
+  }
   const up = g.health.up;
   const editing = tab === 'settings';
   return (
@@ -185,15 +193,16 @@ function Detail({ gid }: { gid: string }) {
 export default function Gateways({ id }: { id?: string }) {
   const go = useGo();
   const view = useApi<Overview>(id ? null : '/overview');
+  const ready = useSettled(!!(view.data || view.error));
   if (id === 'new') return <Register />;
   if (id) return <Detail gid={id} />;
   const rows = view.data?.gateways ?? [];
   return (
     <Page title="Gateways" description="Deployments this control plane manages and signs."
       actions={<Button leftSection={<Plus size={16} />} onClick={() => go('gateways', 'new')}>Register gateway</Button>}>
-      {view.error ? <ErrorBlock error={view.error} /> : !view.data ? <Loading /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !ready || !view.data ? <><SummarySkeleton /><TableSkeleton toolbar={false} rows={3} columns={['two', 'text', 'badge', 'text', 'num']} /></> : (
         <>
-          <Summary items={[
+          <Summary icon="gateways" items={[
             { label: 'Gateways', info: 'Deployments registered here.', value: rows.length },
             { label: 'Up', info: 'Gateways that answered the last poll.', value: rows.filter((g) => g.up).length },
             { label: 'Not connected', info: 'Gateways that take no orders from here.', value: rows.filter((g) => !g.connected).length },

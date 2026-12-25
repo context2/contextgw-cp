@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { type Catalog, type Org, api, useApi } from '../api';
 import { type Column, DataTable, EmptyBlock, ErrorBlock, Facts, ListShell, Page, Section, Summary, notify, useGo, useListing, useSaving } from '../ui';
 import { type Stack, StackedBars } from '../ui/Bars';
-import { Loading } from '../ui/Loading';
+import { SectionSkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { money, num, orgOptions } from './shared';
 
 interface GatewayIntel {
@@ -298,6 +298,7 @@ export default function Intelligence({ id }: { id?: string }) {
   };
   const editing = tab === 'policies' && !!g?.available;
   const error = view.error ?? catalog.error;
+  const ready = useSettled(!!((d && catalog.data) || error));
   const picker = ids.length > 0 && (
     <Select aria-label="Gateway" w={200} value={gid} onChange={(v) => v && setChosen(v)}
       data={ids.map((g) => ({ value: g, label: `Gateway ${g}` }))} />
@@ -305,7 +306,8 @@ export default function Intelligence({ id }: { id?: string }) {
   return (
     <Page title="Intelligence" description="Provider use, switches and policies per plan." tabs={tabs} actions={picker || undefined}
       onSave={editing ? savePolicies : undefined} dirty={dirty} saving={saving} onDiscard={() => setDraft(saved)}>
-      {error ? <ErrorBlock error={error} /> : !d || !catalog.data ? <Loading /> : !gid ? (
+      {error ? <ErrorBlock error={error} /> : !ready || !d || !catalog.data ? (tab === 'usage' || tab === 'overrides'
+        ? <TableSkeleton columns={['two', 'text', 'num', 'num', 'num']} /> : <SectionSkeleton rows={6} />) : !gid ? (
         <EmptyBlock art="gateways" title="No gateways yet" description="Register a gateway first."
           action={<Button variant="default" onClick={() => go('gateways')}>Open gateways</Button>} />
       ) : (

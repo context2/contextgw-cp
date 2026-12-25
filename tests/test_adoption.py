@@ -2,13 +2,14 @@
 import time
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from cp import poller
 from cp.app import build_app
 from cp.mailer import Mailer, MailSettings
 from cp.store import Store
-from tests.conftest import CONSOLE, SECRET, reach
+from tests.conftest import CONSOLE, SECRET, add_tenant, reach
 from tests.test_mail import Recorder
 
 GATEWAY = {"gateway_id": "eu-1", "name": "F", "url": "http://gateway.test", "secret": SECRET}
@@ -144,14 +145,14 @@ def test_a_free_tenant_is_not_invoiced(store, fake, settings):
     settings.stripe_key = "sk_test_x"
     with TestClient(build_app(store, settings=settings)) as cp:
         cp.post("/api/gateways", json=GATEWAY)
-        cp.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1", "plan_id": "free"})
+        add_tenant(cp, "acme", plan_id="free")
         reply = cp.post("/api/orgs/eu-1:acme/invoice")
         assert reply.status_code == 400 and "free" in reply.json()["detail"]
         assert cp.post("/api/billing/acme/invoice").status_code == 404  # a tenant is not invoiced, its organization is
 
 
 def test_an_organization_past_the_plan_limit_is_refused(app):
-    app.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1", "plan_id": "free"})
+    add_tenant(app, "acme", plan_id="free")
     for n in (1, 2):
         assert app.post("/api/orgs", json={"org_id": f"acme-{n}", "name": "x", "tenant": "acme"}).status_code == 201
     third = app.post("/api/orgs", json={"org_id": "acme-3", "name": "x", "tenant": "acme"})
@@ -161,7 +162,7 @@ def test_an_organization_past_the_plan_limit_is_refused(app):
 
 
 def test_a_plan_changes_on_an_organization_never_on_a_tenant(app):
-    app.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1", "plan_id": "free"})
+    add_tenant(app, "acme", plan_id="free")
     refused = app.patch("/api/tenants/acme", json={"plan_id": "pro"})
     assert refused.status_code == 409 and "no plan" in refused.json()["detail"]
     assert app.get("/api/orgs/eu-1:acme").json()["plan_id"] == "free"
@@ -170,8 +171,9 @@ def test_a_plan_changes_on_an_organization_never_on_a_tenant(app):
 
 
 def test_a_signed_up_handle_cannot_be_taken_here(app):
-    reply = app.post("/api/tenants", json={"tenant_id": TOP, "name": "x", "gateway": "eu-1"})
-    assert reply.status_code == 400
+    with pytest.raises(HTTPException) as reply:
+        add_tenant(app, TOP, "x")
+    assert reply.value.status_code == 400
 
 
 def test_the_free_plan_is_in_the_catalog_and_no_plan_carries_an_org_count(cp):
@@ -187,15 +189,15 @@ def test_the_free_plan_is_in_the_catalog_and_no_plan_carries_an_org_count(cp):
 
 
 def test_a_limit_an_older_gateway_does_not_know_is_not_pushed(registered, fake):
-    reply = registered.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1"})
-    assert reply.json()["synced"] is True
+    reply = add_tenant(registered, "acme")
+    assert reply["synced"] is True
     _, body = fake.puts[-1]
     assert "orgs" not in body["plan"]["limits"] and "name" not in body["plan"]
-    assert body["plan"]["limits"]["spaces"] == 3 and "orgs" not in reply.json()["plan"]["limits"]
+    assert body["plan"]["limits"]["spaces"] == 3 and "orgs" not in reply["plan"]["limits"]
 
 
 def test_an_upgraded_gateway_never_gets_an_org_count_in_a_plan(registered, fake, store, settings):
-    registered.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1"})
+    add_tenant(registered, "acme")
     fake.adapter = 2
     make = reach(settings)
     poller.poll_once(store, make, after=registered.app.state.after_poll)

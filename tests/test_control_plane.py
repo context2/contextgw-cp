@@ -7,6 +7,7 @@ import httpx
 import jwt
 import pytest
 from cryptography.fernet import Fernet
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from cp import poller
@@ -14,22 +15,46 @@ from cp.app import Settings, build_app
 from cp.auth import COOKIE, Auth
 from cp.gateway import Gateway
 from cp.vault import Vault
-from tests.conftest import ISSUER, SECRET, reach
+from tests.conftest import ISSUER, SECRET, add_tenant, reach
 
 GATEWAY = {"gateway_id": "eu-1", "name": "F", "url": "http://gateway.test", "secret": SECRET}
 
 
 def tenant(cp, tenant_id="acme", plan="pro"):
-    reply = cp.post("/api/tenants", json={"tenant_id": tenant_id, "name": tenant_id.title(), "gateway": "eu-1",
-                                          "plan_id": plan})
-    assert reply.status_code == 201, reply.text
-    return reply.json()
+    return add_tenant(cp, tenant_id, plan_id=plan)
 
 
 def test_a_gateway_is_connected_and_reported_up(registered, fake):
     assert fake.connected is True
     gateways = registered.get("/api/overview").json()["gateways"]
     assert gateways[0]["up"] is True and gateways[0]["connected"] is True
+
+
+def test_the_overview_counts_plans_growth_today_and_invoices(registered, store):
+    tenant(registered)
+    registered.post("/api/orgs", json={"org_id": "acme-eu", "name": "Acme EU", "tenant": "acme", "plan_id": "basic"})
+    store.data["orgs"]["eu-1:acme"]["billing"] = {"status": "active", "cancel_at": f"{time.strftime('%Y-%m')}-28"}
+    store.data["orgs"]["eu-1:acme-eu"]["billing"] = {"status": "unpaid"}
+    today, month = time.strftime("%Y-%m-%d"), time.strftime("%Y-%m")
+    for org, searches in (("acme", 90000), ("acme-eu", 2000)):
+        store.data["usage"][f"eu-1|{org}|{today}"] = {"gateway": "eu-1", "org": org, "day": today,
+                                                       "counts": {"searches": searches, "context_tokens": 10}}
+    store.data["invoices"][f"acme|{month}"] = {"id": "in_1", "status": "open"}
+    store.data["billing_invoices"]["in_2"] = {"org_key": "eu-1:acme", "amount_paid": 39900, "status": "paid",
+                                              "created": f"{month}-01T00:00:00+00:00"}
+    over = registered.get("/api/overview").json()
+    assert "audit" not in over
+    mix = {p["plan_id"]: p for p in over["plans_mix"]}
+    assert [p["plan_id"] for p in over["plans_mix"]] == ["free", "basic", "pro"]
+    assert (mix["pro"]["orgs"], mix["pro"]["share"], mix["pro"]["mrr"], mix["pro"]["price"]) == (1, 50.0, 399, 399)
+    assert (mix["basic"]["orgs"], mix["basic"]["mrr"], mix["free"]["orgs"], mix["free"]["share"]) == (1, 0, 0, 0)
+    assert over["growth"] == {"new_this_month": 2, "new_last_month": 0, "paid": 1,
+                              "cancellations": 1}
+    assert {k: over["today"][k] for k in ("searches", "tokens", "near_limit", "at_limit")} == \
+        {"searches": 92000, "tokens": 20, "near_limit": 1, "at_limit": 1}
+    assert [(o["key"], o["tenant"], o["org_id"], o["plan_name"], o["searches"]) for o in over["today"]["busiest"]] \
+        == [("eu-1:acme", "acme", "acme", "Ultimate", 90000), ("eu-1:acme-eu", "acme", "acme-eu", "Standard", 2000)]
+    assert over["invoices"] == {"open": 1, "open_amount": 417.4, "paid_month": 399.0, "failed": 1}
 
 
 def test_the_gateway_secret_is_never_returned(registered):
@@ -74,8 +99,9 @@ def test_create_org_defaults_free(registered, fake):
 
 def test_a_taken_handle_is_refused(registered):
     tenant(registered)
-    again = registered.post("/api/tenants", json={"tenant_id": "acme", "name": "x", "gateway": "eu-1"})
-    assert again.status_code == 409
+    with pytest.raises(HTTPException) as again:
+        add_tenant(registered, "acme", "x")
+    assert again.value.status_code == 409
 
 
 def test_an_edited_plan_reaches_every_organization_on_it(registered, fake):

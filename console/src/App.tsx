@@ -17,7 +17,7 @@ const Users = lazy(() => import('./pages/Users'));
 const Agents = lazy(() => import('./pages/Agents'));
 const Plans = lazy(() => import('./pages/Plans'));
 const Models = lazy(() => import('./pages/Models'));
-const Plugins = lazy(() => import('./pages/Plugins'));
+const Modules = lazy(() => import('./pages/Modules'));
 const Billing = lazy(() => import('./pages/Billing'));
 const Usage = lazy(() => import('./pages/Usage'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
@@ -38,7 +38,7 @@ const PAGES: { id: string; label: string; page: ComponentType<{ id?: string }>; 
   { id: 'gateways', label: 'Gateways', page: Gateways, group: 'platform' },
   { id: 'agents', label: 'Agents', page: Agents, group: 'platform' },
   { id: 'models', label: 'Models', page: Models, group: 'platform' },
-  { id: 'plugins', label: 'Plugins', page: Plugins, group: 'platform' },
+  { id: 'modules', label: 'Modules', page: Modules, group: 'platform' },
   { id: 'intelligence', label: 'Intelligence', page: Intelligence, group: 'platform' },
   { id: 'plans', label: 'Plans', page: Plans, group: 'billing' },
   { id: 'billing', label: 'Billing', page: Billing, group: 'billing' },

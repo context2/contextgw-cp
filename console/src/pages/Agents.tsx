@@ -5,7 +5,7 @@ import { type Agent, type Agents as Data, type Gateway, useApi } from '../api';
 import { ExternalLink, GatewayMark, IdentityMark } from '../icons';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, Stamp, Summary, useGo, useListing } from '../ui';
 import { Filter } from '../ui/Filter';
-import { TableLoading } from '../ui/Loading';
+import { SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { NameAvatar } from '../ui/NameAvatar';
 import { StatusBadge, type Tone } from '../ui/status';
 
@@ -38,6 +38,7 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
     search: (a) => [a.name, a.id, a.tenant, a.org, a.owner],
     sorts: { name: (a) => a.name.toLowerCase(), last: (a) => a.last_active ?? '' }, sort: ['name', 'asc'], pageSize: 25,
   });
+  const ready = useSettled(!!(view.data || view.error));
   const known = [...new Set(all.map((a) => a.tenant).filter((t): t is string => !!t))].sort();
   const console = gateways.data?.gateways[0]?.url;
   const columns: Column<Agent>[] = [
@@ -62,10 +63,10 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
       : <Text size="sm" c="dimmed">None</Text>) },
     { key: 'status', title: 'Status', render: (a) => <StatusBadge tone={tone(a.status)}>{a.status}</StatusBadge> },
     { key: 'last', title: 'Last active', sortable: true, render: (a) => <Stamp iso={a.last_active} /> },
-    { key: 'tokens', title: 'Tokens', value: (a) => a.tokens_active, render: (a) => <span className="tabular">{a.tokens_active ?? '—'}</span> },
+    { key: 'tokens', title: 'Active tokens', value: (a) => a.tokens_active, render: (a) => <span className="tabular">{a.tokens_active ?? '—'}</span> },
   ];
   if (view.error) return <ErrorBlock error={view.error} />;
-  if (!view.data) return <TableLoading />;
+  if (!ready || !view.data) return <TableSkeleton columns={['avatar', 'text', 'text', 'badge', 'text', 'num']} filters={tenant ? 2 : 3} />;
   return (
     <Stack gap={12}>
       <SourceNotices data={view.data} />
@@ -102,10 +103,11 @@ function identityLine(data?: Data) {
 export default function Agents() {
   const view = useApi<Data>('/agents');
   const agents = view.data?.agents ?? [];
+  const ready = useSettled(!!(view.data || view.error));
   return (
     <Page title="Agents" description="Agents from identity and every gateway." actions={identityLine(view.data)}>
-      {agents.length > 0 && (
-        <Summary items={[
+      {!ready ? <SummarySkeleton count={3} /> : agents.length > 0 && (
+        <Summary icon="agents" items={[
           { label: 'Agents', info: 'Every agent, from the identity provider and the gateways.', value: agents.length },
           { label: 'In a tenant', info: 'Agents tied to a tenant by owner, unit or token.', value: agents.filter((a) => a.tenant).length },
           { label: 'Active', info: 'Agents with a token in use or a recent call.', value: agents.filter((a) => a.status === 'active').length },
