@@ -96,12 +96,12 @@ export function InvoiceTable({ invoices }: { invoices: Invoice[] }) {
   const columns: Column<Invoice>[] = [
     { key: 'created', title: 'Date', render: (i) => date(i.created) },
     { key: 'org', title: 'Organization', render: (i) => i.org_name },
-    { key: 'amount', title: 'Amount', align: 'right', render: (i) => <span className="tabular">{money(i.amount, i.currency)}</span> },
+    { key: 'amount', title: 'Amount', render: (i) => <span className="tabular">{money(i.amount, i.currency)}</span> },
     { key: 'status', title: 'Status', render: (i) => {
       const [tone, label] = INVOICE[i.status] ?? ['warning', human(i.status)];
       return <StatusBadge tone={tone}>{label}</StatusBadge>;
     } },
-    { key: 'open', title: <span className="sr-only">Invoice</span>, align: 'right', render: (i) => i.url && (
+    { key: 'open', title: <span className="sr-only">Invoice</span>, render: (i) => i.url && (
       <Button size="xs" variant="subtle" component="a" href={i.url} target="_blank" rel="noreferrer" rightSection={<ExternalLink size={12} />}>Open</Button>
     ) },
   ];

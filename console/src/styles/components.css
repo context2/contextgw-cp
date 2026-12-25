@@ -86,7 +86,6 @@
 .expand-table tbody tr[data-clickable]:focus-visible { outline: 2px solid var(--c-accent); outline-offset: -2px; }
 .expand-table .row-expanded > td { padding: 16px 20px; background: var(--surface-header); }
 .expand-table .head-cell { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
-.expand-table .head-cell[data-align='right'] { flex-direction: row-reverse; }
 .expand-table .head-menu.MuiIconButton-root { width: 24px; height: 24px; margin: -4px 0; opacity: 0; color: var(--table-head-fg); transition: opacity 120ms ease; }
 .expand-table thead th:hover .head-menu, .expand-table .head-menu:focus-visible, .expand-table .head-menu[aria-expanded='true'] { opacity: 1; }
 @media (hover: none) { .expand-table .head-menu.MuiIconButton-root { opacity: 1; } }
@@ -118,8 +117,7 @@
 .amount { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .amount b { font-weight: 500; }
 .amount small { font-size: 0.85em; color: var(--c-muted); }
-.amount[data-tone='warning'] .amount-note { color: var(--c-warning); }
-.amount[data-tone='danger'] .amount-note { color: var(--c-error); }
+.amount-note { padding: 1px 8px; border: 1px solid var(--c-divider); border-radius: 99px; font-size: 0.75rem; color: var(--c-muted); }
 
 /* Forms on a page */
 .form-grid > * { min-width: 0; }
@@ -181,3 +179,27 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 @media (prefers-reduced-motion: reduce) {
   .empty-art :is(.ea-orbit, .ea-counter, .ea-ring-a, .ea-ring-b, .ea-field, .ea-twinkle, .ea-hub) { animation: none; }
 }
+
+/* Tables: bare rows on the page, each a soft rounded bar with a gap between; a quiet header with no band or rule */
+.data-grid { --row-bar: color-mix(in srgb, var(--oxygen-palette-text-primary) 5%, transparent); --row-bar-hover: color-mix(in srgb, var(--oxygen-palette-text-primary) 8%, transparent); }
+html[data-color-scheme='dark'] .data-grid { --row-bar: rgb(0 0 0 / 30%); --row-bar-hover: rgb(0 0 0 / 42%); }
+.data-grid.table-wrap { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 8px; }
+.data-grid .MuiDataGrid-root { --DataGrid-rowBorderColor: transparent; border: 0; }
+.data-grid :is(.MuiDataGrid-topContainer, .MuiDataGrid-container--top, .MuiDataGrid-columnHeaders, .MuiDataGrid-columnHeaderRow, .MuiDataGrid-columnHeader) { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.data-grid .MuiDataGrid-row { background: var(--row-bar) !important; border-radius: 12px !important; overflow: hidden; }
+.data-grid .MuiDataGrid-row:hover, .data-grid .MuiDataGrid-row.Mui-selected { background: var(--row-bar-hover) !important; }
+.data-grid .MuiDataGrid-cell { border: 0 !important; }
+.data-grid .MuiDataGrid-footerContainer { border: 0 !important; }
+.data-grid .MuiDataGrid-menuIcon { visibility: visible !important; width: auto !important; opacity: 1 !important; }
+.data-grid .MuiDataGrid-menuIconButton { color: var(--oxygen-palette-text-secondary) !important; opacity: 1 !important; }
+.data-grid .MuiDataGrid-menuIconButton:hover { color: var(--oxygen-palette-text-primary) !important; }
+
+/* The columns panel: a search on top, the columns, then show or hide all and reset, with a hairline between each part */
+.MuiDataGrid-panel .MuiDataGrid-paper { min-width: 300px; padding: 0; border-radius: 16px; overflow: hidden; }
+.MuiDataGrid-columnsManagementHeader { padding: 12px !important; border-bottom: 1px solid var(--oxygen-palette-divider); }
+.MuiDataGrid-columnsManagementSearchInput .MuiOutlinedInput-root { border-radius: 10px; height: 44px; }
+.MuiDataGrid-columnsManagementSearchInput :is(.MuiInputBase-root, .MuiOutlinedInput-root)::before, .MuiDataGrid-columnsManagementSearchInput :is(.MuiInputBase-root, .MuiOutlinedInput-root)::after { display: none !important; }
+.MuiDataGrid-columnsManagement { padding: 8px !important; }
+.MuiDataGrid-columnsManagementRow { margin: 0 !important; padding: 0 8px; min-height: 44px; border-radius: 8px; gap: 6px; }
+.MuiDataGrid-columnsManagementRow:hover { background: var(--oxygen-palette-action-hover); }
+.MuiDataGrid-columnsManagementFooter { padding: 8px 12px !important; border-top: 1px solid var(--oxygen-palette-divider); align-items: center; justify-content: space-between; }

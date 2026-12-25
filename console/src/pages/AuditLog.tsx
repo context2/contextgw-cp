@@ -82,7 +82,7 @@ export default function AuditLog() {
     { key: 'detail', title: 'Detail', render: (r) => (
       <><Text size="sm" className="mono" truncate maw={320}>{r.subject || '—'}</Text>
         {auditDetail(r) && <Text size="xs" c="dimmed" truncate maw={320}>{auditDetail(r)}</Text>}</>) },
-    { key: 'actions', title: <span className="sr-only">Actions</span>, width: 72, align: 'right', render: (r) => (
+    { key: 'actions', title: <span className="sr-only">Actions</span>, width: 72, render: (r) => (
       <RowMenu label={`${r.action} on ${r.subject}`} actions={[
         { key: 'subject', label: 'Copy subject', icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(r.subject) },
         { key: 'json', label: 'Copy as JSON', icon: <Braces size={14} />, onClick: () => void navigator.clipboard.writeText(JSON.stringify(r, null, 2)) },

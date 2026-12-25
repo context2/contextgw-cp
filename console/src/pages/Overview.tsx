@@ -13,7 +13,7 @@ export function GatewayTable({ rows }: { rows: Gateway[] }) {
     { key: 'region', title: 'Region', value: (g) => g.region, render: (g) => g.region },
     { key: 'state', title: 'Status', render: (g) => (g.up ? <StatusBadge tone="success">Up</StatusBadge> : <StatusBadge tone="danger">Down</StatusBadge>) },
     { key: 'version', title: 'Version', value: (g) => g.version, render: (g) => <span className="tabular">{g.version}</span> },
-    { key: 'orgs', title: 'Organizations', align: 'right', render: (g) => <span className="tabular">{g.orgs}</span> },
+    { key: 'orgs', title: 'Organizations', render: (g) => <span className="tabular">{g.orgs}</span> },
   ];
   return <DataTable label="Gateways" columns={columns} rows={rows} rowKey={(g) => g.gateway_id} onRowClick={(g) => go('gateways', g.gateway_id)} />;
 }
