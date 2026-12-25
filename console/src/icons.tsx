@@ -2,19 +2,15 @@
 // Phosphor icons under the names the pages use, fill for objects and plain for actions; size is set once here.
 import type { IconBaseProps, IconType } from 'react-icons';
 import {
-  PiArrowDown,
   PiArrowSquareOut,
-  PiArrowUp,
   PiArrowsClockwise,
   PiBracketsCurly,
   PiCaretDown,
   PiCaretRight,
   PiCheck,
   PiCheckCircle,
-  PiColumns,
   PiCopy,
   PiDownloadSimple,
-  PiDotsThreeVerticalBold,
   PiHardDrives,
   PiIdentificationBadge,
   PiEye,
@@ -41,13 +37,10 @@ const icon = (Phosphor: IconType) => {
   return Icon;
 };
 
-export const ArrowDown = icon(PiArrowDown);
-export const ArrowUp = icon(PiArrowUp);
 export const Braces = icon(PiBracketsCurly);
 export const Check = icon(PiCheck);
 export const ChevronDown = icon(PiCaretDown);
 export const ChevronRight = icon(PiCaretRight);
-export const Columns = icon(PiColumns);
 export const Copy = icon(PiCopy);
 export const Download = icon(PiDownloadSimple);
 export const ExternalLink = icon(PiArrowSquareOut);
@@ -59,7 +52,6 @@ export const KeyRound = icon(PiKeyFill);
 export const Lock = icon(PiLockFill);
 export const LogOut = icon(PiSignOut);
 export const Menu2 = icon(PiList);
-export const MoreVertical = icon(PiDotsThreeVerticalBold);
 // Where an agent comes from: the identity directory or a gateway
 export const IdentityMark = icon(PiIdentificationBadge);
 export const GatewayMark = icon(PiHardDrives);
