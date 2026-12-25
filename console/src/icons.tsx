@@ -14,7 +14,7 @@ import {
   PiColumns,
   PiCopy,
   PiDownloadSimple,
-  PiDotsThreeVertical,
+  PiDotsThreeVerticalBold,
   PiEye,
   PiEyeSlash,
   PiFunnel,
@@ -57,7 +57,7 @@ export const KeyRound = icon(PiKeyFill);
 export const Lock = icon(PiLockFill);
 export const LogOut = icon(PiSignOut);
 export const Menu2 = icon(PiList);
-export const MoreVertical = icon(PiDotsThreeVertical);
+export const MoreVertical = icon(PiDotsThreeVerticalBold);
 export const Play = icon(PiPlay);
 export const NoticeError = icon(PiWarningCircle);
 export const NoticeInfo = icon(PiInfo);
