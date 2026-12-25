@@ -25,3 +25,11 @@
   .MuiToolbar-root [class*='BrandTitle'] { display: none; }
   .MuiToolbar-root { gap: 4px !important; padding-left: 8px !important; padding-right: 8px !important; }
 }
+
+/* Account menu: one divider under the header, items inset from the edges with a gap between them, icon close to its label */
+[role='menu']:has([class*='MuiUserMenu-headerBox']) { padding-bottom: 8px; }
+[role='menu']:has([class*='MuiUserMenu-headerBox']) hr + hr { display: none; }
+[role='menu']:has([class*='MuiUserMenu-headerBox']) hr { margin: 0 0 8px; }
+[role='menu']:has([class*='MuiUserMenu-headerBox']) hr:not(:first-of-type) { margin: 8px 0; }
+[role='menu']:has([class*='MuiUserMenu-headerBox']) li.MuiMenuItem-root { margin: 0 8px 2px; padding: 10px 12px; gap: 12px; border-radius: 8px; }
+[role='menu']:has([class*='MuiUserMenu-headerBox']) li .MuiListItemIcon-root { min-width: 0; }

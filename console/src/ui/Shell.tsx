@@ -8,7 +8,7 @@ import { type MouseEvent, type ReactNode, useMemo, useState } from 'react';
 import { LogOut, Menu2, X } from '../icons';
 import { routeHref } from './context';
 import { Logo, Mark } from './Logo';
-import { initials } from './NameAvatar';
+import { avatarUri } from './NameAvatar';
 import { RailIcon } from './RailIcon';
 
 interface NavPage { id: string; label: string; group: string }
@@ -64,10 +64,10 @@ export function ConsoleShell(props: {
             '& > *': { flexShrink: 0, m: '0 !important', position: 'relative' } }}>
             <ColorSchemeToggle />
             <UserMenu>
-              <UserMenu.Trigger name={props.person.name} avatar={initials(props.person.name)} showName={false}
-                aria-label={`${initials(props.person.name)}, ${props.person.name}, account menu`}
+              <UserMenu.Trigger name={props.person.name} avatar={avatarUri(props.person.name)} showName={false}
+                aria-label={`${props.person.name}, account menu`}
                 sx={{ width: 40, height: 40, flexShrink: 0, '& .MuiAvatar-root': { width: 32, height: 32, flexShrink: 0 } }} />
-              <UserMenu.Header name={props.person.name} avatar={initials(props.person.name)} email={props.person.email ?? ''} role={props.person.role} />
+              <UserMenu.Header name={props.person.name} avatar={avatarUri(props.person.name)} email={props.person.email ?? ''} role={props.person.role} />
               <UserMenu.Divider />
               <UserMenu.Item icon={<RailIcon name="profile" size={18} />} label="Profile" onClick={props.onProfile} />
               <UserMenu.Divider />

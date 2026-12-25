@@ -24,7 +24,7 @@ export default function Organizations() {
   });
   const columns: Column<Org>[] = [
     { key: 'name', title: 'Organization', sortable: true, render: (o) => (
-      <Group gap={12} wrap="nowrap"><NameAvatar name={o.name} kind="org" size={32} />
+      <Group gap={12} wrap="nowrap"><NameAvatar name={o.org_id ?? o.name} kind="org" size={32} />
         <div><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.org_id}</Text></div></Group>) },
     { key: 'tenant', title: 'Tenant', sortable: true, render: (o) => o.tenant_name ?? o.tenant },
     { key: 'plan', title: 'Plan', sortable: true, render: (o) => o.plan_name },

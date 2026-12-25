@@ -1,36 +1,54 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// The one avatar: a person's initials, an agent's or app's icon, an organization's initial on a rounded square.
-// The tint comes from the name, so the same name always has the same colour; it is decorative, the name sits beside it.
+// The one avatar: a filled halftone pattern generated from the name for a person (circle) or an organization (rounded
+// square), an icon for an agent or an app. One colour for everyone; only the pattern changes with the name.
 import { Avatar } from '@wso2/oxygen-ui';
 import { RailIcon } from './RailIcon';
 
-// Theme tones: accent blue, teal, violet, amber, rose, green; each a channel for the tint and a deep and a light text shade
-const TONES = [
-  { ch: '23 53 244', light: '#1735f4', dark: '#93a8ff' }, { ch: '13 148 136', light: '#0f766e', dark: '#5eead4' },
-  { ch: '124 58 237', light: '#6d28d9', dark: '#c4b5fd' }, { ch: '217 119 6', light: '#92400e', dark: '#fcd34d' },
-  { ch: '225 29 72', light: '#be123c', dark: '#fda4af' }, { ch: '22 163 74', light: '#166534', dark: '#86efac' },
-];
+const LIGHT = '#c9d3ff';
+const DARK = '#3d5afe';
 const hash = (text: string) => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const GRID = 14;
 
-/** Two letters from a name or an address. */
-export function initials(name: string): string {
-  const base = name.includes('@') ? name.split('@')[0] : name;
-  const words = base.split(/[\s._-]+/).filter(Boolean);
-  if (!words.length) return '?';
-  return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+/** Squares of a dithered gradient: its direction, reach and offset all come from the name. */
+function squares(name: string): { x: number; y: number; s: number }[] {
+  const h = hash(name || '?');
+  const angle = ((h & 7) * Math.PI) / 4 + ((h >>> 3) & 3) * (Math.PI / 16);
+  const reach = 0.7 + ((h >>> 5) & 7) * 0.05;
+  const shift = (((h >>> 8) & 15) / 15 - 0.5) * 0.5;
+  const phase = h >>> 12;
+  const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+  const out: { x: number; y: number; s: number }[] = [];
+  for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
+    const u = ((x + 0.5) / GRID - 0.5) * dx + ((y + 0.5) / GRID - 0.5) * dy;
+    const t = Math.min(1, Math.max(0, (u / reach + 0.5 + shift)));
+    const cut = (BAYER[((y + (phase & 3)) % 4) * 4 + ((x + ((phase >>> 2) & 3)) % 4)] + 0.5) / 16;
+    if (t > cut) out.push({ x, y, s: t > 0.92 ? 1.02 : 0.45 + 0.55 * t });
+  }
+  return out;
 }
 
-export function NameAvatar({ name, kind = 'person', size = 32 }: { name: string; kind?: 'person' | 'agent' | 'org'; size?: number }) {
-  const tone = TONES[hash(name || '?') % TONES.length];
-  const inner = kind === 'agent' ? <RailIcon name="agents" size={Math.round(size * 0.55)} />
-    : kind === 'org' ? (name.trim()[0] ?? '?').toUpperCase() : initials(name);
+const pattern = (name: string) => squares(name).map(({ x, y, s }) => `<rect x="${(x + (1 - s) / 2).toFixed(2)}" y="${(y + (1 - s) / 2).toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}"/>`).join('');
+
+/** The same pattern as an image address, for library components that take an avatar URL. */
+export function avatarUri(name: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${GRID} ${GRID}"><rect width="${GRID}" height="${GRID}" fill="${LIGHT}"/>`
+    + `<g fill="${DARK}" shape-rendering="crispEdges">${pattern(name)}</g></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+export function NameAvatar({ name, kind = 'person', size = 32 }: { name: string; kind?: 'person' | 'agent' | 'app' | 'org'; size?: number }) {
+  const icon = kind === 'agent' ? 'agents' : kind === 'app' ? 'apps' : null;
   return (
     <Avatar aria-hidden="true" variant={kind === 'org' ? 'rounded' : 'circular'}
       sx={(t) => ({
-        width: size, height: size, flexShrink: 0, fontSize: Math.max(10, Math.round(size * 0.4)), fontWeight: 600, borderRadius: kind === 'org' ? '8px' : '50%',
-        bgcolor: `rgb(${tone.ch} / 0.16)`, color: tone.light, ...t.applyStyles('dark', { bgcolor: `rgb(${tone.ch} / 0.24)`, color: tone.dark }),
+        width: size, height: size, flexShrink: 0, borderRadius: kind === 'org' ? `${Math.round(size * 0.26)}px` : '50%', overflow: 'hidden',
+        bgcolor: icon ? 'rgb(61 90 254 / 0.14)' : LIGHT, color: '#1735f4', ...(icon ? t.applyStyles('dark', { bgcolor: 'rgb(123 147 255 / 0.22)', color: '#93a8ff' }) : {}),
       })}>
-      {inner}
+      {icon ? <RailIcon name={icon} size={Math.round(size * 0.55)} /> : (
+        <svg viewBox={`0 0 ${GRID} ${GRID}`} width="100%" height="100%" shapeRendering="crispEdges" fill={DARK}
+          dangerouslySetInnerHTML={{ __html: pattern(name) }} />
+      )}
     </Avatar>
   );
 }
