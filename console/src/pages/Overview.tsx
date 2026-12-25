@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { type Agents, type Gateway, type Overview as Data, useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, Facts, Page, Section, Summary, useGo } from '../ui';
-import { Group, Text } from '../ui/kit';
+import { Text } from '../ui/kit';
 import { Loading } from '../ui/Loading';
-import { StatusBadge, Warn } from '../ui/status';
+import { StatusBadge } from '../ui/status';
 import { AuditTable, money } from './shared';
 
 export function GatewayTable({ rows }: { rows: Gateway[] }) {
@@ -11,11 +11,7 @@ export function GatewayTable({ rows }: { rows: Gateway[] }) {
   const columns: Column<Gateway>[] = [
     { key: 'name', title: 'Gateway', render: (g) => (<div><Text size="sm" fw={500}>{g.name}</Text><Text size="xs" c="dimmed" className="mono">{g.gateway_id}</Text></div>) },
     { key: 'region', title: 'Region', value: (g) => g.region, render: (g) => g.region },
-    { key: 'state', title: 'Status', render: (g) => (
-      <Group gap={6} wrap="nowrap">
-        {g.up ? <StatusBadge tone="success">Up</StatusBadge> : <StatusBadge tone="danger">Down</StatusBadge>}
-        {!g.connected && <Warn label="Not connected: it takes no orders from here." />}
-      </Group>) },
+    { key: 'state', title: 'Status', render: (g) => (g.up ? <StatusBadge tone="success">Up</StatusBadge> : <StatusBadge tone="danger">Down</StatusBadge>) },
     { key: 'version', title: 'Version', value: (g) => g.version, render: (g) => <span className="tabular">{g.version}</span> },
     { key: 'orgs', title: 'Organizations', align: 'right', render: (g) => <span className="tabular">{g.orgs}</span> },
   ];
