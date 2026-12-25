@@ -73,7 +73,6 @@ export default function App() {
   return <><Console /><Toaster /></>;
 }
 
-const ROLES: Record<string, string> = { admin: 'Administrator', operator: 'Operator', viewer: 'Viewer' };
 
 function Console() {
   const [route, setRoute] = useState<Route>(readRoute);
@@ -92,7 +91,7 @@ function Console() {
   const Current = entry.page;
   const nav = useMemo(() => PAGES.filter((p) => !p.hidden).map(({ id, label, group }) => ({ id, label, group })), []);
   const claims = session.claims();
-  const person = { name: claims.name || claims.email || 'Administrator', email: claims.email, role: ROLES[claims.role ?? ''] ?? 'Operator' };
+  const person = { name: claims.name || claims.email || 'Administrator', email: claims.email };
   return (
     <Navigation.Provider value={go}>
       <ConsoleShell groups={GROUPS} pages={nav} active={entry.hidden ?? entry.id} onGo={go} person={person}

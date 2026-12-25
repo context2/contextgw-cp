@@ -13,7 +13,7 @@ import { RailIcon } from './RailIcon';
 
 interface NavPage { id: string; label: string; group: string }
 interface NavGroup { id: string; label: string }
-interface Person { name: string; email?: string; role: string }
+interface Person { name: string; email?: string }
 
 type Breakpoints = { breakpoints: { down: (k: string) => string } };
 
@@ -68,7 +68,7 @@ export function ConsoleShell(props: {
                 aria-label={`${props.person.name}, account menu`}
                 sx={{ maxWidth: 220, width: wide ? 'auto' : 40, height: 40, flexShrink: 0, '& .MuiUserMenu-nameText, & > span:last-of-type': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 160, display: 'block' },
                   '& .MuiAvatar-root': { width: 32, height: 32, flexShrink: 0 } }} />
-              <UserMenu.Header name={props.person.name} avatar={avatarUri(props.person.name)} email={props.person.email ?? ''} role={props.person.role} />
+              <UserMenu.Header name={props.person.name} avatar={avatarUri(props.person.name)} email={props.person.email ?? ''} />
               <UserMenu.Divider />
               <UserMenu.Item icon={<RailIcon name="profile" size={18} />} label="Profile" onClick={props.onProfile} />
               <UserMenu.Divider />

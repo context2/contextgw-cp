@@ -82,8 +82,7 @@ export default function PortalApp() {
   }
   const Current = entry.page;
   const ready = context.account.tenant.status === 'ready' || context.account.orgs.length > 0;
-  const person = { name: context.account.person.name || context.account.person.email || 'Your account', email: context.account.person.email ?? undefined,
-    role: context.account.tenant.tenant_id ? 'Owner' : 'Member' };
+  const person = { name: context.account.person.name || context.account.person.email || 'Your account', email: context.account.person.email ?? undefined };
   return (
     <AccountContext.Provider value={context}>
       <Navigation.Provider value={go}>
