@@ -101,7 +101,7 @@ export function InvoiceTable({ invoices }: { invoices: Invoice[] }) {
       const [tone, label] = INVOICE[i.status] ?? ['warning', human(i.status)];
       return <StatusBadge tone={tone}>{label}</StatusBadge>;
     } },
-    { key: 'open', title: <span className="sr-only">Invoice</span>, render: (i) => i.url && (
+    { key: 'invoice', title: 'Invoice', render: (i) => i.url && (
       <Button size="xs" variant="subtle" component="a" href={i.url} target="_blank" rel="noreferrer" rightSection={<ExternalLink size={12} />}>Open</Button>
     ) },
   ];

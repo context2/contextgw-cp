@@ -28,5 +28,8 @@ a { color: var(--c-accent); }
 .loading { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 160px; color: var(--c-muted); }
 .loading .spinner { font: 700 24px/1 var(--mono); }
 .loading-label { font-size: 14px; font-weight: 600; color: var(--c-text); }
+/* A page that is still loading: the mark sits in the middle of the area under the header, not at its top */
+.page[aria-busy='true'] { display: flex; flex-direction: column; min-height: calc(100dvh - 66px); }
+.page[aria-busy='true'] > .loading, .page > .loading { flex: 1; min-height: min(62vh, 560px); }
 .boot { display: flex; min-height: 100vh; min-height: 100dvh; align-items: center; justify-content: center; }
 .table-loading { display: flex; flex-direction: column; gap: 14px; padding: 8px 0; }
