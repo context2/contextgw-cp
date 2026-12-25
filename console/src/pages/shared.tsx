@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Text } from '@mantine/core';
+import { Text } from '../ui/kit';
 import type { Audit, Org } from '../api';
 import { type Column, DataTable, Stamp, useListing } from '../ui';
 import { StatusBadge } from '../ui/status';
@@ -7,7 +7,7 @@ import { StatusBadge } from '../ui/status';
 export const num = (n?: number | null) => (n ?? 0).toLocaleString();
 export const money = (n: number) => `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 export const short = (model?: string) => (model ?? '').split('/').pop() ?? '';
-export const label = (key: string) => key.replaceAll('_', ' ');
+export const label = (key: string) => (key.charAt(0).toUpperCase() + key.slice(1)).replaceAll('_', ' ');
 export const HANDLE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 // Organizations to pick from, named 'Name (handle)' and grouped under the tenant that owns them; never a tenant
 export const orgOptions = (orgs: Org[]) => {
@@ -30,7 +30,7 @@ export const billingStatus = (s: string) => {
   return <StatusBadge tone={tone}>{s.replaceAll('_', ' ')}</StatusBadge>;
 };
 
-// Older identity records hold a bare ThunderID id as their detail: name it, so it never reads as a stray UUID
+// Older identity records hold a bare identity provider id as their detail: name it, so it never reads as a stray UUID
 const bareId = (a: Audit) => a.action.startsWith('agent.identity.') && !!a.detail && !a.detail.startsWith('identity ');
 export const auditDetail = (a: Audit) => (bareId(a) ? `identity ${a.detail}` : a.detail);
 

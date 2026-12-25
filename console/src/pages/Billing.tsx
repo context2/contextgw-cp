@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Button, Text } from '@mantine/core';
+import { Anchor, Button, Group, Text } from '../ui/kit';
 import { useApi } from '../api';
-import { type Column, DataTable, ErrorBlock, ListShell, Page, Section, Summary, useGo, useListing } from '../ui';
+import { type Column, DataTable, ErrorBlock, Facts, ListShell, Page, Section, Summary, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { StatusBadge } from '../ui/status';
@@ -37,43 +37,46 @@ function Preview({ id }: { id: string }) {
   ];
   return (
     <Page title={row?.org_name ?? ''} crumbs={[{ label: 'Billing', to: ['billing'] }, { label: row?.org_name ?? '' }]}
-      description={d ? `Invoice preview for ${d.month}.` : undefined}>
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : !row ? <ErrorBlock error={`There is no invoice preview for ${id}.`} /> : (
-        <>
-          <Summary perRow={3} items={[
-            { label: 'Tenant', info: 'The tenant that owns this organization.', value: row.name },
-            { label: 'Status', info: 'A suspended organization is not invoiced.', value: statusOf(row.status) },
-            { label: 'Organizations', info: 'It and the ones inside it; usage billed here.', value: row.orgs },
-            { label: 'Contact', info: 'Where the invoice goes.', value: row.email ?? 'No billing contact' },
-            { label: 'Total', info: 'Plan price plus priced usage for the month.', value: money(row.total) },
+      description={d ? `The invoice preview for ${d.month}.` : undefined}
+      lead={row && (
+        <Section title="Details">
+          <Facts cols items={[
+            ['Tenant', row.name],
+            ['Status', statusOf(row.status)],
+            ['Organizations', <span key="o" className="tabular">{row.orgs}</span>],
+            ['Contact', row.email ?? 'No billing contact'],
+            ['Total', <span key="t" className="tabular">{money(row.total)}</span>],
+            ['Invoice', invoiced(row)],
           ]} />
-          <PageTabs id="bill" tabs={BILL_TABS} value={tab} onChange={setTab} />
-          <TabPanel id="bill" value={tab}>
-            {tab === 'lines' && (
-              <Section title="Invoice lines">
-                <DataTable label="Invoice lines" columns={lines} rows={row.lines} rowKey={(l) => l.description} />
-              </Section>
-            )}
-            {tab === 'usage' && (
-              <Section title="Usage">
-                <DataTable label="Usage" columns={counts} rowKey={(u) => u.key}
-                  rows={usage.map(([key, label]) => ({ key, label, n: row.usage[key] ?? 0 }))} />
-              </Section>
-            )}
-            {tab === 'invoice' && (
-              <Section title="Invoice">
-                {row.invoice ? (
-                  <Text size="sm">
-                    {invoiced(row)}{' '}
-                    {row.invoice.url
-                      ? <Anchor href={row.invoice.url} target="_blank" rel="noreferrer">Open the invoice</Anchor>
-                      : row.invoice.id}
-                  </Text>
-                ) : <Text size="sm" c="dimmed">No invoice has been created for {d.month}.</Text>}
-              </Section>
-            )}
-          </TabPanel>
-        </>
+        </Section>
+      )}
+      tabs={row && <PageTabs id="bill" tabs={BILL_TABS} value={tab} onChange={setTab} />}>
+      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : !row ? <ErrorBlock error={`There is no invoice preview for ${id}.`} /> : (
+        <TabPanel id="bill" value={tab}>
+          {tab === 'lines' && (
+            <Section title="Invoice lines">
+              <DataTable label="Invoice lines" columns={lines} rows={row.lines} rowKey={(l) => l.description} />
+            </Section>
+          )}
+          {tab === 'usage' && (
+            <Section title="Usage">
+              <DataTable label="Usage" columns={counts} rowKey={(u) => u.key}
+                rows={usage.map(([key, label]) => ({ key, label, n: row.usage[key] ?? 0 }))} />
+            </Section>
+          )}
+          {tab === 'invoice' && (
+            <Section title="Invoice">
+              {row.invoice ? (
+                <Group gap={12}>
+                  {invoiced(row)}
+                  {row.invoice.url
+                    ? <Anchor href={row.invoice.url} target="_blank" rel="noreferrer">Open the invoice</Anchor>
+                    : <span className="mono">{row.invoice.id}</span>}
+                </Group>
+              ) : <Text size="sm" c="dimmed">No invoice has been created for {d.month}.</Text>}
+            </Section>
+          )}
+        </TabPanel>
       )}
     </Page>
   );
@@ -131,20 +134,22 @@ function Overview() {
   ];
   const live = rows.filter((o) => ['active', 'past_due'].includes(o.billing.status ?? ''));
   return (
-    <Page title="Billing" description="Subscriptions and invoices of every organization.">
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : (
-        <>
-          <Summary perRow={3} items={[
+    <Page title="Billing" description="Subscriptions and invoices of every organization."
+      lead={d && (
+          <Summary items={[
             { label: 'Subscribed', info: 'Organizations with a live subscription.', value: live.length },
             { label: 'Monthly', info: 'Plan prices of the live subscriptions.', value: money(live.reduce((n, o) => n + o.price, 0)) },
             { label: 'Past due', info: 'Subscriptions whose last payment failed.', value: rows.filter((o) => o.billing.status === 'past_due').length },
           ]} />
-          <PageTabs id="billing" tabs={LIST_TABS} value={tab} onChange={setTab} />
+      )}
+      tabs={d && <PageTabs id="billing" tabs={LIST_TABS} value={tab} onChange={setTab} />}>
+      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : (
+        <>
           <TabPanel id="billing" value={tab}>
             {tab === 'subscriptions' && (
               <ListShell state={{ loading: false, count: rows.length, filtered: list.filtered.length }}
                 search={list.search} onSearch={list.setSearch} placeholder="Search organizations"
-                empty={{ art: 'users', title: 'No billing yet', description: 'Paid organizations appear here.',
+                empty={{ art: 'billing', title: 'No billing yet', description: 'Paid organizations appear here.',
                   action: <Button variant="default" onClick={() => go('plans')}>Open plans</Button> }}>
                 <DataTable label="Organizations" columns={columns} rows={rows} listing={list} rowKey={(r) => r.key}
                   onRowClick={(r) => (r.top && r.manual_invoice
@@ -154,7 +159,7 @@ function Overview() {
             {tab === 'invoices' && (
               <ListShell state={{ loading: false, count: previews.length, filtered: shown.filtered.length }}
                 search={shown.search} onSearch={shown.setSearch} placeholder="Search tenants"
-                empty={{ art: 'documents', title: 'No invoices yet', description: 'Previews appear once usage counts.',
+                empty={{ art: 'invoices', title: 'No invoices yet', description: 'Previews appear once usage counts.',
                   action: <Button variant="default" onClick={() => go('tenants')}>Open tenants</Button> }}>
                 <DataTable label="Invoice previews" columns={previewColumns} rows={previews} listing={shown}
                   rowKey={(r) => r.org_key} onRowClick={(r) => go('billing', r.org_key)} />

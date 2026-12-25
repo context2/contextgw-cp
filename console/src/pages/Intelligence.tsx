@@ -1,8 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Button, Group, NumberInput, Select, SimpleGrid, Switch, Table, Tabs, Text, Tooltip } from '@mantine/core';
+import { Alert, Button, Group, NumberInput, Select, SimpleGrid, Switch, Text, Tooltip } from '../ui/kit';
+import { PageTabs, TabPanel } from '../ui/Tabs';
 import { useEffect, useMemo, useState } from 'react';
 import { type Catalog, type Org, api, useApi } from '../api';
-import { ActionButton, type Column, DataTable, EmptyBlock, ErrorBlock, Facts, ListShell, Page, Section, Summary, notify, useGo, useListing } from '../ui';
+import { type Column, DataTable, EmptyBlock, ErrorBlock, Facts, ListShell, Page, Section, Summary, notify, useGo, useListing, useSaving } from '../ui';
 import { type Stack, StackedBars } from '../ui/Bars';
 import { Loading } from '../ui/Loading';
 import { money, num, orgOptions } from './shared';
@@ -76,9 +77,9 @@ const remember = (gid: string) => {
 
 function UsageTab({ data, catalog, gid }: { data: Data; catalog: Catalog; gid: string }) {
   const go = useGo();
-  const rows = useMemo(() => data.usage.filter((u) => onGateway(gid)(u.org_key)), [data.usage, gid]);
+  const rows = data.usage.filter((u) => onGateway(gid)(u.org_key));
   const days = [...new Set(rows.map((u) => u.day))].sort();
-  const totals = useMemo(() => {
+  const totals = (() => {
     const by = new Map<string, Usage & { tokens30: number; cost30: number; calls_today: number }>();
     rows.forEach((u) => {
       const held = by.get(u.org_key) ?? { ...u, tokens30: 0, cost30: 0, calls_today: 0 };
@@ -88,7 +89,7 @@ function UsageTab({ data, catalog, gid }: { data: Data; catalog: Catalog; gid: s
       by.set(u.org_key, held);
     });
     return [...by.values()];
-  }, [rows]);
+  })();
   const top = [...totals].sort((a, b) => b.tokens30 - a.tokens30).slice(0, 5).map((t) => t.org_name);
   const series = totals.length > 5 ? [...top, 'Other'] : top;
   const stacks: Stack[] = days.map((day) => {
@@ -102,25 +103,25 @@ function UsageTab({ data, catalog, gid }: { data: Data; catalog: Catalog; gid: s
   const list = useListing(totals, { search: (t) => [t.org_name, t.tenant, t.plan_id], sorts: { tokens: (t) => t.tokens30, cost: (t) => t.cost30 }, sort: ['tokens', 'desc'], pageSize: 25 });
   const columns: Column<(typeof totals)[number]>[] = [
     { key: 'org', title: 'Organization', render: (t) => (
-      <><Text size="sm" fw={600}>{t.org_name}</Text>
+      <div><Text size="sm" fw={500}>{t.org_name}</Text>
         <a style={{ fontSize: 12 }} href={`/tenant/${t.tenant}`}
-          onClick={(e) => { e.preventDefault(); go('tenant', t.tenant); }}>{t.tenant}</a></>) },
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); go('tenant', t.tenant); }}>{t.tenant}</a></div>) },
     { key: 'plan', title: 'Plan', render: (t) => catalog.plans[t.plan_id]?.name ?? t.plan_id },
     { key: 'calls', title: 'Calls today', align: 'right', render: (t) => <span className="tabular">{num(t.calls_today)} / {num(catalog.plans[t.plan_id]?.limits.intelligence_calls_per_day)}</span> },
-    { key: 'tokens', title: 'Tokens (30 d)', sortable: true, align: 'right', render: (t) => <span className="tabular">{num(t.tokens30)}</span> },
+    { key: 'tokens', title: 'Tokens, 30 days', sortable: true, align: 'right', render: (t) => <span className="tabular">{num(t.tokens30)}</span> },
     { key: 'cost', title: 'Cost', sortable: true, align: 'right', render: (t) => <span className="tabular">{money(t.cost30)}</span> },
   ];
   const now = rows.filter((u) => u.day === today());
   return (
     <>
-      <Summary perRow={3} items={[
+      <Summary items={[
         { label: 'Calls today', info: 'Intelligence decisions made today on this gateway.', value: num(now.reduce((n, u) => n + u.intelligence_calls, 0)) },
         { label: 'Provider tokens today', info: 'Tokens the provider was asked for today.', value: num(now.reduce((n, u) => n + u.intelligence_tokens, 0)) },
         { label: 'Estimated cost', info: 'The last 30 days, at the gateway’s price per million tokens.', value: money(rows.reduce((n, u) => n + u.cost_usd, 0)) },
       ]} />
       {totals.length > 0 && <Section title="Provider tokens per day" description="The five biggest organizations, then the rest."><StackedBars stacks={stacks} series={series} unit=" tokens" /></Section>}
       <ListShell state={{ loading: false, count: totals.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
-        placeholder="Search organizations" empty={{ art: 'traces', title: 'No usage yet', description: 'Usage appears once agents ask.',
+        placeholder="Search organizations" empty={{ art: 'usage', title: 'No usage yet', description: 'Usage appears once agents ask.',
           action: <Button variant="default" onClick={() => go('intelligence', 'features')}>Open features</Button> }}>
         <DataTable label="Intelligence usage" columns={columns} rows={totals} listing={list} rowKey={(t) => t.org_key} />
       </ListShell>
@@ -129,7 +130,7 @@ function UsageTab({ data, catalog, gid }: { data: Data; catalog: Catalog; gid: s
 }
 
 function Managed({ g }: { g: GatewayIntel }) {
-  return <Alert color="gray" variant="light">{g.error ?? 'This gateway is managed on the gateway itself.'}</Alert>;
+  return <Alert color="gray">{g.error ?? 'This gateway is managed on the gateway itself.'}</Alert>;
 }
 
 function FeaturesTab({ data, catalog, gid, reload }: { data: Data; catalog: Catalog; gid: string; reload: () => void }) {
@@ -157,29 +158,26 @@ function FeaturesTab({ data, catalog, gid, reload }: { data: Data; catalog: Cata
   const cell = (key: string, fallback: boolean) => shown[key] ?? fallback;
   return (
     <Section title="Features" description="Turn each feature on per plan.">
-      <Group gap="lg" mb="sm" className="intel-legend">
-        <Group gap={6}><Switch size="xs" checked readOnly tabIndex={-1} aria-hidden /> <Text size="xs" c="dimmed">On</Text></Group>
-        <Group gap={6}><Switch size="xs" checked={false} readOnly tabIndex={-1} aria-hidden /> <Text size="xs" c="dimmed">Off</Text></Group>
-        <Group gap={6}><Switch size="xs" disabled readOnly tabIndex={-1} aria-hidden /> <Text size="xs" c="dimmed">Plan has no intelligence</Text></Group>
-        <Text size="xs" c="dimmed">Gateway switches a feature for every plan.</Text>
-      </Group>
+      <Text size="sm" c="dimmed">The gateway column switches a feature for every plan; a plan without intelligence keeps its switches off.</Text>
       <div className="intel-matrix">
-        <Table stickyHeader aria-label="Feature switches" style={{ minWidth: 320 + (plans.length + 1) * 112 }}>
-          <Table.Thead><Table.Tr>
-            <Table.Th>Feature</Table.Th>
-            <Table.Th className="switch-cell">Gateway</Table.Th>
-            {plans.map(([pid, p]) => <Table.Th key={pid} className="switch-cell">{p.name}</Table.Th>)}
-          </Table.Tr></Table.Thead>
-          <Table.Tbody>
+        <table aria-label="Feature switches" style={{ minWidth: 320 + (plans.length + 1) * 112 }}>
+          <thead><tr>
+            <th scope="col">Feature</th>
+            <th scope="col" className="switch-cell">Gateway</th>
+            {plans.map(([pid, p]) => <th key={pid} scope="col" className="switch-cell">{p.name}</th>)}
+          </tr></thead>
+          <tbody>
             {Object.entries(data.labels).map(([k, name]) => (
-              <Table.Tr key={k}>
-                <Table.Td><Text size="sm" fw={500}>{name}</Text>{ABOUT[k] && <Text size="xs" c="dimmed">{ABOUT[k]}</Text>}</Table.Td>
-                <Table.Td className="switch-cell">
+              <tr key={k}>
+                <td><Text size="sm" fw={500}>{name}</Text>{ABOUT[k] && <Text size="xs" c="dimmed">{ABOUT[k]}</Text>}</td>
+                <td className="switch-cell">
                   <Switch aria-label={`${name} on ${gid}`} checked={cell(`gateway:${k}`, !!g.features?.[k])} disabled={busy.has(`gateway:${k}`)}
                     onChange={(e) => void setGateway(k, e.currentTarget.checked)} />
-                </Table.Td>
+                </td>
                 {plans.map(([pid, p]) => (
-                  <Table.Td key={pid} className="switch-cell">
+                  // The switch inside carries its own label, which the rule cannot see through the tooltip
+                  // oxlint-disable-next-line jsx-a11y/control-has-associated-label
+                  <td key={pid} className="switch-cell">
                     <Tooltip label={`${p.name} has no intelligence`} disabled={p.intelligence || k === EVERY_PLAN}>
                       <span>
                         <Switch aria-label={`${name} for ${p.name}`} disabled={(!p.intelligence && k !== EVERY_PLAN) || busy.has(`${pid}:${k}`)}
@@ -187,12 +185,12 @@ function FeaturesTab({ data, catalog, gid, reload }: { data: Data; catalog: Cata
                           onChange={(e) => void setPlan(pid, k, e.currentTarget.checked)} />
                       </span>
                     </Tooltip>
-                  </Table.Td>
+                  </td>
                 ))}
-              </Table.Tr>
+              </tr>
             ))}
-          </Table.Tbody>
-        </Table>
+          </tbody>
+        </table>
       </div>
     </Section>
   );
@@ -210,15 +208,15 @@ function OverridesTab({ data, gid }: { data: Data; gid: string }) {
   ].join(', ');
   const target = here.find((o) => `${o.gateway}:${o.org_id}` === pick);
   const columns: Column<Data['overrides'][number]>[] = [
-    { key: 'name', title: 'Organization', render: (o) => <><Text size="sm" fw={600}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.key.split(':')[1]}</Text></> },
+    { key: 'name', title: 'Organization', render: (o) => <div><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.key.split(':')[1]}</Text></div> },
     { key: 'plan', title: 'Plan', render: (o) => data.plans[o.plan_id]?.name ?? o.plan_id },
     { key: 'switches', title: 'Overrides', render: (o) => <Text size="xs" c="dimmed">{on(o.features)}</Text> },
   ];
   return (
     <Section title="Overrides" description="Organizations whose switches differ from their plan."
       actions={(
-        <Group gap={8} wrap="nowrap">
-          <Select aria-label="Organization" placeholder="Choose an organization" searchable w={260} value={pick} onChange={setPick} data={orgOptions(here)} />
+        <Group gap={8}>
+          <Select aria-label="Organization" placeholder="Choose an organization" w={260} maw="100%" value={pick} onChange={setPick} data={orgOptions(here)} />
           <Button disabled={!target} onClick={() => target && go('organization', `${target.tenant}/${target.org_id}`)}>Add override</Button>
         </Group>
       )}>
@@ -226,7 +224,7 @@ function OverridesTab({ data, gid }: { data: Data; gid: string }) {
         <DataTable label="Overrides" columns={columns} rows={rows} rowKey={(o) => o.key}
           onRowClick={(o) => go('organization', `${o.tenant}/${o.key.split(':')[1]}`)} />
       // copy-ok: the Add override action sits in this section's header
-      ) : <EmptyBlock art="guardrails" title="No overrides yet" description="Every organization follows its plan." />}
+      ) : <EmptyBlock art="overrides" title="No overrides yet" description="Every organization follows its plan." />}
     </Section>
   );
 }
@@ -235,39 +233,23 @@ type Draft = Record<string, number | ''>;
 const thresholds = (g: GatewayIntel): Draft =>
   Object.fromEntries(Object.entries(g.policies ?? {}).map(([t, p]) => [t, typeof p.threshold === 'number' ? p.threshold : '']));
 
-function PoliciesTab({ gid, g, reload }: { gid: string; g: GatewayIntel; reload: () => void }) {
-  const saved = useMemo(() => thresholds(g), [g]);
-  const [draft, setDraft] = useState<Draft>(saved);
-  useEffect(() => setDraft(saved), [saved]);
+function PoliciesTab({ g, draft, saved, onChange }: { g: GatewayIntel; draft: Draft; saved: Draft; onChange: (d: Draft) => void }) {
   if (!g.available) return <Managed g={g} />;
   const keys = Object.keys(draft);
   const grouped = new Set(GROUPS.flatMap((s) => s.keys));
   const sections = [...GROUPS, { title: 'Other', about: 'Policies this console does not group yet.', keys: keys.filter((k) => !grouped.has(k)) }]
     .map((s) => ({ ...s, keys: s.keys.filter((k) => k in draft) })).filter((s) => s.keys.length);
-  const changed = keys.filter((k) => draft[k] !== saved[k]);
-  const save = async () => {
-    const policies = Object.fromEntries(Object.entries(draft).filter(([, v]) => v !== '').map(([t, v]) => [t, { threshold: Number(v) }]));
-    if (await notify(api(`/intelligence/${gid}/policies`, 'PUT', { policies }), `Saved policies on ${gid}`)) reload();
-  };
   return (
-    <Section title="Policies" description={`Confidence from 0 to 1. Version ${g.policy_version ?? '—'}.`}
-      actions={(
-        <Group gap={8} wrap="nowrap">
-          {changed.length > 0 && <Badge color="yellow" variant="light">{changed.length === 1 ? '1 unsaved change' : `${changed.length} unsaved changes`}</Badge>}
-          <Button variant="default" disabled={!changed.length} onClick={() => setDraft(saved)}>Reset</Button>
-          <ActionButton disabled={!changed.length} onClick={save}>Save</ActionButton>
-        </Group>
-      )}>
+    <Section title="Policies" description={`Confidence from 0 to 1. Version ${g.policy_version ?? '—'}.`}>
       {!keys.length ? <Text size="sm" c="dimmed">This gateway reports no policies yet.</Text> : sections.map((s) => (
         <div key={s.title} className="policy-group">
-          <Text fw={600} size="sm">{s.title}</Text>
+          <Text component="h3" fw={600} size="sm">{s.title}</Text>
           <Text size="xs" c="dimmed" mb="sm">{s.about}</Text>
           <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="md" verticalSpacing="sm">
             {s.keys.map((t) => (
-              <NumberInput key={t} label={human(t)} min={0} max={1} step={0.05} decimalScale={2} clampBehavior="strict" value={draft[t]}
-                description={g.by_type?.[t] ? `${num(g.by_type[t].decisions)} decisions` : undefined}
-                styles={draft[t] !== saved[t] ? { input: { borderColor: 'var(--mantine-color-yellow-6)' } } : undefined}
-                onChange={(v) => setDraft({ ...draft, [t]: v === '' ? '' : Number(v) })} />
+              <NumberInput key={t} label={human(t)} min={0} max={1} step={0.05} value={draft[t]}
+                description={[draft[t] !== saved[t] ? 'Changed' : '', g.by_type?.[t] ? `${num(g.by_type[t].decisions)} decisions` : ''].filter(Boolean).join(', ') || undefined}
+                onChange={(v: number | '') => onChange({ ...draft, [t]: v === '' ? '' : Number(v) })} />
             ))}
           </SimpleGrid>
         </div>
@@ -298,34 +280,42 @@ export default function Intelligence({ id }: { id?: string }) {
   const catalog = useApi<Catalog>('/catalog');
   const [chosen, setChosen] = useState<string | null>(remembered);
   const tab = TABS.some((t) => t.id === id) ? id! : 'usage';
+  const reload = () => { view.refresh(); catalog.refresh(); };
   const d = view.data;
   const ids = d ? Object.keys(d.gateways) : [];
   const gid = chosen && ids.includes(chosen) ? chosen : ids[0] ?? null;
   useEffect(() => { if (gid) remember(gid); }, [gid, tab]);
-  const tabs = (
-    <Tabs value={tab} onChange={(v) => v && go('intelligence', v === 'usage' ? undefined : v)}>
-      <Tabs.List>{TABS.map((t) => <Tabs.Tab key={t.id} value={t.id}>{t.label}</Tabs.Tab>)}</Tabs.List>
-    </Tabs>
-  );
+  const tabs = <PageTabs id="intelligence" tabs={TABS} value={tab} onChange={(v) => go('intelligence', v === 'usage' ? undefined : v)} />;
+  const g = gid && d ? d.gateways[gid] : undefined;
+  const saved = useMemo(() => (g ? thresholds(g) : {}), [g]);
+  const [draft, setDraft] = useState<Draft>(saved);
+  useEffect(() => setDraft(saved), [saved]);
+  const [saving, save] = useSaving();
+  const dirty = Object.keys(draft).some((k) => draft[k] !== saved[k]);
+  const savePolicies = async () => {
+    const policies = Object.fromEntries(Object.entries(draft).filter(([, v]) => v !== '').map(([t, v]) => [t, { threshold: Number(v) }]));
+    if (await save(() => api(`/intelligence/${gid}/policies`, 'PUT', { policies }), `Saved policies on ${gid}`)) reload();
+  };
+  const editing = tab === 'policies' && !!g?.available;
   const error = view.error ?? catalog.error;
-  const reload = () => { view.refresh(); catalog.refresh(); };
   const picker = ids.length > 0 && (
-    <Select aria-label="Gateway" w={200} allowDeselect={false} value={gid} onChange={(v) => v && setChosen(v)}
+    <Select aria-label="Gateway" w={200} value={gid} onChange={(v) => v && setChosen(v)}
       data={ids.map((g) => ({ value: g, label: `Gateway ${g}` }))} />
   );
   return (
-    <Page title="Intelligence" description="Provider use, switches and policies per plan." tabs={tabs} actions={picker || undefined}>
+    <Page title="Intelligence" description="Provider use, switches and policies per plan." tabs={tabs} actions={picker || undefined}
+      onSave={editing ? savePolicies : undefined} dirty={dirty} saving={saving} onDiscard={() => setDraft(saved)}>
       {error ? <ErrorBlock error={error} /> : !d || !catalog.data ? <Loading /> : !gid ? (
-        <EmptyBlock art="traces" title="No gateways yet" description="Register a gateway first."
+        <EmptyBlock art="gateways" title="No gateways yet" description="Register a gateway first."
           action={<Button variant="default" onClick={() => go('gateways')}>Open gateways</Button>} />
       ) : (
-        <>
+        <TabPanel id="intelligence" value={tab}>
           {tab === 'usage' && <UsageTab data={d} catalog={catalog.data} gid={gid} />}
           {tab === 'features' && <FeaturesTab key={gid} data={d} catalog={catalog.data} gid={gid} reload={reload} />}
           {tab === 'overrides' && <OverridesTab data={d} gid={gid} />}
-          {tab === 'policies' && <PoliciesTab key={gid} gid={gid} g={d.gateways[gid]} reload={reload} />}
+          {tab === 'policies' && <PoliciesTab g={d.gateways[gid]} draft={draft} saved={saved} onChange={setDraft} />}
           {tab === 'settings' && <SettingsTab g={d.gateways[gid]} />}
-        </>
+        </TabPanel>
       )}
     </Page>
   );

@@ -353,17 +353,17 @@ def person(n, ou, **extra):
             "attributes": {"email": f"u{n}@example.com", "username": f"user{n}"}, **extra}
 
 
-def with_idp(store, settings, thunder, auth=None):
+def with_idp(store, settings, idp, auth=None):
     settings.idp_url, settings.idp_client_id, settings.idp_client_secret = "http://idp.test", "cp", "secret"
-    settings.idp_client = TestClient(thunder.app)
+    settings.idp_client = TestClient(idp.app)
     return TestClient(build_app(store, auth, settings))
 
 
-def test_accounts_are_tied_to_the_tenant_and_organization_whose_handle_is_their_unit(store, settings, thunder):
+def test_accounts_are_tied_to_the_tenant_and_organization_whose_handle_is_their_unit(store, settings, idp):
     locked = {"value": "LOCKED", "details": {"reason": "FAILED_ATTEMPTS"}}
-    thunder.users = [person(1, "acme"), person(2, "acme-eu", status=locked), person(3, "globex"),
+    idp.users = [person(1, "acme"), person(2, "acme-eu", status=locked), person(3, "globex"),
                      person(4, "nobody", lastLoginAt="2026-12-20T10:00:00Z")]
-    with with_idp(store, settings, thunder) as cp:
+    with with_idp(store, settings, idp) as cp:
         cp.post("/api/gateways", json=GATEWAY)
         tenant(cp)
         cp.post("/api/orgs", json={"org_id": "acme-eu", "name": "Acme EU", "tenant": "acme"})
@@ -378,20 +378,20 @@ def test_accounts_are_tied_to_the_tenant_and_organization_whose_handle_is_their_
         assert {u["id"] for u in mine} == {"u1", "u2"}
 
 
-def test_accounts_are_read_a_page_at_a_time_with_one_token(store, settings, thunder):
-    thunder.users = [person(n, "acme") for n in range(250)]
-    with with_idp(store, settings, thunder) as cp:
+def test_accounts_are_read_a_page_at_a_time_with_one_token(store, settings, idp):
+    idp.users = [person(n, "acme") for n in range(250)]
+    with with_idp(store, settings, idp) as cp:
         assert len(cp.get("/api/users").json()["users"]) == 250
         cp.get("/api/users")
-        assert thunder.tokens == 1
-        offsets = [c[1] for c in thunder.calls if c[0] == "users"][:3]
-        assert offsets == [0, 100, 200] and thunder.calls[0][1].startswith("grant_type=client_credentials")
+        assert idp.tokens == 1
+        offsets = [c[1] for c in idp.calls if c[0] == "users"][:3]
+        assert offsets == [0, 100, 200] and idp.calls[0][1].startswith("grant_type=client_credentials")
 
 
-def test_a_name_comes_from_the_best_attribute_there_is(store, settings, thunder):
-    thunder.users = [{"id": "a", "ouHandle": "x", "attributes": {"firstname": "Ada", "lastname": "Lovelace"}},
+def test_a_name_comes_from_the_best_attribute_there_is(store, settings, idp):
+    idp.users = [{"id": "a", "ouHandle": "x", "attributes": {"firstname": "Ada", "lastname": "Lovelace"}},
                      {"id": "b", "ouHandle": "x", "attributes": {"username": "grace"}}, {"id": "c", "attributes": {}}]
-    with with_idp(store, settings, thunder) as cp:
+    with with_idp(store, settings, idp) as cp:
         names = {u["id"]: u["name"] for u in cp.get("/api/users").json()["users"]}
         assert names == {"a": "Ada Lovelace", "b": "grace", "c": "c"}
 
@@ -400,9 +400,9 @@ def test_accounts_say_so_when_no_identity_provider_is_connected(cp):
     assert cp.get("/api/users").json() == {"configured": False, "users": []}
 
 
-def test_an_identity_provider_that_is_down_is_reported(store, settings, thunder):
-    thunder.app.router.routes = [r for r in thunder.app.router.routes if getattr(r, "path", "") != "/users"]
-    with with_idp(store, settings, thunder) as cp:
+def test_an_identity_provider_that_is_down_is_reported(store, settings, idp):
+    idp.app.router.routes = [r for r in idp.app.router.routes if getattr(r, "path", "") != "/users"]
+    with with_idp(store, settings, idp) as cp:
         reply = cp.get("/api/users")
         assert reply.status_code == 502 and "identity provider" in reply.json()["detail"]
 
@@ -517,16 +517,16 @@ def test_an_owner_kept_by_email_is_upgraded_on_a_verified_sign_in(store, setting
         assert any(a["action"] == "owner.upgrade" for a in store.data["audit"])
 
 
-def test_an_owner_kept_by_email_is_upgraded_when_the_identity_provider_has_that_email(store, settings, thunder):
+def test_an_owner_kept_by_email_is_upgraded_when_the_identity_provider_has_that_email(store, settings, idp):
     store.data["owner"] = "admin@example.com"
-    thunder.users = [{"id": "s-admin", "attributes": {"email": "admin@example.com"}}]
+    idp.users = [{"id": "s-admin", "attributes": {"email": "admin@example.com"}}]
     auth = signs_in()
     auth.claims = {"iss": "https://idp.test", "sub": "s-admin"}  # no email claim at all
-    with with_idp(store, settings, thunder, auth) as cp:
+    with with_idp(store, settings, idp, auth) as cp:
         assert role(cp) == "admin" and store.data["owner"]["sub"] == "s-admin"
     store.data["owner"] = "admin@example.com"
     auth.claims = {"iss": "https://idp.test", "sub": "s-mallory"}
-    with with_idp(store, settings, thunder, auth) as cp:
+    with with_idp(store, settings, idp, auth) as cp:
         assert role(cp) == "customer" and store.data["owner"] == "admin@example.com"
 
 
@@ -550,12 +550,12 @@ def test_the_users_token_names_its_resource_server_when_set():
         seen.append(request.content.decode())
         return httpx.Response(200, json={"access_token": "t", "expires_in": 300})
 
-    from cp.idp import ThunderID
+    from cp.idp import IdentityProvider
 
     client = httpx.Client(transport=httpx.MockTransport(answer))
-    assert ThunderID("https://i.test", "id", "s", client, "https://r.test/mcp").token() == "t"
+    assert IdentityProvider("https://i.test", "id", "s", client, "https://r.test/mcp").token() == "t"
     assert "resource=https%3A%2F%2Fr.test%2Fmcp" in seen[0]
-    ThunderID("https://i.test", "id", "s", client).token()
+    IdentityProvider("https://i.test", "id", "s", client).token()
     assert "resource=" not in seen[1]
 
 

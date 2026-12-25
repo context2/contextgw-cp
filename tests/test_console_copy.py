@@ -138,8 +138,10 @@ def test_times_are_stamps_never_relative():
 
 def test_every_status_label_reads_in_capitals():
     css = (ROOT / "styles/components.css").read_text()
-    assert re.search(r"\.status, \.badge-status \.mantine-Badge-label \{[^}]*text-transform: uppercase", css)
-    assert "upper" not in (ROOT / "ui/status.tsx").read_text()
+    assert re.search(r"\.status, \.badge-status \{[^}]*text-transform: uppercase", css)
+    status = (ROOT / "ui/status.tsx").read_text()
+    # the badge carries the class; the style sheet sets the case
+    assert "upper" not in status and 'className="status"' in status
 
 
 def test_no_middle_dot_separators():
@@ -155,8 +157,21 @@ def test_no_middle_dot_separators():
     assert not found, f"middle dot found in: {found}"
 
 
-def test_no_progress_bars_only_stats():
+def test_no_progress_bars_only_figures():
     files = sorted(ROOT.rglob("*.tsx")) + sorted(ROOT.rglob("*.css"))
-    bar = re.compile(r"import \{[^}]*\bProgress\b[^}]*\} from '@mantine/core'|\.meter\b|progress-bar|className=\"meter")
-    assert [p.relative_to(ROOT).as_posix() for p in files if bar.search(p.read_text())] == []
-    assert "export function Stat(" in (ROOT / "ui/Stat.tsx").read_text()
+    bar = re.compile(r"\bLinearProgress\b|\bProgress\b|\.meter\b|progress-bar|className=\"meter")
+    assert [p.relative_to(ROOT).as_posix() for p in files
+            if bar.search(p.read_text().replace("CircularProgress", ""))] == []
+    assert "export function Amount(" in (ROOT / "ui/Stat.tsx").read_text()  # a count against its limit reads as text
+
+
+def test_the_console_is_built_on_one_component_library():
+    """The old component library is gone: no source imports it and the package file does not list it."""
+    assert [p.relative_to(ROOT).as_posix() for p in SOURCES + sorted(ROOT.rglob("*.ts"))
+            if "@mantine" in p.read_text()] == []
+    assert "@mantine" not in (ROOT.parent / "package.json").read_text()
+
+
+def test_detail_pages_show_details_lists_not_figure_tiles():
+    detail = ["pages/Tenant.tsx", "pages/Organization.tsx", "portal/pages/Organization.tsx"]
+    assert [name for name in detail if "<Summary" in (ROOT / name).read_text()] == []

@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Text } from '@mantine/core';
+import { Button, Text } from '../ui/kit';
 import { useMemo } from 'react';
 import { useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, useGo, useListing } from '../ui';
@@ -86,7 +86,7 @@ export default function Usage() {
         <TabPanel id="usage" value={tab}>
           <ListShell state={{ loading: false, count: rows.length, filtered: listing.filtered.length }}
             search={listing.search} onSearch={listing.setSearch} placeholder={placeholder}
-            empty={{ art: 'traces', title: 'No usage yet', description: 'Usage appears after first calls.',
+            empty={{ art: 'usage', title: 'No usage yet', description: 'Usage appears after first calls.',
               action: <Button variant="default" onClick={() => go('gateways')}>View gateways</Button> }}>
             {tab === 'days' && <DataTable label="Usage by day" columns={dayColumns} rows={rows} listing={daily}
               rowKey={(r) => `${r.gateway}|${r.org}|${r.day}`} />}

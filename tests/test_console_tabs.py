@@ -31,19 +31,21 @@ def test_the_profile_tabs_cover_profile_security_and_danger():
 
 def test_a_page_with_three_sections_is_tabbed():
     pages = sorted((ROOT / "pages").glob("*.tsx")) + sorted((ROOT / "portal/pages").glob("*.tsx"))
-    allowed = {"Intelligence.tsx", "Mail.tsx"}  # Intelligence has its own path tabs; Mail has two views
+    # Intelligence has its own path tabs; Mail has two views; Overview is the dashboard
+    allowed = {"Intelligence.tsx", "Mail.tsx", "Overview.tsx"}
     stacked = [p.name for p in pages if len(re.findall(r"<Section\b", p.read_text())) >= 3
                and "useTab(" not in p.read_text() and p.name not in allowed]
     assert stacked == []
 
 
 def test_the_shell_is_pinned_to_the_viewport_and_scrolls_inside():
+    shell = (ROOT / "ui/Shell.tsx").read_text()
+    assert "<AppShell" in shell and 'className="main"' in shell  # the app shell pins header and sidebar; .main scrolls
     css = (ROOT / "styles/shell.css").read_text()
-    shell = re.search(r"\.shell \{([^}]*)\}", css).group(1)
     main = re.search(r"\.main \{([^}]*)\}", css).group(1)
-    assert "position: fixed" in shell and "inset: 0" in shell and "overflow: hidden" in shell
     assert "overflow-y: auto" in main and "min-height: 0" in main
     assert re.search(r"\.main > \.page \{[^}]*padding-bottom", css)
+    assert "overflow-x: clip" in (ROOT / "styles/base.css").read_text()  # the page never scrolls sideways
 
 
 def test_a_failed_request_never_shows_a_status_text_or_parser_error():

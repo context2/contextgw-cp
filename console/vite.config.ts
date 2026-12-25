@@ -15,7 +15,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\// },
-            { name: 'mantine', test: /node_modules\/@mantine\// },
+            { name: 'ui', test: /node_modules\/(@mui|@emotion|@wso2)\// },
             { name: 'vendor', test: /node_modules\// },
           ],
         },

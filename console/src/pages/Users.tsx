@@ -1,12 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, Select, Text } from '@mantine/core';
+import { Button, Group, Select, Text } from '../ui/kit';
 import { useState } from 'react';
 import { useApi } from '../api';
 import {
   type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Summary, useGo, useListing,
 } from '../ui';
 import { TableLoading } from '../ui/Loading';
-import { Orb } from '../ui/Orb';
+import { NameAvatar } from '../ui/NameAvatar';
 import { StatusBadge } from '../ui/status';
 
 interface Account {
@@ -38,13 +38,13 @@ export function Accounts({ tenant }: { tenant?: string }) {
     ? <Text size="xs" c="dimmed" className="mono" style={{ opacity: u.org ? 1 : 0.6 }}>{u.org ?? u.ou}</Text> : null);
   const columns: Column<Account>[] = [
     { key: 'name', title: 'Account', sortable: true, render: (u) => (
-      <Group gap={10} wrap="nowrap"><Orb name={u.name} size={26} /><div><Text size="sm" fw={500}>{u.name}</Text>
+      <Group gap={12} wrap="nowrap"><NameAvatar name={u.name} size={32} /><div><Text size="sm" fw={500}>{u.name}</Text>
         <Text size="xs" c="dimmed">{u.email ?? u.username ?? u.id}</Text></div></Group>) },
     { key: 'tenant', title: 'Tenant', render: (u) => (u.tenant
-      ? <><a href={`/tenant/${u.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', u.tenant!); }}>{u.tenant}</a>
-        {u.owner && <Text size="xs" c="dimmed">Owner</Text>}{org(u)}</>
-      : <><Text size="sm" c="dimmed">Not in a tenant</Text>{org(u)}</>) },
-    { key: 'type', title: 'Type', render: (u) => u.type ?? '—' },
+      ? <div><a href={`/tenant/${u.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', u.tenant!); }}>{u.tenant}</a>
+        {u.owner && <Text size="xs" c="dimmed">Owner</Text>}{org(u)}</div>
+      : <div><Text size="sm" c="dimmed">Not in a tenant</Text>{org(u)}</div>) },
+    { key: 'type', title: 'Type', value: (u) => u.type, render: (u) => u.type },
     { key: 'status', title: 'Status', render: (u) => (
       <span title={u.reason ? REASONS[u.reason] ?? u.reason : undefined}>
         <StatusBadge tone={tone(u.status)}>{u.status}</StatusBadge>
@@ -53,13 +53,13 @@ export function Accounts({ tenant }: { tenant?: string }) {
   if (view.error) return <ErrorBlock error={view.error} />;
   if (!view.data) return <TableLoading />;
   if (!view.data.configured) {
-    return <EmptyBlock art="users" title="Identity not connected" description="Set the ThunderID client first."
+    return <EmptyBlock art="users" title="Identity not connected" description="Set the identity client first."
       action={<Button variant="default" component="a" href="https://github.com/context2/contextgw-cp#identity" target="_blank" rel="noreferrer">Read setup guide</Button>} />;
   }
   return (
     <>
       {!tenant && (
-        <Summary perRow={3} items={[
+        <Summary items={[
           { label: 'Accounts', info: 'Every account in the identity provider.', value: view.data.users.length },
           { label: 'In a tenant', info: 'Accounts that own a tenant, or whose unit is one of its organizations.', value: view.data.users.filter((u) => u.tenant).length },
           { label: 'Locked or suspended', info: 'Accounts that cannot sign in.', value: view.data.users.filter((u) => u.status !== 'ACTIVE').length },
@@ -75,7 +75,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
             <Select aria-label="Status" w={170} value={status} onChange={(v) => v && setStatus(v)} data={STATUSES} />
           </>
         )}>
-        <DataTable label="Accounts" columns={columns.filter((c) => c.key !== 'type' || rows.some((u) => u.type))} rows={rows} listing={list} rowKey={(u) => u.id} />
+        <DataTable label="Accounts" columns={columns} rows={rows} listing={list} rowKey={(u) => u.id} />
       </ListShell>
     </>
   );
@@ -83,7 +83,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
 
 export default function Users() {
   return (
-    <Page title="Users" description="Accounts of every tenant.">
+    <Page title="Users" description="Accounts of every tenant, from the identity directory.">
       <Accounts />
     </Page>
   );

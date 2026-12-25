@@ -1,25 +1,25 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""The identity provider, ThunderID: reads the accounts that belong to tenants and organizations."""
+"""The identity provider: reads the accounts that belong to tenants and organizations."""
 import threading
 import time
 
 import httpx
 
-PAGE = 100  # the most ThunderID returns in one page of users
+PAGE = 100  # the most the identity provider returns in one page of users
 KEPT = 5000  # the most accounts the console lists
 
 
 class IdpError(Exception):
     def __init__(self, status: int, detail: str, upstream: int | None = None):
         super().__init__(detail)
-        self.status, self.detail, self.upstream = status, detail, upstream  # upstream: ThunderID's own status
+        self.status, self.detail, self.upstream = status, detail, upstream  # upstream: the provider's own status
 
     @property
     def denied(self) -> bool:
         return self.upstream in (401, 403)
 
 
-class ThunderID:
+class IdentityProvider:
     """Management calls with a client-credentials token that is kept until shortly before it expires."""
 
     def __init__(
@@ -76,7 +76,7 @@ class ThunderID:
         return found[:KEPT]
 
     def agents(self) -> list[dict]:
-        """Every agent in every project (ThunderID lists only agents outside projects without includeAll)."""
+        """Every agent in every project (the provider lists only agents outside projects without includeAll)."""
         found: list[dict] = []
         while len(found) < KEPT:
             page = self.get("/agents", {"include": "display", "includeAll": "true", "limit": PAGE,

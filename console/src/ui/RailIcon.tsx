@@ -1,36 +1,19 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// The rail's and header's icons: Phosphor, in the fill weight, for pages and sections and the theme toggle.
-import type { Icon } from '@phosphor-icons/react';
+// The sidebar's and the menus' icons: Phosphor in the fill weight, one per page.
+import type { IconType } from 'react-icons';
 import {
-  AppWindow, BookOpen, Brain, Buildings, ChartBar, ChartLineUp, CreditCard, Envelope, Globe, Stack, Tag, Wallet, ClipboardText, Cpu, Database, Eye, Folders, Gear, HardDrives, Link, LockKey,
-  MagnifyingGlass, Moon, PlugsConnected, Pulse, Robot, ShieldCheck, SlidersHorizontal, SquaresFour, Storefront, Sun,
-  TreeStructure, User, UserCircle, Users,
-} from '@phosphor-icons/react';
+  PiBuildingsFill, PiChartBarFill, PiClipboardTextFill, PiCpuFill, PiCreditCardFill, PiEnvelopeFill, PiHardDrivesFill, PiBrainFill,
+  PiPlugsConnectedFill, PiRobotFill, PiSquaresFourFill, PiTagFill, PiUserCircleFill, PiUsersFill, PiTreeStructureFill,
+} from 'react-icons/pi';
 
-// A page or section id to the icon that stands for it
-const ART: Record<string, Icon> = {
-  overview: SquaresFour, spaces: Database, graph: TreeStructure, connect: PlugsConnected, agents: Robot, search: MagnifyingGlass,
-  guardrails: ShieldCheck, access: UserCircle, audit: ClipboardText, traces: Pulse, quality: ChartLineUp,
-  marketplace: Storefront, models: Cpu, settings: Gear, docs: BookOpen, users: Users, apps: AppWindow, mine: User,
-  gateways: HardDrives, tenants: Buildings, tenant: Buildings, plans: Tag, plugins: PlugsConnected, billing: CreditCard,
-  mail: Envelope, usage: ChartBar, 'section-fleet': Globe, 'section-catalog': Stack, 'section-finance': Wallet,
-  memories: Brain, intelligence: Brain, runtime: SlidersHorizontal, 'section-knowledge': Folders, 'section-agents': Link, 'section-security': LockKey,
-  'section-observe': Eye, 'section-system': HardDrives,
+// A page id to the icon that stands for it
+const ART: Record<string, IconType> = {
+  overview: PiSquaresFourFill, gateways: PiHardDrivesFill, tenants: PiBuildingsFill, organizations: PiTreeStructureFill, orgs: PiTreeStructureFill,
+  users: PiUsersFill, agents: PiRobotFill, plans: PiTagFill, models: PiCpuFill, plugins: PiPlugsConnectedFill, intelligence: PiBrainFill,
+  billing: PiCreditCardFill, usage: PiChartBarFill, mail: PiEnvelopeFill, audit: PiClipboardTextFill, profile: PiUserCircleFill,
 };
 
 export function RailIcon({ name, size = 20 }: { name: string; size?: number }) {
-  const Glyph = name === 'moon' ? Moon : name === 'sun' ? Sun : ART[name] ?? SquaresFour;
-  return <Glyph className="rail-icon" size={size} weight="fill" aria-hidden="true" />;
-}
-
-// The gradient other drawings in the console (the dependency map) paint their lines with
-export function RailGradient() {
-  return (
-    <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
-      <linearGradient id="rail-gradient" x1="0" y1="1" x2="1" y2="0">
-        <stop offset="0" style={{ stopColor: 'var(--pi-from)' }} /><stop offset="0.5" style={{ stopColor: 'var(--pi-mid)' }} />
-        <stop offset="1" style={{ stopColor: 'var(--pi-to)' }} />
-      </linearGradient>
-    </svg>
-  );
+  const Glyph = ART[name] ?? PiSquaresFourFill;
+  return <Glyph className="rail-icon" size={size} aria-hidden="true" focusable="false" />;
 }

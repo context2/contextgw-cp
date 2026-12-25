@@ -1,16 +1,16 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, NumberInput, SegmentedControl, Select, Text, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { type Catalog, type OrgDetail, api, useApi } from '../api';
 import { Lock, Play, Trash } from '../icons';
 import {
-  ActionButton, CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, FormGrid, Page, Section, Stamp, Summary,
-  notify, toast, useGo,
+  ActionButton, CodeBlock, Confirm, type ConfirmState, ErrorBlock, Facts, Page, Section, Stamp, notify, toast, useGo, useSaving,
 } from '../ui';
+import { Row, Rows } from '../ui/FormRows';
+import { Button, NumberInput, SegmentedControl, Select, TextInput } from '../ui/kit';
 import { PageLoading } from '../ui/Loading';
-import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
+import { Amount } from '../ui/Stat';
 import { StatusBadge } from '../ui/status';
-import { Stat, StatGrid } from '../ui/Stat';
+import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { HANDLE, billingStatus, label, statusOf } from './shared';
 
 const key = (o: { gateway: string; org_id: string }) => `${o.gateway}:${o.org_id}`;
@@ -18,92 +18,78 @@ const key = (o: { gateway: string; org_id: string }) => `${o.gateway}:${o.org_id
 function Add({ tenant, orgs }: { tenant: string; orgs: OrgDetail[] }) {
   const go = useGo();
   const [draft, setDraft] = useState({ org_id: '', name: '', parent: tenant as string | null });
-  const [busy, setBusy] = useState(false);
-  const create = async () => {
-    setBusy(true);
-    if (await notify(api('/orgs', 'POST', { ...draft, tenant }), `Created ${draft.name}`)) go('tenant', tenant);
-    setBusy(false);
-  };
+  const [saving, save] = useSaving();
+  const create = async () => { if (await save(() => api('/orgs', 'POST', { ...draft, tenant }), `Created ${draft.name}`)) go('tenant', tenant); };
   return (
-    <Page title="Add an organization" crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: tenant, to: ['tenant', tenant] }, { label: 'New organization' }]}
-      description="Its own spaces, tokens and agents.">
-      <div className="split-form">
-        <Section split title="Organization" description="Who it is and where it sits.">
-          <FormGrid>
-            <TextInput label="Name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.currentTarget.value })} data-autofocus />
-            <TextInput label="Handle" description="Lower case letters, digits and hyphens" value={draft.org_id}
+    <Page title="Add an organization" crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: tenant, to: ['tenant', tenant] }, { label: 'Add an organization' }]}
+      description="Its own spaces, tokens and agents, on one plan." create saveLabel="Create organization" onSave={create}
+      onDiscard={() => go('tenant', tenant)} saving={saving} saveReady={HANDLE.test(draft.org_id) && !!draft.name.trim()}>
+      <Section title="Organization" description="Who it is and where it sits.">
+        <Rows>
+          <Row label="Name" htmlFor="o-name" required>
+            <TextInput id="o-name" aria-label="Name" value={draft.name} autoFocus onChange={(e) => setDraft({ ...draft, name: e.currentTarget.value })} />
+          </Row>
+          <Row label="Handle" description="Lowercase letters, digits and hyphens." htmlFor="o-handle" required>
+            <TextInput id="o-handle" aria-label="Handle" value={draft.org_id}
               error={draft.org_id && !HANDLE.test(draft.org_id) ? 'Not a valid handle' : undefined}
               onChange={(e) => setDraft({ ...draft, org_id: e.currentTarget.value })} />
-            <Select label="Inside" allowDeselect={false} value={draft.parent}
+          </Row>
+          <Row label="Inside" description="The organization it sits in.">
+            <Select aria-label="Inside" value={draft.parent}
               data={[...(orgs.some((o) => o.org_id === tenant) ? [] : [{ value: tenant, label: 'At the top' }]),
                 ...orgs.map((o) => ({ value: o.org_id, label: o.name }))]}
               onChange={(v) => setDraft({ ...draft, parent: v })} />
-          </FormGrid>
-        </Section>
-      </div>
-      <Group justify="flex-end" gap={8}>
-        <Button variant="default" onClick={() => go('tenant', tenant)}>Cancel</Button>
-        <Button loading={busy} disabled={!HANDLE.test(draft.org_id) || !draft.name.trim()} onClick={create}>Create organization</Button>
-      </Group>
+          </Row>
+        </Rows>
+      </Section>
     </Page>
   );
 }
 
-// This organization's own intelligence switches; a switch left on Plan follows the plan
-function Overrides({ org, onSaved }: { org: OrgDetail; onSaved: () => void }) {
-  const info = useApi<{ labels: Record<string, string> }>('/intelligence');
-  const own = org.features ?? {};
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  useEffect(() => {
-    setDraft({ intelligence: own.intelligence === undefined ? 'plan' : String(own.intelligence),
-      ...Object.fromEntries(Object.keys(info.data?.labels ?? {}).map((k) => [k, own.intelligence_features?.[k] === undefined ? 'plan' : String(own.intelligence_features[k])])) });
-  // own is read from org, which is the dependency
-  // oxlint-disable-next-line react/exhaustive-deps
-  }, [org, info.data]);
-  const save = async () => {
-    const pick = (v: string) => v === 'true';
-    const switches = Object.fromEntries(Object.entries(draft).filter(([k, v]) => k !== 'intelligence' && v !== 'plan').map(([k, v]) => [k, pick(v)]));
-    const body = { features: { reset: true, ...(draft.intelligence !== 'plan' ? { intelligence: pick(draft.intelligence) } : {}),
-      ...(Object.keys(switches).length ? { intelligence_features: switches } : {}) } };
-    if (await notify(api(`/orgs/${key(org)}`, 'PATCH', body), `Saved overrides for ${org.name}`)) onSaved();
-  };
-  const choice = (k: string, name: string) => (
-    <SegmentedControl key={k} size="xs" value={draft[k] ?? 'plan'} onChange={(v) => setDraft({ ...draft, [k]: v })} aria-label={name}
-      data={[{ value: 'plan', label: 'Plan' }, { value: 'true', label: 'On' }, { value: 'false', label: 'Off' }]} />
-  );
-  return (
-    <div style={{ display: 'grid', gap: 10 }}>
-      {[['intelligence', 'Intelligence'] as [string, string], ...Object.entries(info.data?.labels ?? {})].map(([k, name]) => (
-        <Group key={k} justify="space-between" wrap="nowrap"><Text size="sm">{name}</Text>{choice(k, name)}</Group>
-      ))}
-      <Group justify="flex-end" mt="sm"><ActionButton onClick={save}>Save overrides</ActionButton></Group>
-    </div>
-  );
-}
-
 const ORG_TABS = [
-  { id: 'usage', label: 'Usage' }, { id: 'plan', label: 'Plan and models' }, { id: 'billing', label: 'Billing' },
+  { id: 'usage', label: 'Usage' }, { id: 'plan', label: 'Plan and limits' }, { id: 'billing', label: 'Billing' },
   { id: 'access', label: 'Access' }, { id: 'features', label: 'Feature overrides' },
 ];
+const CHOICES = [{ value: 'plan', label: 'Plan' }, { value: 'true', label: 'On' }, { value: 'false', label: 'Off' }];
 
 function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail; catalog: Catalog; reload: () => void }) {
   const go = useGo();
+  const info = useApi<{ labels: Record<string, string> }>('/intelligence');
+  const labels = info.data?.labels ?? {};
+  const own = org.features ?? {};
+  const seedLimits = () => Object.fromEntries(catalog.limits.map((l) => [l, org.plan.limits[l] ?? ''])) as Record<string, number | ''>;
+  const seedSwitches = (): Record<string, string> => ({
+    intelligence: own.intelligence === undefined ? 'plan' : String(own.intelligence),
+    ...Object.fromEntries(Object.keys(labels).map((k) => [k, own.intelligence_features?.[k] === undefined ? 'plan' : String(own.intelligence_features[k])])),
+  });
   const [plan, setPlan] = useState(org.plan_id);
-  const [limits, setLimits] = useState<Record<string, number | ''>>({});
+  const [limits, setLimits] = useState(seedLimits);
+  const [switches, setSwitches] = useState<Record<string, string>>(seedSwitches);
   const [subject, setSubject] = useState('first-admin');
   const [role, setRole] = useState('admin');
   const [token, setToken] = useState('');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [saving, save] = useSaving();
   const [tab, setTab] = useTab(ORG_TABS);
-  useEffect(() => {
-    setPlan(org.plan_id);
-    setLimits(Object.fromEntries(catalog.limits.map((l) => [l, org.plan.limits[l] ?? ''])));
-  }, [org, catalog]);
+  // The drafts follow the organization and the switch labels as they arrive
+  // oxlint-disable-next-line react/exhaustive-deps
+  useEffect(() => { setPlan(org.plan_id); setLimits(seedLimits()); }, [org, catalog]);
+  // oxlint-disable-next-line react/exhaustive-deps
+  useEffect(() => setSwitches(seedSwitches()), [org, info.data]);
   const g = org.live.gauges ?? {};
   const bill = { status: 'none', renews_at: null as string | null, cancel_at: null as string | null, ...(org.billing ?? {}) };
+  const planDirty = plan !== org.plan_id || JSON.stringify(limits) !== JSON.stringify(seedLimits());
+  const featuresDirty = JSON.stringify(switches) !== JSON.stringify(seedSwitches());
   const savePlan = async () => {
     const body = { plan_id: plan, limits: Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== '').map(([k, v]) => [k, Number(v)])) };
-    if (await notify(api(`/orgs/${key(org)}`, 'PATCH', body), `Saved ${org.name}`)) reload();
+    if (await save(() => api(`/orgs/${key(org)}`, 'PATCH', body), `Saved ${org.name}`)) reload();
+  };
+  const saveFeatures = async () => {
+    const pick = (v: string) => v === 'true';
+    const chosen = Object.fromEntries(Object.entries(switches).filter(([k, v]) => k !== 'intelligence' && v !== 'plan').map(([k, v]) => [k, pick(v)]));
+    const body = { features: { reset: true, ...(switches.intelligence !== 'plan' ? { intelligence: pick(switches.intelligence) } : {}),
+      ...(Object.keys(chosen).length ? { intelligence_features: chosen } : {}) } };
+    if (await save(() => api(`/orgs/${key(org)}`, 'PATCH', body), `Saved overrides for ${org.name}`)) reload();
   };
   const mint = async () => {
     const out = await notify(api<{ token: string }>(`/orgs/${key(org)}/tokens`, 'POST', { subject, role }), 'Token minted');
@@ -123,97 +109,103 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
     },
   });
   const crumbs = [
-    { label: 'Tenants', to: ['tenants'] as [string] }, { label: tenant, to: ['tenant', tenant] as [string, string] },
-    { label: org.name },
+    { label: 'Tenants', to: ['tenants'] as [string] }, { label: tenant, to: ['tenant', tenant] as [string, string] }, { label: org.name },
   ];
   const plans = Object.entries(catalog.plans).map(([value, p]) => ({ value, label: p.name }));
+  const edit = tab === 'plan'
+    ? { onSave: savePlan, dirty: planDirty, onDiscard: () => { setPlan(org.plan_id); setLimits(seedLimits()); } }
+    : tab === 'features' ? { onSave: saveFeatures, dirty: featuresDirty, onDiscard: () => setSwitches(seedSwitches()) } : {};
+  const gauge = (k: string, cap?: number) => <Amount used={g[k]} cap={cap} />;
   return (
-    <Page title={org.name} crumbs={crumbs} description={`${org.org_id} on ${org.gateway}.`}
-      actions={(
+    <Page title={org.name} crumbs={crumbs} description="Its plan, usage, billing, access and features." saving={saving} {...edit}
+      actions={!edit.onSave && (
         <>
-          <ActionButton variant="default" onClick={flip}
-            leftSection={org.status === 'active' ? <Lock size={14} /> : <Play size={14} />}>
+          <ActionButton variant="default" onClick={flip} leftSection={org.status === 'active' ? <Lock size={16} /> : <Play size={16} />}>
             {org.status === 'active' ? 'Suspend' : 'Reactivate'}
           </ActionButton>
-          <Button variant="default" color="red" leftSection={<Trash size={14} />} onClick={remove}>Delete</Button>
+          <Button variant="default" color="red" leftSection={<Trash size={16} />} onClick={remove}>Delete</Button>
         </>
       )}
       lead={(
-        <Summary perRow={4} items={[
-          { label: 'Plan', info: 'The plan this organization uses.', value: org.plan_name },
-          { label: 'Status', info: 'A suspended organization refuses every call.', value: statusOf(org.status) },
-          { label: 'Subscription', info: 'Its subscription state, set by Stripe.',
-            value: bill.status === 'none' ? 'None' : billingStatus(bill.status) },
-          { label: 'Sync', info: 'Whether the last push to the gateway worked.',
-            value: (
-              <StatusBadge tone={org.synced ? 'success' : 'danger'}>{org.synced ? 'Synced' : 'Not synced'}</StatusBadge>) },
-        ]} />
+        <Section title="Details">
+          <Facts cols items={[
+            ['Handle', <span key="h" className="mono">{org.org_id}</span>],
+            ['Gateway', org.gateway],
+            ['Plan', org.plan_name],
+            ['Status', statusOf(org.status)],
+            ['Subscription', bill.status === 'none' ? 'None' : billingStatus(bill.status)],
+            ['Sync', <StatusBadge key="s" tone={org.synced ? 'success' : 'danger'}>{org.synced ? 'Synced' : 'Not synced'}</StatusBadge>],
+          ]} />
+        </Section>
       )}
       tabs={<PageTabs id="organization" tabs={ORG_TABS} value={tab} onChange={setTab} />}>
       <TabPanel id="organization" value={tab}>
         {tab === 'usage' && (
-          <Section title="Usage" description="What it holds now, against its plan.">
-            {org.live.error && <Text size="sm" c="dimmed" mb="md">The gateway did not answer: {org.live.error}</Text>}
-            <StatGrid>
-              {[['spaces', 'Spaces'], ['documents', 'Documents'], ['tokens', 'Tokens']].map(([k, name]) => (
-                <Stat key={k} label={name} used={g[k]} cap={org.plan.limits[k]} />
-              ))}
-              <Stat label="Searches today" used={org.live.today?.searches} cap={org.plan.limits.searches_per_day} />
-              <Stat label="Skills" used={g.skills} cap={org.plan.limits.skills} />
-              <Stat label="Skill storage" used={g.skill_bytes === undefined ? undefined : Math.round(g.skill_bytes / 1e6)}
-                cap={org.plan.limits.skill_bytes ? Math.round(org.plan.limits.skill_bytes / 1e6) : org.plan.limits.skill_bytes}
-                hint="MB" />
-            </StatGrid>
+          <Section title="Usage" description={org.live.error ? `The gateway did not answer: ${org.live.error}` : 'What it holds now, against its plan.'}>
+            <Facts items={[
+              ['Spaces', gauge('spaces', org.plan.limits.spaces)],
+              ['Documents', gauge('documents', org.plan.limits.documents)],
+              ['Tokens', gauge('tokens', org.plan.limits.tokens)],
+              ['Searches today', <Amount key="q" used={org.live.today?.searches} cap={org.plan.limits.searches_per_day} />],
+              ['Skills', gauge('skills', org.plan.limits.skills)],
+              ['Skill storage in MB', <Amount key="b" used={g.skill_bytes === undefined ? undefined : Math.round(g.skill_bytes / 1e6)}
+                cap={org.plan.limits.skill_bytes ? Math.round(org.plan.limits.skill_bytes / 1e6) : org.plan.limits.skill_bytes} />],
+            ]} />
           </Section>
         )}
         {tab === 'plan' && (
-          <div className="split-form">
-            <Section split title="Plan and limits" description="Limits set here override the plan.">
-              <FormGrid>
-                <Select label="Plan" data={plans} value={plan} allowDeselect={false}
-                  onChange={(v) => v && setPlan(v)} />
-              </FormGrid>
-              <div className="limit-grid" style={{ marginTop: 16 }}>
+          <>
+            <Section title="Plan and limits" description="Limits set here override the plan.">
+              <Rows>
+                <Row label="Plan" description="Its price and default limits.">
+                  <Select aria-label="Plan" data={plans} value={plan} onChange={(v) => v && setPlan(v)} />
+                </Row>
                 {catalog.limits.map((l) => (
-                  <NumberInput key={l} label={label(l)} min={0} value={limits[l] ?? ''}
-                    onChange={(v) => setLimits({ ...limits, [l]: v === '' ? '' : Number(v) })} />
+                  <Row key={l} label={label(l)} description="Empty follows the plan." htmlFor={`limit-${l}`}>
+                    <NumberInput id={`limit-${l}`} aria-label={label(l)} min={0} value={limits[l] ?? ''}
+                      onChange={(v) => setLimits({ ...limits, [l]: v === '' ? '' : Number(v) })} />
+                  </Row>
                 ))}
-              </div>
-              <Group justify="flex-end" mt="md"><ActionButton onClick={savePlan}>Save</ActionButton></Group>
+              </Rows>
             </Section>
-            <Section split title="Models" description="What it embeds and reranks with.">
+            <Section title="Models" description="What it embeds and reranks with.">
               <Facts items={[['Embedder', <span key="e" className="mono">{org.plan.models.embedder}</span>],
                 ['Reranker', <span key="r" className="mono">{org.plan.models.reranker}</span>]]} />
             </Section>
-          </div>
+          </>
         )}
         {tab === 'billing' && (
           <Section title="Billing" description="Its subscription, as Stripe last said.">
             <Facts items={[
               ['Status', bill.status === 'none' ? 'No subscription' : billingStatus(bill.status)],
-              ['Renews', <Stamp iso={bill.renews_at} />],
-              ['Ends', <Stamp iso={bill.cancel_at} />],
+              ['Renews', <Stamp key="r" iso={bill.renews_at} />],
+              ['Ends', <Stamp key="e" iso={bill.cancel_at} />],
             ]} />
           </Section>
         )}
         {tab === 'access' && (
-          <Section title="Access" description="A token for an administrator. Shown once.">
-            <FormGrid>
-              <TextInput label="Subject" value={subject} onChange={(e) => setSubject(e.currentTarget.value)} />
-              <Select label="Role" data={['admin', 'developer', 'member']} value={role} allowDeselect={false}
-                onChange={(v) => v && setRole(v)} />
-            </FormGrid>
-            {token && <div style={{ marginTop: 16 }}><CodeBlock code={token} /></div>}
-            <Group justify="flex-end" mt="md">
-              <ActionButton disabled={!/^[A-Za-z0-9._@-]{1,128}$/.test(subject)} onClick={mint}>
-                Mint a token
-              </ActionButton>
-            </Group>
+          <Section title="Access" description="A token for an administrator. Shown once."
+            actions={<ActionButton disabled={!/^[A-Za-z0-9._@-]{1,128}$/.test(subject)} onClick={mint}>Mint a token</ActionButton>}>
+            <Rows>
+              <Row label="Subject" description="Who the token signs in as." htmlFor="t-subject">
+                <TextInput id="t-subject" aria-label="Subject" value={subject} onChange={(e) => setSubject(e.currentTarget.value)} />
+              </Row>
+              <Row label="Role" description="What the token may do.">
+                <Select aria-label="Role" data={['admin', 'developer', 'member']} value={role} onChange={(v) => v && setRole(v)} />
+              </Row>
+            </Rows>
+            {token && <CodeBlock code={token} />}
           </Section>
         )}
         {tab === 'features' && (
           <Section title="Feature overrides" description="Switches set here win over its plan.">
-            <Overrides org={org} onSaved={reload} />
+            <Rows>
+              {[['intelligence', 'Intelligence'] as [string, string], ...Object.entries(labels)].map(([k, name]) => (
+                <Row key={k} label={name} description={k === 'intelligence' ? 'The whole intelligence layer.' : 'Plan follows the plan.'}>
+                  <SegmentedControl value={switches[k] ?? 'plan'} onChange={(v) => setSwitches({ ...switches, [k]: v })} aria-label={name} data={CHOICES} fullWidth />
+                </Row>
+              ))}
+            </Rows>
           </Section>
         )}
       </TabPanel>

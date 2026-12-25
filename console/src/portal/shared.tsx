@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Button, Group, Text } from '@mantine/core';
+import { Alert, Badge, Button, Group, Text } from '../ui/kit';
 import { createContext, useContext } from 'react';
 import { api } from '../api';
 import { ExternalLink } from '../icons';
@@ -52,7 +52,7 @@ function usageLine(org: OrgCard) {
   return [pair('spaces', 'spaces'), pair('documents', 'docs'), pair('searches_today', 'searches today')].filter(Boolean).join(', ') || '—';
 }
 
-export function consoleLink(account: Account, org?: string) {
+function consoleLink(account: Account, org?: string) {
   return `${account.console_url}/${org ? `?org=${encodeURIComponent(org)}` : ''}`;
 }
 
@@ -101,7 +101,7 @@ export function InvoiceTable({ invoices }: { invoices: Invoice[] }) {
       const [tone, label] = INVOICE[i.status] ?? ['warning', human(i.status)];
       return <StatusBadge tone={tone}>{label}</StatusBadge>;
     } },
-    { key: 'open', title: '', align: 'right', render: (i) => i.url && (
+    { key: 'open', title: <span className="sr-only">Invoice</span>, align: 'right', render: (i) => i.url && (
       <Button size="xs" variant="subtle" component="a" href={i.url} target="_blank" rel="noreferrer" rightSection={<ExternalLink size={12} />}>Open</Button>
     ) },
   ];

@@ -1,12 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Group, Text } from '@mantine/core';
+import { Button, Group, Text } from '../../ui/kit';
 import { useEffect, useState } from 'react';
 import { api, useApi } from '../../api';
 import {
-  ActionButton, type Column, DataTable, EmptyBlock, ErrorBlock, Page, Section, Summary, notify, toast, useGo,
+  ActionButton, type Column, DataTable, EmptyBlock, ErrorBlock, Facts, Page, Section, notify, toast, useGo,
 } from '../../ui';
 import { Loading, PageLoading } from '../../ui/Loading';
-import { Stat, StatGrid } from '../../ui/Stat';
+import { Amount } from '../../ui/Stat';
 import { PageTabs, TabPanel, useTab } from '../../ui/Tabs';
 import {
   BillingStatus, InvoiceTable, OpenConsole, Relation, date, openBilling, price, useAccount,
@@ -34,11 +34,7 @@ function Returning({ id, session, onDone }: { id: string; session: string; onDon
 function Gauges({ org }: { org: OrgDetail }) {
   const limit = (key: string) => org.limits.find((l) => l.key === key)?.value;
   const used = (key: string) => org.usage.gauges[key] ?? org.usage.today[key];
-  return (
-    <StatGrid>
-      {GAUGES.map(([key, label, cap]) => <Stat key={key} label={label} used={used(key)} cap={limit(cap)} />)}
-    </StatGrid>
-  );
+  return <Facts items={GAUGES.map(([key, label, cap]) => [label, <Amount key={key} used={used(key)} cap={limit(cap)} />])} />;
 }
 
 export default function Organization({ id }: { id?: string }) {
@@ -48,7 +44,7 @@ export default function Organization({ id }: { id?: string }) {
   const { data, error, refresh } = useApi<OrgDetail>(session ? null : `/account/orgs/${encodeURIComponent(id ?? '')}`);
   const owner = data?.relation === 'owner';
   const tabs = [
-    { id: 'overview', label: 'Overview' }, { id: 'usage', label: 'Usage' }, { id: 'members', label: 'Members' },
+    { id: 'plan', label: 'Plan' }, { id: 'usage', label: 'Usage' }, { id: 'members', label: 'Members' },
     { id: 'billing', label: 'Billing' }];
   const [tab, setTab] = useTab(tabs);
   if (session && id) {
@@ -70,21 +66,23 @@ export default function Organization({ id }: { id?: string }) {
     { key: 'joined', title: 'Joined', render: (m) => date(m.joined_at) },
   ];
   return (
-    <Page title={data.name} description={<>{data.org_id} <Relation org={data} /></>}
+    <Page title={data.name} description="Its plan, usage, members and invoices."
       crumbs={[{ label: 'Organizations', to: ['organizations'] }, { label: data.name }]}
       actions={<><Button variant="default" onClick={refresh}>Refresh</Button><OpenConsole org={data.org_id} /></>}
       lead={(
-        <Summary items={[
-          { label: 'Plan', info: 'The plan this organization is on.', value: data.plan.name },
-          { label: 'Renews', info: 'When the next payment is due.',
-            value: data.billing.cancel_at ? `Ends ${date(data.billing.cancel_at)}` : date(data.billing.renews_at) },
-          { label: 'Status', info: 'Whether payments are up to date.', value: <BillingStatus org={data} /> },
-          { label: 'Members', info: 'People in this organization.', value: data.members.length || 1 },
-        ]} />
+        <Section title="Details">
+          <Facts cols items={[
+            ['Handle', <Group key="h" gap={8} component="span"><span className="mono">{data.org_id}</span><Relation org={data} /></Group>],
+            ['Plan', data.plan.name],
+            ['Status', <BillingStatus key="s" org={data} />],
+            [data.billing.cancel_at ? 'Ends' : 'Renews', date(data.billing.cancel_at ?? data.billing.renews_at)],
+            ['Members', data.members.length || 1],
+          ]} />
+        </Section>
       )}
       tabs={<PageTabs id="org" tabs={tabs} value={tab} onChange={setTab} />}>
       <TabPanel id="org" value={tab}>
-        {tab === 'overview' && (
+        {tab === 'plan' && (
           <Section title="Plan"
             description={owner ? `${data.plan.name}, ${price(data.plan.price, data.plan.currency)}` : data.plan.name}
             actions={owner && account.billing.enabled && (
@@ -97,7 +95,7 @@ export default function Organization({ id }: { id?: string }) {
           </Section>
         )}
         {tab === 'usage' && (
-          <Section title="Usage" description="What you use, against plan limits."><Gauges org={data} /></Section>
+          <Section title="Usage" description="What you use, against your plan limits."><Gauges org={data} /></Section>
         )}
         {tab === 'members' && (
           <Section title="Members" description="Add or remove people in the console."
@@ -126,7 +124,7 @@ export default function Organization({ id }: { id?: string }) {
               </ActionButton>
             )}>
             {data.invoices.length === 0
-              ? <EmptyBlock art="documents" title="No invoices yet" description="Invoices appear after a payment."
+              ? <EmptyBlock art="invoices" title="No invoices yet" description="Invoices appear after a payment."
                 action={<Button onClick={() => go('plans', `?org=${data.key}`)}>See plans</Button>} />
               : <InvoiceTable invoices={data.invoices} />}
           </Section>

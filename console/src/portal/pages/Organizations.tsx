@@ -13,7 +13,7 @@ export default function Organizations() {
   }), []);
   const listing = useListing(account.orgs, options);
   return (
-    <Page title="Organizations" description="Organizations you own or belong to." actions={<OpenConsole />}>
+    <Page title="Organizations" description="Every organization you own or belong to." actions={<OpenConsole />}>
       <ListShell state={{ loading: false, count: account.orgs.length, filtered: listing.filtered.length }} search={listing.search}
         onSearch={listing.setSearch} placeholder="Search organizations"
         empty={{ art: 'orgs', title: 'No organizations yet', description: 'Create one in the console.', action: <OpenConsole variant="filled" /> }}>

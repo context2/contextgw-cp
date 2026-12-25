@@ -11,7 +11,7 @@
 ```bash
 docker run -d --name contextgw-cp -p 8200:8200 \
   -e CP_DSN='postgresql://contextgw_cp:***@pg.example.com:5432/contextgw_cp' \
-  -e CP_OIDC_ISSUER=https://thunderid.example.com \
+  -e CP_OIDC_ISSUER=https://idp.example.com \
   -e CP_OIDC_CLIENT_ID=control -e CP_OIDC_CLIENT_SECRET=*** \
   -e CP_SESSION_SECRET=$(openssl rand -hex 32) \
   -e CP_BASE_URL=https://control.example.com \
@@ -46,7 +46,7 @@ In a cluster it is one service of the [SaaS chart](https://github.com/context2/c
 
   The ids stay as they are; a state saved before keeps any name an operator chose.
 - **Plugins.** Each gateway's own module list, installed, updated and removed from here only; a gateway that runs module jobs installs in the background.
-- **Accounts and agents.** The people and agents in ThunderID, tied to the tenant they own or the organization whose handle is their unit.
+- **Accounts and agents.** The people and agents in the identity provider, tied to the tenant they own or the organization whose handle is their unit.
 - **Usage and billing.** A poller keeps each gateway's daily counts, and a tenant's page shows its invoice; with Stripe set, invoices are made once per tenant and month.
 - **Sign-up.** An optional page that makes a tenant, its organization on the Basic plan, and its first token.
 - **Mail.** Invoices, plan and usage notices, suspensions, token notices and welcome mail go out over Resend, in 15 plain templates with a plain-text twin. The Mail page previews each one and sends a test.
@@ -70,7 +70,7 @@ In a cluster it is one service of the [SaaS chart](https://github.com/context2/c
 | `CP_SIGNUP_PLAN` | The plan a tenant made on `/signup` starts on (default `free`, the Basic plan) |
 | `CP_ADOPT_PLAN` | The plan a tenant that signed in to a gateway gets when the control plane adopts it (default `free`, the Basic plan) |
 | `CP_STRIPE_KEY` | A Stripe secret key; turns invoice creation on |
-| `CP_IDP_URL`, `CP_IDP_CLIENT_ID`, `CP_IDP_CLIENT_SECRET` | ThunderID, for the accounts and agents: a client with the `system` scope |
+| `CP_IDP_URL`, `CP_IDP_CLIENT_ID`, `CP_IDP_CLIENT_SECRET` | The identity provider, for the accounts and agents: a client with the `system` scope |
 | `CP_RESEND_API_KEY` | A Resend API key. Mail is off until it is set |
 | `CP_SMTP_HOST`, `CP_SMTP_PORT`, `CP_SMTP_SECURITY` | `smtp-pulse.com`, `587` and `starttls`; use `465` and `ssl`, or `2525`, if your network needs it |
 | `CP_MAIL_FROM`, `CP_MAIL_REPLY_TO` | The sender, an address on a domain verified in Resend, and where replies go |

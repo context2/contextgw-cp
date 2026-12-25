@@ -30,8 +30,11 @@ def test_the_built_console_is_named_context_gateway_control():
 
 def test_the_landing_pages_logo_and_readme_say_the_same_name():
     ui = (ROOT / "console/src/ui.tsx").read_text()
-    assert "PRODUCT = 'Context Gateway Control'" in ui
-    assert "Context Gateway Control</span>" in (ROOT / "console/src/ui/Logo.tsx").read_text()
+    assert "PRODUCT = 'Context Gateway Control'" in ui  # the tab title of the landing pages
+    # the header brand is the product name, as in the gateway console, and is not a link
+    assert "Context Gateway</span>" in (ROOT / "console/src/ui/Logo.tsx").read_text()
+    shell = (ROOT / "console/src/ui/Shell.tsx").read_text()
+    assert ">Context Gateway</Header.BrandTitle>" in shell and "cursor: 'default'" in shell
     assert "Context Gateway Control" in (ROOT / "README.md").read_text().splitlines()[3]
 
 

@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Card, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Card, Stack, Text, TextInput } from '../ui/kit';
 import { useState } from 'react';
 import { CodeBlock } from '../ui';
 import { Logo } from '../ui/Logo';
@@ -26,22 +26,22 @@ export default function Signup() {
     }
   };
   return (
-    <div className="signup">
+    <main className="signup">
       <div className="card-box">
         <div style={{ marginBottom: 20 }}><Logo size={28} /></div>
-        <Card>
+        <Card padding="xl">
           {done ? (
             <Stack gap="sm">
-              <Text fw={500}>Your account is ready</Text>
+              <Text component="h1" size="lg" fw={600}>Your account is ready</Text>
               <Text size="sm" c="dimmed">Use this token with the gateway at {done.gateway}. It is shown once.</Text>
               <CodeBlock code={done.token} />
             </Stack>
           ) : (
             <Stack gap="md">
-              <div><Text fw={500}>Create your account</Text><Text size="sm" c="dimmed">You get an organization and a first admin token.</Text></div>
-              <TextInput label="Organization handle" description="Lower case letters, digits and hyphens" value={form.tenant_id}
+              <div><Text component="h1" size="lg" fw={600}>Create your account</Text><Text size="sm" c="dimmed">You get an organization and a first admin token.</Text></div>
+              <TextInput label="Organization handle" description="Lowercase letters, digits and hyphens." value={form.tenant_id}
                 error={form.tenant_id && !HANDLE.test(form.tenant_id) ? 'Not a valid handle' : undefined}
-                onChange={(e) => setForm({ ...form, tenant_id: e.currentTarget.value })} data-autofocus />
+                onChange={(e) => setForm({ ...form, tenant_id: e.currentTarget.value })} autoFocus />
               <TextInput label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.currentTarget.value })} />
               <TextInput label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.currentTarget.value })} />
               <Button loading={busy} disabled={!valid} onClick={submit}>Create account</Button>
@@ -49,6 +49,6 @@ export default function Signup() {
           )}
         </Card>
       </div>
-    </div>
+    </main>
   );
 }

@@ -39,7 +39,7 @@ from cp.catalog import (
 from cp.core import Core
 from cp.directory import mount as mount_directory
 from cp.gateway import Gateway, GatewayError
-from cp.idp import IdpError, ThunderID
+from cp.idp import IdentityProvider, IdpError
 from cp.intelligence import mount as mount_intelligence
 from cp.mail_routes import mount as mount_mail
 from cp.mailer import EMAIL, Mailer, MailSettings
@@ -70,15 +70,15 @@ class Settings:
     secret_key: str | None = None  # a Fernet key that encrypts gateway secrets at rest
     gateway_client: httpx.Client | None = None  # tests pass a client that talks to a fake gateway
     stripe_client: httpx.Client | None = None
-    idp_url: str | None = None  # ThunderID, where the accounts live
+    idp_url: str | None = None  # the identity provider, where the accounts live
     idp_client_id: str | None = None
     idp_client_secret: str | None = None
-    idp_resource: str | None = None  # the resource server the management token is for (ThunderID asks for one)
+    idp_resource: str | None = None  # the resource server the management token is for (the provider asks for one)
     idp_client: httpx.Client | None = None
-    idp_agent_sync: bool = True  # make a ThunderID agent for each agent a gateway issued tokens to
+    idp_agent_sync: bool = True  # make an identity provider agent for each agent a gateway issued tokens to
     idp_agent_type: str = "default"  # the agent type those agents get
-    idp_agent_ou: str | None = None  # their organization unit; unset is ThunderID's system unit
-    idp_agent_project: str | None = None  # their project, where ThunderID requires one
+    idp_agent_ou: str | None = None  # their organization unit; unset is the identity provider's system unit
+    idp_agent_project: str | None = None  # their project, where the identity provider requires one
     gateway_seed: dict | None = None  # a gateway to register at start: id, name, url, secret, region
     adopt_plan: str = DEFAULT_PLAN  # the plan a tenant that signed up on a gateway gets when it is adopted
     signup_plan: str = DEFAULT_PLAN  # the plan a tenant made on /signup gets
@@ -727,7 +727,7 @@ def build_app(
         }
 
     idp = (
-        ThunderID(
+        IdentityProvider(
             settings.idp_url,
             settings.idp_client_id or "",
             settings.idp_client_secret or "",

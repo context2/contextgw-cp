@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import type { ReactNode } from 'react';
+// Figures as plain text: shortened the one way, a count against its limit inline; never a bar.
 
 // 950, 1.2k, 3.4M, 5.6B: one way to shorten a big figure everywhere
 export function compact(n: number): string {
@@ -20,7 +20,7 @@ function fill(used: number | null | undefined, cap: number | null | undefined) {
 }
 
 // A figure shortened the one way, its exact value in the title
-export function Count({ n }: { n: number | null | undefined }) {
+function Count({ n }: { n: number | null | undefined }) {
   if (n === null || n === undefined) return <>—</>;
   return <span title={n.toLocaleString()}>{compact(n)}</span>;
 }
@@ -38,22 +38,3 @@ export function Amount({ used, cap, unlimited = 'Unlimited' }: {
     </span>
   );
 }
-
-// One figure with its label above, for a StatGrid
-export function Stat({ label, used, cap, value, hint }: {
-  label: string; used?: number | null; cap?: number | null; value?: ReactNode; hint?: ReactNode;
-}) {
-  return (
-    <div className="stat">
-      <span className="stat-label">{label}</span>
-      <span className="stat-value">{value ?? <Amount used={used} cap={cap} />}</span>
-      {hint && <span className="stat-hint">{hint}</span>}
-    </div>
-  );
-}
-
-// Stats in a grid of two to four equal columns, hairlines between them
-export function StatGrid({ children }: { children: ReactNode }) {
-  return <div className="stat-grid">{children}</div>;
-}
-

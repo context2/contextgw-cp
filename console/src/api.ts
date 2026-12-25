@@ -12,6 +12,8 @@ const failed = (status: number) => FALLBACK[status]
   ?? (status >= 500 ? 'The service is busy. Try again shortly.' : 'That did not work. Try again.');
 
 export async function api<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  // A demo build answers from fixtures; the branch and the fixtures are left out of every other build
+  if (import.meta.env.VITE_DEMO) return (await import('./demo')).demoApi(path, method, body) as Promise<T>;
   let reply: Response;
   try {
     reply = await fetch(`/api${path}`, {
@@ -77,7 +79,7 @@ export const session = {
   claims: () => ({ name: me.name || me.email, email: me.email, sub: me.sub, role: me.role, act: undefined as { sub: string } | undefined }),
   admin: () => me.role === 'admin',
   stripe: () => me.stripe,
-  signOut: () => window.location.assign('/auth/logout'),
+  signOut: () => { if (!import.meta.env.VITE_DEMO) window.location.assign('/auth/logout'); },
 };
 
 export interface Gateway {

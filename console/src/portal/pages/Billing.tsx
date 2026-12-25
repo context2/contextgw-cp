@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Select, Text } from '@mantine/core';
+import { Button, Select, Text } from '../../ui/kit';
 import { useState } from 'react';
 import { useApi } from '../../api';
 import { ActionButton, EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../../ui';
@@ -30,8 +30,8 @@ export default function Billing() {
   if (!owned.length) {
     const owner = account.orgs.find((o) => o.billing.owner_name)?.billing.owner_name;
     return (
-      <Page title="Billing" description="Your card, invoices and cancellations.">
-        <Text size="sm" c="dimmed">Only the owner manages billing.{owner ? ` Ask ${owner}.` : ''}</Text>
+      <Page title="Billing" description="Your card, invoices and cancellations in one place.">
+        <Section title="Billing"><Text size="sm" c="dimmed">Only the owner manages billing.{owner ? ` Ask ${owner}.` : ''}</Text></Section>
       </Page>
     );
   }
@@ -41,13 +41,18 @@ export default function Billing() {
     </ActionButton>
   );
   return (
-    <Page title="Billing" description="Your card, invoices and cancellations." actions={manage}>
+    <Page title="Billing" description="Your card, invoices and cancellations in one place."
+      actions={(
+        <>
+          {owned.length > 1 && <Select aria-label="Organization" value={key} w={240} maw="100%"
+            data={owned.map((o) => ({ value: o.key, label: o.name }))} onChange={pick} />}
+          {manage}
+        </>
+      )}>
       <TestBanner />
-      <Select label="Organization" description="Pick the organization to bill." allowDeselect={false} value={key}
-        data={owned.map((o) => ({ value: o.key, label: o.name }))} onChange={pick} maw={360} />
-      <Section title="Invoices">
+      <Section title="Invoices" description={owned.length === 1 ? owned[0].name : owned.find((o) => o.key === key)?.name}>
         {error ? <ErrorBlock error={error} /> : !data ? <TableLoading /> : data.invoices.length === 0
-          ? <EmptyBlock art="documents" title="No invoices yet" description="Invoices appear after a payment."
+          ? <EmptyBlock art="invoices" title="No invoices yet" description="Invoices appear after a payment."
             action={<Button onClick={() => go('plans')}>See plans</Button>} />
           : <InvoiceTable invoices={data.invoices} />}
       </Section>

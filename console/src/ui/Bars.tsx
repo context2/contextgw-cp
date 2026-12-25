@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Stacked bars, one per day, one colour per series, with a legend under them.
-import { Group, Text, Tooltip } from '@mantine/core';
+import { Group, Text, Tooltip } from './kit';
 
 const SERIES = ['#3b6cf6', '#14b8a6', '#f59e0b', '#a855f7', '#ef4444', '#94a3b8'];
 
@@ -13,12 +13,12 @@ export function StackedBars({ stacks, series, height = 160, unit = '' }: {
   const color = (name: string) => SERIES[series.indexOf(name) % SERIES.length];
   return (
     <div>
-      <div className="bars" style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height }} role="img" aria-label={`Stacked bars of ${series.join(', ')}`}>
+      <div className="bars" style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height }} role="group" aria-label={`Stacked bars of ${series.join(', ')}`}>
         {stacks.map((s) => {
           const total = Object.values(s.parts).reduce((a, b) => a + b, 0);
           return (
             <Tooltip key={s.label} label={`${s.label}: ${total.toLocaleString()}${unit}`}>
-              <div style={{ flex: 1, minWidth: 4, display: 'flex', flexDirection: 'column-reverse', height: `${(total * 100) / top}%` }}>
+              <div role="img" style={{ flex: 1, minWidth: 4, display: 'flex', flexDirection: 'column-reverse', height: `${(total * 100) / top}%` }}>
                 {series.filter((n) => s.parts[n]).map((n) => (
                   <div key={n} style={{ background: color(n), height: `${(s.parts[n] * 100) / (total || 1)}%`, borderRadius: 2 }} />
                 ))}

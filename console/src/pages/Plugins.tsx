@@ -1,11 +1,10 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Group, Loader, Select } from '@mantine/core';
+import { Alert, Button, Group, Loader, Select, Text } from '../ui/kit';
 import { useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { Download, RefreshCw, Trash } from '../icons';
-import { Confirm, type ConfirmState, EmptyBlock, ErrorBlock, ListShell, Page, Summary, useGo, useListing } from '../ui';
+import { type Column, Confirm, type ConfirmState, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Summary, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
-import { MarketRow } from '../ui/MarketRow';
 import { PluginIcon } from '../ui/PluginIcon';
 import { StatusBadge } from '../ui/status';
 import { notice, updateToast } from '../ui/notices';
@@ -67,7 +66,7 @@ function follow(gateway: string, job: Job, title: string, onEnd: () => void) {
 }
 
 function State({ m, job }: { m: Extra; job?: Job }) {
-  if (job) return <StatusBadge tone="neutral"><Group gap={6} component="span" wrap="nowrap"><Loader size={10} />{DOING[job.action]}…</Group></StatusBadge>;
+  if (job) return <Group gap={8} component="span" wrap="nowrap"><Loader size="xs" /><StatusBadge tone="neutral">{DOING[job.action]}</StatusBadge></Group>;
   if (m.blocked) return <StatusBadge tone="warning">Blocked</StatusBadge>;
   if (!m.installed) return <StatusBadge tone="neutral">Not installed</StatusBadge>;
   if (outdated(m)) return <StatusBadge tone="warning">Update to {m.latest}</StatusBadge>;
@@ -123,45 +122,52 @@ function Modules({ gateway }: { gateway: string }) {
   });
   const actions = (m: Extra) => {
     if (jobs[m.name]) {
-      return <Button variant="default" disabled leftSection={<Loader size={12} />}>{DOING[jobs[m.name].action]}</Button>;
+      return <Button variant="default" disabled leftSection={<Loader size="xs" />}>{DOING[jobs[m.name].action]}</Button>;
     }
     if (!m.installed) {
-      return <Button variant="default" leftSection={<Download size={13} />} loading={busy === m.name} disabled={!d?.install_enabled || !!m.blocked}
+      return <Button variant="default" leftSection={<Download size={16} />} loading={busy === m.name} disabled={!d?.install_enabled || !!m.blocked}
         onClick={() => change(m, 'install')}>Install</Button>;
     }
     if (outdated(m)) {
-      return <Button variant="default" leftSection={<RefreshCw size={13} />} loading={busy === m.name} onClick={() => change(m, 'update')}>Update</Button>;
+      return <Button variant="default" leftSection={<RefreshCw size={16} />} loading={busy === m.name} onClick={() => change(m, 'update')}>Update</Button>;
     }
-    return m.active ? null : <Button variant="default" leftSection={<Trash size={13} />} loading={busy === m.name} onClick={() => remove(m)}>Remove</Button>;
+    return m.active ? null : <Button variant="default" leftSection={<Trash size={16} />} loading={busy === m.name} onClick={() => remove(m)}>Remove</Button>;
   };
 
+  const columns: Column<Extra>[] = [
+    { key: 'name', title: 'Module', sortable: true, render: (m) => (
+      <Group gap={12} wrap="nowrap" align="flex-start">
+        <PluginIcon name={m.name} kind="module" size={36} />
+        <div style={{ minWidth: 0 }}>
+          <Text size="sm" fw={500}>{m.title ?? m.name} <Text span size="xs" c="dimmed" className="mono">{m.name}</Text></Text>
+          <Text size="xs" c="dimmed" lineClamp={2}>{m.description}</Text>
+        </div>
+      </Group>) },
+    { key: 'state', title: 'Status', width: 220, render: (m) => <State m={m} job={jobs[m.name]} /> },
+    { key: 'actions', title: <span className="sr-only">Actions</span>, width: 140, align: 'right', render: (m) => actions(m) },
+  ];
   if (view.error) return <ErrorBlock error={view.error} />;
   if (!d) return <Loading />;
   if (d.error) {
     return (
-      <Alert color="yellow" variant="light" title="This gateway cannot manage modules yet">
+      <Alert color="yellow" title="This gateway cannot manage modules yet">
         {d.error}{Object.keys(d.wanted).length > 0 && ` Waiting for the gateway: ${Object.keys(d.wanted).join(', ')}.`}
       </Alert>
     );
   }
   return (
     <>
-      <Summary perRow={3} items={[
+      <Summary items={[
         { label: 'Installed', info: 'Modules installed on this gateway.', value: extras.filter((m) => m.installed).length },
         { label: 'In use', info: 'Installed modules that something on the gateway uses; these cannot be removed.', value: extras.filter((m) => m.active).length },
         { label: 'Updates', info: 'Installed modules with a newer version that fits this gateway.', value: extras.filter(outdated).length },
       ]} />
-      {d.install_enabled === false && <Alert color="gray" variant="light">Installing is turned off on this gateway, so modules can only be removed or updated.</Alert>}
+      {d.install_enabled === false && <Alert color="gray">Installing is turned off on this gateway, so modules can only be removed or updated.</Alert>}
       <ListShell state={{ loading: false, count: extras.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
-        placeholder="Search modules" empty={{ art: 'marketplace', title: 'No modules yet', description: 'The gateway reports no modules.',
-          action: <Button variant="default" leftSection={<RefreshCw size={14} />} onClick={view.reload}>Refresh</Button> }}
-        toolbar={<Select aria-label="Show" w={190} value={filter} data={FILTERS} onChange={(v) => v && setFilter(v)} />}>
-        <div className="mlist">
-          {list.filtered.map((m) => (
-            <MarketRow key={m.name} icon={<PluginIcon name={m.name} kind="module" size={44} />} title={m.title ?? m.name} id={m.name}
-              description={m.description} status={<State m={m} job={jobs[m.name]} />} actions={actions(m)} />
-          ))}
-        </div>
+        placeholder="Search modules" empty={{ art: 'plugins', title: 'No modules yet', description: 'The gateway reports no modules.',
+          action: <Button variant="default" leftSection={<RefreshCw size={16} />} onClick={view.reload}>Refresh</Button> }}
+        toolbar={<Select aria-label="Show" w={190} size="dense" value={filter} data={FILTERS} onChange={(v) => v && setFilter(v)} />}>
+        <DataTable label="Modules" columns={columns} rows={list.filtered} listing={list} rowKey={(m) => m.name} />
       </ListShell>
       <Confirm state={confirm} onClose={() => setConfirm(null)} />
     </>
@@ -174,14 +180,14 @@ export default function Plugins({ id }: { id?: string }) {
   const list = gateways.data?.gateways ?? [];
   const current = list.find((g) => g.gateway_id === id)?.gateway_id ?? list[0]?.gateway_id;
   return (
-    <Page title="Plugins" description="Install modules on each gateway."
+    <Page title="Plugins" description="Install and update modules on each gateway."
       actions={list.length > 0 && (
-        <Select aria-label="Gateway" w={260} allowDeselect={false} value={current ?? null}
+        <Select aria-label="Gateway" w={260} maw="100%" value={current ?? null}
           data={list.map((g) => ({ value: g.gateway_id, label: `${g.name} (${g.gateway_id})` }))} onChange={(v) => v && go('plugins', v)} />
       )}>
       {gateways.error ? <ErrorBlock error={gateways.error} />
         : !gateways.data ? <Loading />
-          : !current ? <EmptyBlock art="marketplace" title="No gateways yet" description="Register a gateway first."
+          : !current ? <EmptyBlock art="gateways" title="No gateways yet" description="Register a gateway first."
             action={<Button onClick={() => go('gateways', 'new')}>Register gateway</Button>} />
             : <Modules key={current} gateway={current} />}
     </Page>

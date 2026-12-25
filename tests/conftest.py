@@ -222,8 +222,8 @@ def registered(cp):
     return cp
 
 
-class FakeThunderID:
-    """ThunderID's token and user endpoints in memory; it records how it was called."""
+class FakeIdentityProvider:
+    """The identity provider's token and user endpoints in memory; it records how it was called."""
 
     def __init__(self, users: list[dict] | None = None):
         self.users, self.calls, self.tokens = users or [], [], 0
@@ -273,7 +273,7 @@ class FakeThunderID:
             self.calls.append(("agents", offset, limit, include, includeAll))
             gate(authorization)
             held = self.agents
-            if filter:  # only `name eq "..."`, as ThunderID's agent filter reads it
+            if filter:  # only `name eq "..."`, as the identity provider's agent filter reads it
                 name = filter.split(" eq ", 1)[1].strip('"')
                 held = [a for a in held if (a.get("attributes") or {}).get("name") == name]
             page = held[offset:offset + limit]
@@ -317,5 +317,5 @@ class FakeThunderID:
 
 
 @pytest.fixture
-def thunder():
-    return FakeThunderID()
+def idp():
+    return FakeIdentityProvider()

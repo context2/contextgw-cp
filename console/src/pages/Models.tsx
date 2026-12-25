@@ -1,9 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Select, Tabs, Text } from '@mantine/core';
+import { Button, Select, Text } from '../ui/kit';
+import { Row, Rows } from '../ui/FormRows';
+import { PageTabs, TabPanel } from '../ui/Tabs';
 import { useMemo, useState } from 'react';
 import { type Catalog, type Org, api, useApi } from '../api';
 import { Plus } from '../icons';
-import { type Column, DataTable, EmptyBlock, ErrorBlock, FormGrid, ListShell, Page, Section, notify, useGo, useListing } from '../ui';
+import { ActionButton, type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Section, notify, useGo, useListing } from '../ui';
 import { Loading } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
 import { orgOptions, short, statusOf } from './shared';
@@ -12,7 +14,7 @@ import { orgOptions, short, statusOf } from './shared';
 function NoOrgs() {
   const go = useGo();
   return <EmptyBlock art="orgs" title="No organizations yet" description="They appear when people sign up."
-    action={<Button leftSection={<Plus size={14} />} onClick={() => go('tenants', 'new')}>New tenant</Button>} />;
+    action={<Button leftSection={<Plus size={16} />} onClick={() => go('tenants', 'new')}>New tenant</Button>} />;
 }
 
 function Organizations({ orgs }: { orgs: Org[] }) {
@@ -22,7 +24,7 @@ function Organizations({ orgs }: { orgs: Org[] }) {
     sorts: { name: (o) => o.name.toLowerCase(), tenant: (o) => o.tenant, plan: (o) => o.plan_name }, sort: ['name', 'asc'], pageSize: 25,
   });
   const columns: Column<Org>[] = [
-    { key: 'name', title: 'Organization', sortable: true, render: (o) => (<><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.org_id}</Text></>) },
+    { key: 'name', title: 'Organization', sortable: true, render: (o) => (<div><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.org_id}</Text></div>) },
     { key: 'tenant', title: 'Tenant', sortable: true, render: (o) => (
       <a href={`/tenant/${o.tenant}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); go('tenant', o.tenant); }}>{o.tenant}</a>) },
     { key: 'plan', title: 'Plan', sortable: true, render: (o) => o.plan_name },
@@ -34,7 +36,7 @@ function Organizations({ orgs }: { orgs: Org[] }) {
   return (
     <ListShell state={{ loading: false, count: orgs.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
       placeholder="Search organizations" empty={{ art: 'orgs', title: 'No organizations yet', description: 'They appear when people sign up.',
-        action: <Button leftSection={<Plus size={14} />} onClick={() => go('tenants', 'new')}>New tenant</Button> }}>
+        action: <Button leftSection={<Plus size={16} />} onClick={() => go('tenants', 'new')}>New tenant</Button> }}>
       <DataTable label="Organizations" columns={columns} rows={orgs} listing={list} rowKey={(o) => `${o.gateway}:${o.org_id}`}
         onRowClick={(o) => go('organization', `${o.tenant}/${o.org_id}`)} />
     </ListShell>
@@ -71,15 +73,21 @@ function Rollout({ kind, title, catalog, orgs, onDone }: { kind: Kind; title: st
     if (out) onDone();
   };
   return (
-    <Section title={title} description="Rollouts reach every organization named.">
-      <FormGrid>
-        <Select label="Roll out" data={catalog.models[kind]} value={to} onChange={setTo} />
-        <Select label="To" data={SCOPES} value={scope} onChange={(v) => { setScope((v as Scope) ?? 'all'); setTarget(null); }} />
-        {scope !== 'all' && <Select label="Which" searchable data={targets} value={target} onChange={setTarget} placeholder="Choose" />}
-      </FormGrid>
-      <div className="dialog-foot" style={{ margin: '12px 0 20px' }}>
-        <Button disabled={!to || (scope !== 'all' && !target)} onClick={run}>Roll out</Button>
-      </div>
+    <Section title={title} description="A rollout reaches every organization it names."
+      actions={<ActionButton disabled={!to || (scope !== 'all' && !target)} onClick={run}>Roll out</ActionButton>}>
+      <Rows>
+        <Row label="Model" description="The model to roll out.">
+          <Select aria-label={`${title} model`} data={catalog.models[kind]} value={to} onChange={setTo} />
+        </Row>
+        <Row label="Reach" description="Who gets it.">
+          <Select aria-label={`${title} reach`} data={SCOPES} value={scope} onChange={(v) => { setScope((v as Scope) ?? 'all'); setTarget(null); }} />
+        </Row>
+        {scope !== 'all' && (
+          <Row label="Which" description="The plan, gateway or organization.">
+            <Select aria-label={`${title} target`} data={targets} value={target} onChange={setTarget} placeholder="Choose" />
+          </Row>
+        )}
+      </Rows>
       {counts.length ? <DataTable label={`${title} in use`} columns={columns} rows={counts} rowKey={(r) => r.model} /> : <NoOrgs />}
     </Section>
   );
@@ -93,20 +101,18 @@ export default function Models({ id }: { id?: string }) {
   const orgs = useApi<{ orgs: Org[] }>('/orgs');
   const error = catalog.error ?? orgs.error;
   const tab = TABS.some((t) => t.id === id) ? id! : 'rollout';
-  const tabs = (
-    <Tabs value={tab} onChange={(v) => v && go('models', v === 'rollout' ? undefined : v)}>
-      <Tabs.List>{TABS.map((t) => <Tabs.Tab key={t.id} value={t.id}>{t.label}</Tabs.Tab>)}</Tabs.List>
-    </Tabs>
-  );
+  const tabs = <PageTabs id="models" tabs={TABS} value={tab} onChange={(v) => go('models', v === 'rollout' ? undefined : v)} />;
   return (
-    <Page title="Models" description="Models each organization uses, set here." tabs={tabs}>
-      {error ? <ErrorBlock error={error} /> : !catalog.data || !orgs.data ? <Loading /> : tab === 'organizations' ? (
-        <Organizations orgs={orgs.data.orgs} />
-      ) : (
-        <>
-          <Rollout kind="embedder" title="Embedder" catalog={catalog.data} orgs={orgs.data.orgs} onDone={orgs.refresh} />
-          <Rollout kind="reranker" title="Reranker" catalog={catalog.data} orgs={orgs.data.orgs} onDone={orgs.refresh} />
-        </>
+    <Page title="Models" description="The models each organization embeds and reranks with." tabs={tabs}>
+      {error ? <ErrorBlock error={error} /> : !catalog.data || !orgs.data ? <Loading /> : (
+        <TabPanel id="models" value={tab}>
+          {tab === 'organizations' ? <Organizations orgs={orgs.data.orgs} /> : (
+            <>
+              <Rollout kind="embedder" title="Embedder" catalog={catalog.data} orgs={orgs.data.orgs} onDone={orgs.refresh} />
+              <Rollout kind="reranker" title="Reranker" catalog={catalog.data} orgs={orgs.data.orgs} onDone={orgs.refresh} />
+            </>
+          )}
+        </TabPanel>
       )}
     </Page>
   );

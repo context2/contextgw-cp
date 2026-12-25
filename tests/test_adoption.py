@@ -18,7 +18,7 @@ TOP = "u-3f9a1c2b7d4e"
 def row(children=("ada-research",), email="ada@example.com"):
     orgs = [{"org_id": TOP, "parent": None, "name": "Ada's workspace", "status": "active"}]
     orgs += [{"org_id": c, "parent": TOP, "name": c.title(), "status": "active"} for c in children]
-    owner = {"user_id": "u_9c", "iss": "https://thunder.test", "sub": "e1b6", "email": email, "name": "Ada Lovelace"}
+    owner = {"user_id": "u_9c", "iss": "https://idp.test", "sub": "e1b6", "email": email, "name": "Ada Lovelace"}
     return {"org_id": TOP, "name": "Ada's workspace", "status": "active", "managed": False,
             "created_at": "2026-12-23T10:00:00+00:00", "owner": owner, "orgs": orgs, "members": [], "invites": []}
 
@@ -360,7 +360,7 @@ def test_existing_roots_are_hidden_once_and_their_plan_kept_aside(app, fake, sto
                 "status": "active", "plan_id": "free", "limits": {}, "models": {}, "synced": True, "error": None,
                 "origin": "gateway", **more}
 
-    owner = {"user_id": "u_1", "iss": "https://thunder.test", "sub": "s1", "email": "thw@example.com", "name": "Thw"}
+    owner = {"user_id": "u_1", "iss": "https://idp.test", "sub": "s1", "email": "thw@example.com", "name": "Thw"}
     for tid in (rooted, alone):
         store.data["tenants"][tid] = {"name": "itsthw9's workspace", "gateway": "eu-1", "origin": "gateway",
                                       "owner": owner, "email": "thw@example.com"}

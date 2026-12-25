@@ -1,6 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Stack, Tabs } from '@mantine/core';
+// A page's tabs: the open one lives in ?tab=, so a reload, the back button or a shared link opens it again.
+import { Box, Tab, Tabs } from '@wso2/oxygen-ui';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { Stack } from './kit';
 
 interface TabItem { id: string; label: string }
 
@@ -9,7 +11,7 @@ const read = (ids: string[]) => {
   return asked && ids.includes(asked) ? asked : ids[0];
 };
 
-// The open tab lives in ?tab=, so a reload, the back button or a shared link opens the same one
+// The open tab lives in ?tab=; each change is a history step, so the back button walks back through the tabs
 export function useTab(tabs: TabItem[]): [string, (next: string) => void] {
   const key = tabs.map((t) => t.id).join(',');
   const [tab, setTab] = useState(() => read(key.split(',')));
@@ -32,14 +34,16 @@ export function useTab(tabs: TabItem[]): [string, (next: string) => void] {
   return [tab, open];
 }
 
-// The tab bar for a page's `tabs` slot; arrow keys, Home and End move between tabs
+// The tab strip under a page's title; arrow keys move between tabs, and it scrolls sideways when it does not fit
 export function PageTabs({ id, tabs, value, onChange }: {
   id: string; tabs: TabItem[]; value: string; onChange: (v: string) => void;
 }) {
   return (
-    <Tabs id={id} value={value} onChange={(v) => v && onChange(v)}>
-      <Tabs.List>{tabs.map((t) => <Tabs.Tab key={t.id} value={t.id}>{t.label}</Tabs.Tab>)}</Tabs.List>
-    </Tabs>
+    <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+      <Tabs value={value} onChange={(_, v: string) => onChange(v)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Sections">
+        {tabs.map((t) => <Tab key={t.id} value={t.id} label={t.label} id={`${id}-tab-${t.id}`} aria-controls={`${id}-panel-${t.id}`} />)}
+      </Tabs>
+    </Box>
   );
 }
 
@@ -47,7 +51,7 @@ export function PageTabs({ id, tabs, value, onChange }: {
 export function TabPanel({ id, value, children }: { id: string; value: string; children: ReactNode }) {
   return (
     <div role="tabpanel" id={`${id}-panel-${value}`} aria-labelledby={`${id}-tab-${value}`} className="tab-panel">
-      <Stack gap={32}>{children}</Stack>
+      <Stack gap={24}>{children}</Stack>
     </div>
   );
 }

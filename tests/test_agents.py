@@ -15,9 +15,9 @@ def bot(n, owner=None, ou=None, **extra):
             **({"owner": {"id": owner, "idType": "uuid", "isLocal": True}} if owner else {}), **extra}
 
 
-def with_idp(store, settings, thunder):
+def with_idp(store, settings, idp):
     settings.idp_url, settings.idp_client_id, settings.idp_client_secret = "http://idp.test", "cp", "secret"
-    settings.idp_client = TestClient(thunder.app)
+    settings.idp_client = TestClient(idp.app)
     return TestClient(build_app(store, settings=settings), headers=CONSOLE)
 
 
@@ -42,13 +42,13 @@ def token(subject, org=TOP, active=1, total=1, **extra):
             "last_used_at": None, "revoked": False, **extra}
 
 
-def test_agents_are_tied_by_owner_then_by_unit_and_read_with_include_all(store, settings, thunder, fake):
+def test_agents_are_tied_by_owner_then_by_unit_and_read_with_include_all(store, settings, idp, fake):
     fake.adapter = 2
     fake.tenants = [row()]
     fake.seen_agents = [{"agent": "client-1", "orgs": [TOP], "last_seen": "2026-12-23T09:58:12+00:00"}]
-    thunder.agents = [bot(1, owner="e1b6"), bot(2, ou="acme"), bot(3, ou="nobody")] + \
+    idp.agents = [bot(1, owner="e1b6"), bot(2, ou="acme"), bot(3, ou="nobody")] + \
         [bot(n) for n in range(10, 160)]
-    with with_idp(store, settings, thunder) as cp:
+    with with_idp(store, settings, idp) as cp:
         connected(cp, store, settings, fake)
         cp.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1"})
         out = cp.get("/api/agents").json()
@@ -62,15 +62,15 @@ def test_agents_are_tied_by_owner_then_by_unit_and_read_with_include_all(store, 
         assert found["a1"]["last_active"] == "2026-12-23T09:58:12+00:00"
         assert (found["a2"]["tenant"], found["a2"]["org"], found["a2"]["sources"]) == ("acme", "acme", ["identity"])
         assert found["a3"]["tenant"] is None and found["a3"]["gateway"] is None
-        pages = [c for c in thunder.calls if c[0] == "agents"]
+        pages = [c for c in idp.calls if c[0] == "agents"]
         assert [(c[1], c[2], c[4]) for c in pages] == [(0, 100, "true"), (100, 100, "true")]
         assert [a["identity_id"] for a in cp.get("/api/agents", params={"tenant": "acme"}).json()["agents"]] == ["a2"]
 
 
-def test_an_empty_identity_provider_still_lists_the_gateway_agents(store, settings, thunder, fake):
+def test_an_empty_identity_provider_still_lists_the_gateway_agents(store, settings, idp, fake):
     fake.adapter, fake.tenants = 3, [row()]
     fake.registered = [token("cal", active=1, total=2)]
-    with with_idp(store, settings, thunder) as cp:
+    with with_idp(store, settings, idp) as cp:
         connected(cp, store, settings, fake)
         out = cp.get("/api/agents").json()
         assert [(a["key"], a["sources"], a["tenant"], a["org"], a["status"], a["tokens_active"], a["owner"])
@@ -78,22 +78,22 @@ def test_an_empty_identity_provider_still_lists_the_gateway_agents(store, settin
         assert out["sources"]["gateways"] == {"eu-1": {"ok": True, "error": None}}
 
 
-def test_the_same_client_id_is_one_row(store, settings, thunder, fake):
+def test_the_same_client_id_is_one_row(store, settings, idp, fake):
     fake.adapter, fake.tenants = 3, [row()]
     fake.registered = [token("client-1", last_used_at="2026-12-23T10:00:00+00:00")]
-    thunder.agents = [bot(1, owner="e1b6")]
-    with with_idp(store, settings, thunder) as cp:
+    idp.agents = [bot(1, owner="e1b6")]
+    with with_idp(store, settings, idp) as cp:
         connected(cp, store, settings, fake)
         rows = cp.get("/api/agents").json()["agents"]
         assert len(rows) == 1 and rows[0]["sources"] == ["identity", "gateway"] and rows[0]["name"] == "Agent 1"
         assert rows[0]["status"] == "active" and rows[0]["type"] == "default"
 
 
-def test_a_denied_identity_provider_keeps_the_gateway_rows(store, settings, thunder, fake):
+def test_a_denied_identity_provider_keeps_the_gateway_rows(store, settings, idp, fake):
     fake.adapter, fake.tenants = 3, [row()]
     fake.registered = [token("cal")]
-    thunder.deny_agents = True
-    with with_idp(store, settings, thunder) as cp:
+    idp.deny_agents = True
+    with with_idp(store, settings, idp) as cp:
         connected(cp, store, settings, fake)
         reply = cp.get("/api/agents")
         assert reply.status_code == 200
@@ -102,11 +102,11 @@ def test_a_denied_identity_provider_keeps_the_gateway_rows(store, settings, thun
         assert [a["name"] for a in out["agents"]] == ["cal"]
 
 
-def test_tenant_and_source_filter_both_sources(store, settings, thunder, fake):
+def test_tenant_and_source_filter_both_sources(store, settings, idp, fake):
     fake.adapter, fake.tenants = 3, [row()]
     fake.registered = [token("cal"), token("ops", org="ada-research", active=0, total=1, revoked=True)]
-    thunder.agents = [bot(2, ou="acme")]
-    with with_idp(store, settings, thunder) as cp:
+    idp.agents = [bot(2, ou="acme")]
+    with with_idp(store, settings, idp) as cp:
         connected(cp, store, settings, fake)
         cp.post("/api/tenants", json={"tenant_id": "acme", "name": "Acme", "gateway": "eu-1"})
         mine = cp.get("/api/agents", params={"tenant": TOP}).json()["agents"]
@@ -116,17 +116,17 @@ def test_tenant_and_source_filter_both_sources(store, settings, thunder, fake):
             {"Agent 2"}
 
 
-def test_an_identity_provider_that_is_down_is_a_source_error(store, settings, thunder, fake):
-    thunder.app.router.routes = [r for r in thunder.app.router.routes if getattr(r, "path", "") != "/agents"]
-    with with_idp(store, settings, thunder) as cp:
+def test_an_identity_provider_that_is_down_is_a_source_error(store, settings, idp, fake):
+    idp.app.router.routes = [r for r in idp.app.router.routes if getattr(r, "path", "") != "/agents"]
+    with with_idp(store, settings, idp) as cp:
         reply = cp.get("/api/agents")
         assert reply.status_code == 200 and reply.json()["sources"]["identity"]["error"]
 
 
-def test_a_failing_gateway_is_a_source_error(store, settings, thunder, fake):
+def test_a_failing_gateway_is_a_source_error(store, settings, idp, fake):
     fake.adapter, fake.tenants = 3, [row()]
-    thunder.agents = [bot(1, owner="e1b6")]
-    with with_idp(store, settings, thunder) as cp:
+    idp.agents = [bot(1, owner="e1b6")]
+    with with_idp(store, settings, idp) as cp:
         connected(cp, store, settings, fake)
         fake.app.router.routes = [r for r in fake.app.router.routes
                                   if getattr(r, "path", "") != "/cx/v1/control/agents"]
@@ -139,7 +139,7 @@ def test_agents_say_so_when_no_identity_provider_is_connected(cp):
     assert out["sources"]["identity"]["configured"] is False and out["agents"] == []
 
 
-def test_a_person_seen_calling_is_never_an_agent(store, settings, thunder, fake):
+def test_a_person_seen_calling_is_never_an_agent(store, settings, idp, fake):
     fake.adapter = 3
     fake.tenants = [{**row(), "members": [{"user_id": "u_7f", "sub": "77aa", "email": "linus@example.com",
                                            "org": TOP, "role": "member", "relation": "member"}]}]
@@ -147,7 +147,7 @@ def test_a_person_seen_calling_is_never_an_agent(store, settings, thunder, fake)
     seen = "2026-12-23T09:58:12+00:00"
     fake.seen_agents = [{"agent": who, "orgs": [TOP], "last_seen": seen}
                         for who in ("ada@example.com", "Linus@example.com", "e1b6", "wefwe", "svc-bot")]
-    with with_idp(store, settings, thunder) as cp:
+    with with_idp(store, settings, idp) as cp:
         connected(cp, store, settings, fake)
         out = cp.get("/api/agents").json()["agents"]
         assert sorted(a["name"] for a in out) == ["svc-bot", "wefwe"]  # the registered token and a service caller

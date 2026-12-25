@@ -1,10 +1,10 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""Gives each agent a gateway holds live tokens for an identity in ThunderID, and removes it once they are gone."""
+"""Gives each agent a gateway holds live tokens for an identity provider identity, and removes it once they are gone."""
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from cp.idp import IdpError, ThunderID
+from cp.idp import IdentityProvider, IdpError
 from cp.store import Store
 
 MARK = "managed_by=contextgw"  # every agent this service makes has a description that starts so; no other is touched
@@ -33,7 +33,7 @@ def status(store: Store) -> dict:
 class AgentSync:
     """Called once per poll with the registered agents of every gateway that answered."""
 
-    def __init__(self, store: Store, idp: ThunderID, tenant_of: Callable[[str, str], str | None],
+    def __init__(self, store: Store, idp: IdentityProvider, tenant_of: Callable[[str, str], str | None],
                  agent_type: str = "default", ou: str | None = None, project: str | None = None):
         self.store, self.idp, self.tenant_of = store, idp, tenant_of
         self.agent_type, self.ou, self.project = agent_type, ou, project

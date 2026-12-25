@@ -99,7 +99,7 @@ function onVisibility() {
 }
 
 function start() {
-  if (started || typeof EventSource === 'undefined') return;
+  if (started || typeof EventSource === 'undefined' || import.meta.env.VITE_DEMO) return;  // a demo build has no event stream
   started = true;
   document.addEventListener('visibilitychange', onVisibility);
   connect();

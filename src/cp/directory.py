@@ -1,5 +1,5 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-"""The directory pages: agents from ThunderID and from the gateways, one row each, and the accounts in ThunderID."""
+"""The directory pages: agents from the identity provider and the gateways, one row each, and the accounts it holds."""
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -69,7 +69,7 @@ def mount(app: FastAPI, core: Core, sync_agents: agentsync.AgentSync | None) -> 
 
     @app.get("/api/agents")
     def agents(tenant: str | None = None, source: Literal["identity", "gateway"] | None = None):
-        """Agents from ThunderID and from the gateways, one row each; a source that fails never hides the other."""
+        """Agents from the identity provider and the gateways, one row each; a failing source never hides the other."""
         ident = {"configured": idp is not None, "allowed": True, "error": None,
                  **(agentsync.status(store) if sync_agents else {"sync": "off", "write": None, "message": None})}
         found: list[dict] = []
@@ -79,7 +79,7 @@ def mount(app: FastAPI, core: Core, sync_agents: agentsync.AgentSync | None) -> 
                 found = [agent(a) for a in idp.agents()]
             except IdpError as e:
                 ident["allowed"] = not e.denied
-                ident["error"] = "ThunderID did not allow listing agents" if e.denied else e.detail
+                ident["error"] = "The identity provider did not allow listing agents" if e.denied else e.detail
             try:
                 types = idp.agent_types() if found else []
             except IdpError:
@@ -118,7 +118,7 @@ def mount(app: FastAPI, core: Core, sync_agents: agentsync.AgentSync | None) -> 
                 "tokens_active": None, "tokens_total": None, "last_active": a["last_login"], "type": a["type"],
                 "kind": a["kind"], "owner": store.data["tenants"].get(tid or "", {}).get("email")}
         known = people()
-        for key, row in list(merged.items()):  # a person seen calling is no agent; tokens and ThunderID agents stay
+        for key, row in list(merged.items()):  # a person seen calling is no agent; tokens and provider agents stay
             if row.pop("seen_only", False) and row["sources"] == ["gateway"] and str(row["id"]).lower() in known:
                 del merged[key]
         shown = [r for r in merged.values() if (tenant is None or r["tenant"] == tenant)

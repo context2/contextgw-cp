@@ -1,5 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Group, SegmentedControl, Text, TextInput } from '@mantine/core';
+import { Alert, Button, SegmentedControl, Text, TextInput } from '../ui/kit';
+import { Row, Rows } from '../ui/FormRows';
 import { useRef, useState } from 'react';
 import { api, useApi } from '../api';
 import {
@@ -15,6 +16,7 @@ interface Status {
 interface Entry { id: string; at: string; template: string; to: string; subject: string | null; state: string; error: string | null; transport: string }
 interface Shown { id: string; name: string; group: string; subject: string; html: string; text: string }
 
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const tone = (state: string) => (state === 'sent' ? 'success' : state === 'failed' ? 'danger' : 'neutral');
 
 function Template({ id }: { id: string }) {
@@ -33,7 +35,7 @@ function Template({ id }: { id: string }) {
   return (
     <Page title={d?.name ?? ''} crumbs={[{ label: 'Mail', to: ['mail'] }, { label: d?.name ?? '' }]}
       description={d ? `Subject: ${d.subject}. Sample data fills the preview.` : undefined}
-      actions={<SegmentedControl value={as} onChange={setAs} data={[{ value: 'preview', label: 'Preview' }, { value: 'text', label: 'Plain text' }]} />}>
+      actions={<SegmentedControl aria-label="Show as" value={as} onChange={setAs} data={[{ value: 'preview', label: 'Preview' }, { value: 'text', label: 'Plain text' }]} />}>
       {view.error ? <ErrorBlock error={view.error} /> : !d ? <Loading /> : (
         <>
           <Section title="Message">
@@ -43,15 +45,15 @@ function Template({ id }: { id: string }) {
               </div>
             ) : <CodeBlock code={d.text} />}
           </Section>
-          <div className="split-form">
-            <Section split title="Send a test" description={status.data?.configured ? `From ${status.data.sender}.` : 'Mail is not set up yet.'}>
-              <TextInput label="To" placeholder="you@example.com" value={to} onChange={(e) => setTo(e.currentTarget.value)}
-                error={to && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) ? 'Not an email address' : undefined} />
-              <Group justify="flex-end" mt="md">
-                <Button loading={busy} disabled={!status.data?.configured || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)} onClick={send}>Send the test</Button>
-              </Group>
-            </Section>
-          </div>
+          <Section title="Send a test" description={status.data?.configured ? `From ${status.data.sender}.` : 'Mail is not set up yet.'}
+            actions={<Button loading={busy} disabled={!status.data?.configured || !EMAIL.test(to)} onClick={send}>Send the test</Button>}>
+            <Rows>
+              <Row label="To" description="Where the test goes." htmlFor="m-to">
+                <TextInput id="m-to" aria-label="To" placeholder="you@example.com" value={to} onChange={(e) => setTo(e.currentTarget.value)}
+                  error={to && !EMAIL.test(to) ? 'Not an email address' : undefined} />
+              </Row>
+            </Rows>
+          </Section>
         </>
       )}
     </Page>
@@ -76,19 +78,19 @@ export default function Mail({ id }: { id?: string }) {
     { key: 'to', title: 'To', render: (m) => m.to },
     { key: 'template', title: 'Template', render: (m) => <span className="mono">{m.template}</span> },
     { key: 'state', title: 'State', render: (m) => <StatusBadge tone={tone(m.state)}>{m.state}</StatusBadge> },
-    { key: 'error', title: 'Detail', render: (m) => <Text size="sm" c="dimmed" truncate maw={280}>{m.error ?? m.subject ?? ''}</Text> },
+    { key: 'error', title: 'Detail', value: (m) => m.error ?? m.subject, render: (m) => <Text size="sm" c="dimmed" truncate maw={280}>{m.error ?? m.subject}</Text> },
   ];
   return (
-    <Page title="Mail" description="Every message the control plane sends.">
+    <Page title="Mail" description="Every message the control plane sends, and how.">
       {status.error ? <ErrorBlock error={status.error} /> : !s ? <Loading /> : (
         <>
           {!s.configured && (
-            <Alert color="yellow" variant="light" title="Mail is not set up">
+            <Alert color="yellow" title="Mail is not set up">
               Set <span className="mono">CP_RESEND_API_KEY</span> to a Resend API key, and
               <span className="mono"> CP_MAIL_FROM</span> to an address on a domain verified in Resend. Nothing is sent until then.
             </Alert>
           )}
-          <Summary perRow={3} items={[
+          <Summary items={[
             { label: 'Transport', info: 'How mail goes out: the Resend REST API, or SMTP.', value: s.transport === 'api' ? 'REST API' : 'SMTP' },
             { label: 'Sent', info: 'Messages handed to Resend, from the recent log.', value: s.sent },
             { label: 'Failed', info: 'Messages that could not be handed over.', value: s.failed },

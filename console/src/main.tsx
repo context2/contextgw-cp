@@ -1,29 +1,28 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono/index.css';
-import '@mantine/core/styles.css';
-import './styles/base.css';
-import './styles/shell.css';
-import './styles/components.css';
-import './styles/screens.css';
-import './styles/terminal.css';
-import './styles/guardrails.css';
-import './styles/controls.css';
-import './styles/notices.css';
-import './styles/cp.css';
-import { MantineProvider, localStorageColorSchemeManager } from '@mantine/core';
+import createCache from '@emotion/cache';
+import { OxygenUIThemeProvider as ThemeProvider } from '@wso2/oxygen-ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
-import { resolver, theme } from './theme';
+import { theme } from './theme';
+import './styles/base.css';
+import './styles/shell.css';
+import './styles/components.css';
 
-const colorSchemeManager = localStorageColorSchemeManager({ key: 'contextgw-color-scheme' });
+// The light or dark choice made before this version carries over
+try {
+  const kept = localStorage.getItem('contextgw-color-scheme');
+  if (!localStorage.getItem('mui-mode') && kept) localStorage.setItem('mui-mode', kept === 'auto' ? 'system' : kept);
+} catch { /* private window: the system setting */ }
+// The theme's styles first, so the console's own style sheets win where both set a rule
+const emotionCache = createCache({ key: 'css', prepend: true });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MantineProvider theme={theme} cssVariablesResolver={resolver} defaultColorScheme="auto"
-      colorSchemeManager={colorSchemeManager}>
+    <ThemeProvider theme={theme} emotionCache={emotionCache}>
       <App />
-    </MantineProvider>
+    </ThemeProvider>
   </StrictMode>,
 );

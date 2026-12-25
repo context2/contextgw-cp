@@ -3,8 +3,7 @@ import { type ComponentType, Suspense, lazy, useCallback, useEffect, useMemo, us
 import { session } from './api';
 import { BASE, Navigation, SectionContext, routeHref } from './ui/context';
 import { BootLoading, PageLoading } from './ui/Loading';
-import { RailGradient, RailIcon } from './ui/RailIcon';
-import { AccountMenu, Brand, MobileMenu, RailToggle, Sidebar, ThemeToggle, useRail } from './ui/Shell';
+import { ConsoleShell } from './ui/Shell';
 import { Toaster } from './ui/Toaster';
 
 // Each page loads when first opened
@@ -12,9 +11,10 @@ const Overview = lazy(() => import('./pages/Overview'));
 const Gateways = lazy(() => import('./pages/Gateways'));
 const Tenants = lazy(() => import('./pages/Tenants'));
 const Tenant = lazy(() => import('./pages/Tenant'));
+const Organizations = lazy(() => import('./pages/Organizations'));
+const Organization = lazy(() => import('./pages/Organization'));
 const Users = lazy(() => import('./pages/Users'));
 const Agents = lazy(() => import('./pages/Agents'));
-const Organization = lazy(() => import('./pages/Organization'));
 const Plans = lazy(() => import('./pages/Plans'));
 const Models = lazy(() => import('./pages/Models'));
 const Plugins = lazy(() => import('./pages/Plugins'));
@@ -22,29 +22,33 @@ const Billing = lazy(() => import('./pages/Billing'));
 const Usage = lazy(() => import('./pages/Usage'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
 const Mail = lazy(() => import('./pages/Mail'));
+const Profile = lazy(() => import('./pages/Profile'));
 const Signup = lazy(() => import('./pages/Signup'));
 const Intelligence = lazy(() => import('./pages/Intelligence'));
 const PortalApp = lazy(() => import('./portal/PortalApp'));
 
-const PAGES: { id: string; label: string; page: ComponentType<{ id?: string }>; group: string; hidden?: boolean }[] = [
+// The sidebar's pages in their groups; the hidden ones are detail pages, marked by their list page
+const PAGES: { id: string; label: string; page: ComponentType<{ id?: string }>; group: string; hidden?: string }[] = [
   { id: 'overview', label: 'Overview', page: Overview, group: 'home' },
-  { id: 'gateways', label: 'Gateways', page: Gateways, group: 'fleet' },
-  { id: 'tenants', label: 'Tenants', page: Tenants, group: 'fleet' },
-  { id: 'users', label: 'Users', page: Users, group: 'fleet' },
-  { id: 'agents', label: 'Agents', page: Agents, group: 'fleet' },
-  { id: 'tenant', label: 'Tenant', page: Tenant, group: 'fleet', hidden: true },
-  { id: 'organization', label: 'Organization', page: Organization, group: 'fleet', hidden: true },
-  { id: 'plans', label: 'Plans', page: Plans, group: 'catalog' },
-  { id: 'models', label: 'Models', page: Models, group: 'catalog' },
-  { id: 'plugins', label: 'Plugins', page: Plugins, group: 'catalog' },
-  { id: 'intelligence', label: 'Intelligence', page: Intelligence, group: 'catalog' },
-  { id: 'billing', label: 'Billing', page: Billing, group: 'finance' },
-  { id: 'usage', label: 'Usage', page: Usage, group: 'finance' },
+  { id: 'tenants', label: 'Tenants', page: Tenants, group: 'customers' },
+  { id: 'tenant', label: 'Tenant', page: Tenant, group: 'customers', hidden: 'tenants' },
+  { id: 'organizations', label: 'Organizations', page: Organizations, group: 'customers' },
+  { id: 'organization', label: 'Organization', page: Organization, group: 'customers', hidden: 'organizations' },
+  { id: 'users', label: 'Users', page: Users, group: 'customers' },
+  { id: 'gateways', label: 'Gateways', page: Gateways, group: 'platform' },
+  { id: 'agents', label: 'Agents', page: Agents, group: 'platform' },
+  { id: 'models', label: 'Models', page: Models, group: 'platform' },
+  { id: 'plugins', label: 'Plugins', page: Plugins, group: 'platform' },
+  { id: 'intelligence', label: 'Intelligence', page: Intelligence, group: 'platform' },
+  { id: 'plans', label: 'Plans', page: Plans, group: 'billing' },
+  { id: 'billing', label: 'Billing', page: Billing, group: 'billing' },
+  { id: 'usage', label: 'Usage', page: Usage, group: 'billing' },
+  { id: 'audit', label: 'Audit log', page: AuditLog, group: 'monitor' },
   { id: 'mail', label: 'Mail', page: Mail, group: 'system' },
-  { id: 'audit', label: 'Audit Log', page: AuditLog, group: 'system' },
+  { id: 'profile', label: 'Profile', page: Profile, group: 'system', hidden: 'overview' },
 ];
-const GROUPS = [{ id: 'home', label: '' }, { id: 'fleet', label: 'Fleet' }, { id: 'catalog', label: 'Catalog' },
-  { id: 'finance', label: 'Finance' }, { id: 'system', label: '' }];
+const GROUPS = [{ id: 'home', label: '' }, { id: 'customers', label: 'Customers' }, { id: 'platform', label: 'Platform' },
+  { id: 'billing', label: 'Billing' }, { id: 'monitor', label: 'Monitor' }, { id: 'system', label: 'System' }];
 
 type Route = { page: string; id?: string };
 
@@ -69,19 +73,9 @@ export default function App() {
   return <><Console /><Toaster /></>;
 }
 
-function useMediaQuery(query: string) {
-  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const list = window.matchMedia(query);
-    const change = () => setMatch(list.matches);
-    list.addEventListener('change', change);
-    return () => list.removeEventListener('change', change);
-  }, [query]);
-  return match;
-}
+const ROLES: Record<string, string> = { admin: 'Administrator', operator: 'Operator', viewer: 'Viewer' };
 
 function Console() {
-  const small = useMediaQuery('(max-width:900px)');
   const [route, setRoute] = useState<Route>(readRoute);
   useEffect(() => {
     const sync = () => setRoute(readRoute());
@@ -96,33 +90,19 @@ function Console() {
   }, []);
   const entry = PAGES.find((p) => p.id === route.page)!;
   const Current = entry.page;
-  const rail = useRail();
-  const nav = useMemo(() => PAGES.filter((p) => !p.hidden).map(({ id, label, group }) => ({ id, label, group, icon: <RailIcon name={id} /> })), []);
-  const active = route.page === 'tenant' || route.page === 'organization' ? 'tenants' : route.page;
+  const nav = useMemo(() => PAGES.filter((p) => !p.hidden).map(({ id, label, group }) => ({ id, label, group })), []);
+  const claims = session.claims();
+  const person = { name: claims.name || claims.email || 'Administrator', email: claims.email, role: ROLES[claims.role ?? ''] ?? 'Operator' };
   return (
     <Navigation.Provider value={go}>
-      <div className="shell">
-        <RailGradient />
-        <header className="topbar">
-          {small && <MobileMenu groups={GROUPS} pages={nav} active={active} onGo={go} />}
-          {!small && <RailToggle wide={rail.wide} onToggle={rail.toggle} />}
-          <Brand />
-          <span className="control-host">control.cxt2.xyz</span>
-          <span style={{ flex: 1 }} />
-          <ThemeToggle />
-          <AccountMenu compact={small} />
-        </header>
-        <div className="body">
-          {!small && <Sidebar groups={GROUPS} pages={nav} active={active} wide={rail.wide} onGo={go} />}
-          <main className="main">
-            <SectionContext.Provider value={entry.label}>
-              <Suspense fallback={<PageLoading />}>
-                <Current key={`${route.page}/${route.id ?? ''}`} id={route.id} />
-              </Suspense>
-            </SectionContext.Provider>
-          </main>
-        </div>
-      </div>
+      <ConsoleShell groups={GROUPS} pages={nav} active={entry.hidden ?? entry.id} onGo={go} person={person}
+        onProfile={() => go('profile')} onSignOut={session.signOut}>
+        <SectionContext.Provider value={entry.label}>
+          <Suspense fallback={<PageLoading />}>
+            <Current key={`${route.page}/${route.id ?? ''}`} id={route.id} />
+          </Suspense>
+        </SectionContext.Provider>
+      </ConsoleShell>
     </Navigation.Provider>
   );
 }

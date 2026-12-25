@@ -1,11 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Chip, Group, SegmentedControl, Select, Text, Tooltip } from '@mantine/core';
+import { Button, Group, SegmentedControl, Select, Text, Tooltip } from '../ui/kit';
 import { useState } from 'react';
 import { type Audit, useApi } from '../api';
 import { Braces, ChevronRight, Copy, Download } from '../icons';
 import { CodeBlock, type Column, DataTable, ListShell, Page, useListing } from '../ui';
 import { Filter } from '../ui/Filter';
-import { Orb } from '../ui/Orb';
+import { NameAvatar } from '../ui/NameAvatar';
 import { RowMenu } from '../ui/RowMenu';
 import { stamp } from '../ui/stamp';
 import { auditDetail } from './shared';
@@ -72,13 +72,12 @@ export default function AuditLog() {
     URL.revokeObjectURL(link.href);
   };
   const time = (iso: string) => stamp(iso, zone);
-  const areas = [...new Set(all.map(area))].sort();
 
   const columns: Column<Record>[] = [
     { key: 'open', title: <span className="sr-only">Open</span>, width: 36,
       render: (r) => <span className="row-caret" data-open={open.has(r.id) || undefined} aria-hidden="true"><ChevronRight size={14} /></span> },
     { key: 'when', title: 'Time', sortable: true, render: (r) => <span className="mono" style={{ whiteSpace: 'nowrap' }}>{time(r.at)}</span> },
-    { key: 'actor', title: 'Who', render: (r) => <Group gap={8} wrap="nowrap"><Orb name={r.actor} size={22} /><Text size="sm">{r.actor}</Text></Group> },
+    { key: 'actor', title: 'Who', render: (r) => <Group gap={8} wrap="nowrap"><NameAvatar name={r.actor} size={28} /><Text size="sm">{r.actor}</Text></Group> },
     { key: 'action', title: 'Action', render: (r) => <span className="mono">{r.action}</span> },
     { key: 'detail', title: 'Detail', render: (r) => (
       <><Text size="sm" className="mono" truncate maw={320}>{r.subject || '—'}</Text>
@@ -91,12 +90,12 @@ export default function AuditLog() {
   ];
 
   return (
-    <Page title="Audit Log" description="Every change, and who made it."
+    <Page title="Audit log" description="Every change made here, and who made it."
       actions={(
         <Group gap={8}>
           <SegmentedControl value={zone} onChange={(v) => setZone(v as 'utc' | 'local')} aria-label="Time zone"
             data={[{ value: 'local', label: 'Local' }, { value: 'utc', label: 'UTC' }]} />
-          <Button variant="default" leftSection={<Download size={14} />} disabled={list.filtered.length === 0} onClick={download}>Export</Button>
+          <Button variant="default" leftSection={<Download size={16} />} disabled={list.filtered.length === 0} onClick={download}>Export</Button>
         </Group>
       )}>
       <ListShell state={{ loading: records.loading && !records.data, error: records.error, count: Math.max(all.length, 1), filtered: list.filtered.length }}
@@ -112,36 +111,27 @@ export default function AuditLog() {
             ))}
           </>
         )}>
-        <div>
+        <>
           <div className="activity">
-            <Group justify="space-between" mb={10}>
-              <Chip.Group multiple value={filters.area} onChange={(v) => { setFilters({ ...filters, area: v }); setSlot(null); list.setPage(1); }}>
-                <Group gap={8}>
-                  {areas.map((a) => (
-                    <Chip key={a} value={a} size="xs" variant="outline">{a} {all.filter((r) => area(r) === a).length.toLocaleString()}</Chip>
-                  ))}
-                </Group>
-              </Chip.Group>
-              {slot && <Button size="compact-xs" variant="subtle" onClick={() => setSlot(null)}>Clear time selection</Button>}
-            </Group>
+            {slot && <Group justify="flex-end" mb={8}><Button size="xs" variant="subtle" onClick={() => setSlot(null)}>Clear time selection</Button></Group>}
             <div className="activity-bars">
               {bars.map((b) => (
                 <Tooltip key={b.from} label={`${time(new Date(b.from).toISOString())}: ${b.total} events`}>
                   <button type="button" aria-label={`${b.total} events from ${time(new Date(b.from).toISOString())}`}
                     aria-pressed={slot?.[0] === b.from} data-dim={(slot && slot[0] !== b.from) || undefined}
                     onClick={() => { setSlot(slot?.[0] === b.from ? null : [b.from, b.to]); list.setPage(1); }}>
-                    <i style={{ height: `${(b.total / peak) * 100}%` }}><u style={{ height: 0 }} /></i>
+                    <i style={{ height: `${(b.total / peak) * 100}%` }} />
                   </button>
                 </Tooltip>
               ))}
             </div>
+            <Text size="xs" c="dimmed" mt={8}>
+              {list.filtered.length.toLocaleString()} of {all.length.toLocaleString()}{all.length === LIMIT ? '+' : ''} events
+            </Text>
           </div>
-          <Text size="xs" c="dimmed" my={8}>
-            {list.filtered.length.toLocaleString()} of {all.length.toLocaleString()}{all.length === LIMIT ? '+' : ''} events
-          </Text>
           <DataTable label="Audit events" columns={columns} rows={within} listing={list} rowKey={(r) => r.id} onRowClick={toggle}
             expanded={(r) => (open.has(r.id) ? <div className="audit-json"><CodeBlock code={JSON.stringify(r, null, 2)} /></div> : null)} />
-        </div>
+        </>
       </ListShell>
     </Page>
   );

@@ -1,9 +1,9 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Card, List, Select, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Button, Card, List, Select, SimpleGrid, Stack, Text, Title } from '../../ui/kit';
 import { useState } from 'react';
 import { api, useApi } from '../../api';
 import { Check } from '../../icons';
-import { EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../../ui';
+import { type Column, DataTable, EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../../ui';
 import { Loading } from '../../ui/Loading';
 import { TestBanner, count, date, price, useAccount } from '../shared';
 import type { CustomerPlan, OrgCard } from '../types';
@@ -47,8 +47,8 @@ export default function Plans() {
   if (!data) return <Page title="Plans"><Loading /></Page>;
   if (data.plans.length === 0) {
     return (
-      <Page title="Plans" description="Pick the plan for each organization.">
-        <EmptyBlock art="documents" title="No plans yet" description="Plans appear here once offered."
+      <Page title="Plans" description="Compare plans and pick one per organization.">
+        <EmptyBlock art="plans" title="No plans yet" description="Plans appear here once offered."
           action={<Button variant="default" onClick={() => go('overview')}>Back to Overview</Button>} />
       </Page>
     );
@@ -61,23 +61,33 @@ export default function Plans() {
     else setBusy('');
   };
   const retired = org && !data.plans.some((p) => p.id === org.plan.id);
+  const rows: { key: string; label: string; value: (p: CustomerPlan) => string }[] = [
+    ...ROWS.map(([k, label]) => ({ key: k, label, value: (p: CustomerPlan) => cell(p, k) })),
+    { key: 'skills-included', label: 'Skills', value: skills },
+    { key: 'insights', label: 'Playground insights', value: (p) => (on(p, 'playground_insights') ? 'Included' : '—') },
+    { key: 'intelligence', label: 'Intelligence', value: (p) => (on(p, 'intelligence') ? 'Included' : '—') },
+  ];
+  const compare: Column<(typeof rows)[number]>[] = [
+    { key: 'label', title: 'Limit', render: (r) => r.label },
+    ...data.plans.map((p) => ({ key: p.id, title: p.name, render: (r: (typeof rows)[number]) => <span className="tabular">{r.value(p)}</span> })),
+  ];
   return (
-    <Page title="Plans" description="Pick the plan for each organization."
+    <Page title="Plans" description="Compare plans and pick one per organization."
       actions={owned.length > 1 && (
-        <Select aria-label="Organization" value={key} onChange={setKey} allowDeselect={false} w={260}
+        <Select aria-label="Organization" value={key} onChange={setKey} w={260} maw="100%"
           data={owned.map((o) => ({ value: o.key, label: `${o.name} (${o.org_id}), ${o.plan.name}` }))} />
       )}>
       <TestBanner />
-      {owned.length === 0 && <Alert variant="light" title="Only the owner can change plans.">You can still compare them here.</Alert>}
-      {retired && <Alert variant="light" title="Not offered">{org!.plan.name} is no longer sold. You can keep it.</Alert>}
+      {owned.length === 0 && <Alert title="Only the owner can change plans.">You can still compare them here.</Alert>}
+      {retired && <Alert title="Not offered">{org!.plan.name} is no longer sold. You can keep it.</Alert>}
       <SimpleGrid cols={{ base: 1, md: Math.min(3, data.plans.length) }} spacing="lg">
         {data.plans.map((plan) => {
           const cta = account.billing.enabled ? action(org, plan) : null;
           return (
-            <Card key={plan.id} withBorder padding="lg">
+            <Card key={plan.id} padding="lg" sx={org?.plan.id === plan.id ? { borderColor: 'primary.main', boxShadow: '0 0 0 1px var(--c-accent)' } : undefined}>
               <Stack gap="sm" h="100%">
-                <Title order={3}>{plan.name}</Title>
-                <Text size="xl" fw={700}>{price(plan.price, plan.currency)}</Text>
+                <Title order={2} fz="1.125rem" fw={600}>{plan.name}</Title>
+                <Text fz="1.5rem" fw={600}>{price(plan.price, plan.currency)}</Text>
                 <Text size="sm" c="dimmed">{plan.description}</Text>
                 <List size="sm" spacing={4} icon={<Check size={14} />}>{plan.highlights.map((h) => <List.Item key={h}>{h}</List.Item>)}</List>
                 <span style={{ flex: 1 }} />
@@ -94,27 +104,7 @@ export default function Plans() {
         })}
       </SimpleGrid>
       <Section title="Compare limits">
-        <Table.ScrollContainer minWidth={480}>
-          <Table aria-label="Compare limits">
-            <Table.Thead><Table.Tr><Table.Th />{data.plans.map((p) => <Table.Th key={p.id}>{p.name}</Table.Th>)}</Table.Tr></Table.Thead>
-            <Table.Tbody>
-              {ROWS.map(([k, label]) => (
-                <Table.Tr key={k}><Table.Td>{label}</Table.Td>
-                  {data.plans.map((p) => <Table.Td key={p.id} className="tabular">{cell(p, k)}</Table.Td>)}
-                </Table.Tr>
-              ))}
-              <Table.Tr><Table.Td>Skills</Table.Td>
-                {data.plans.map((p) => <Table.Td key={p.id}>{skills(p)}</Table.Td>)}
-              </Table.Tr>
-              <Table.Tr><Table.Td>Playground insights</Table.Td>
-                {data.plans.map((p) => <Table.Td key={p.id}>{on(p, 'playground_insights') ? 'Included' : '—'}</Table.Td>)}
-              </Table.Tr>
-              <Table.Tr><Table.Td>Intelligence</Table.Td>
-                {data.plans.map((p) => <Table.Td key={p.id}>{p.features.find((f) => f.key === 'intelligence')?.on ? 'Included' : '—'}</Table.Td>)}
-              </Table.Tr>
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+        <DataTable label="Compare limits" columns={compare} rows={rows} rowKey={(r) => r.key} />
       </Section>
     </Page>
   );
