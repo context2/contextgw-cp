@@ -2,7 +2,7 @@
 // The frame of the operator console and the customer portal: the app shell, the header with the brand, the theme switch
 // and the user menu, and the grouped sidebar; a rail of icons on a tablet and a drawer behind a menu button on a phone.
 import {
-  AppShell, Box, ColorSchemeToggle, Drawer, Header, IconButton, Sidebar, Typography, UserMenu, useMediaQuery,
+  AppShell, Box, ColorSchemeToggle, Drawer, Header, IconButton, Sidebar, UserMenu, useMediaQuery,
 } from '@wso2/oxygen-ui';
 import { type MouseEvent, type ReactNode, useMemo, useState } from 'react';
 import { LogOut, Menu2, X } from '../icons';
@@ -64,17 +64,16 @@ export function ConsoleShell(props: {
             '& > *': { flexShrink: 0, m: '0 !important', position: 'relative' } }}>
             <ColorSchemeToggle />
             <UserMenu>
-              <UserMenu.Trigger name={props.person.name} avatar={avatarUri(props.person.name)} showName={false}
+              <UserMenu.Trigger name={props.person.name} avatar={avatarUri(props.person.name)} showName={wide}
                 aria-label={`${props.person.name}, account menu`}
-                sx={{ width: 40, height: 40, flexShrink: 0, '& .MuiAvatar-root': { width: 32, height: 32, flexShrink: 0 } }} />
+                sx={{ maxWidth: 220, width: wide ? 'auto' : 40, height: 40, flexShrink: 0, '& .MuiUserMenu-nameText, & > span:last-of-type': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 160, display: 'block' },
+                  '& .MuiAvatar-root': { width: 32, height: 32, flexShrink: 0 } }} />
               <UserMenu.Header name={props.person.name} avatar={avatarUri(props.person.name)} email={props.person.email ?? ''} role={props.person.role} />
               <UserMenu.Divider />
               <UserMenu.Item icon={<RailIcon name="profile" size={18} />} label="Profile" onClick={props.onProfile} />
               <UserMenu.Divider />
               <UserMenu.Logout icon={<LogOut size={18} />} label="Sign out" onClick={props.onSignOut} />
             </UserMenu>
-            {/* the name beside the avatar, where it fits; the avatar button names the menu itself */}
-            {wide && <Typography component="span" sx={{ maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.875rem', fontWeight: 500 }}>{props.person.name}</Typography>}
           </Header.Actions>
         </Header>
       </AppShell.Navbar>
