@@ -64,7 +64,7 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
       </Stack>) },
     { key: 'status', title: 'Status', render: (a) => <StatusBadge tone={tone(a.status)}>{a.status}</StatusBadge> },
     { key: 'last', title: 'Last active', sortable: true, render: (a) => <Stamp iso={a.last_active} /> },
-    { key: 'tokens', title: 'Tokens', align: 'right', value: (a) => a.tokens_active, render: (a) => <span className="tabular">{a.tokens_active ?? '—'}</span> },
+    { key: 'tokens', title: 'Tokens', value: (a) => a.tokens_active, render: (a) => <span className="tabular">{a.tokens_active ?? '—'}</span> },
   ];
   if (view.error) return <ErrorBlock error={view.error} />;
   if (!view.data) return <TableLoading />;

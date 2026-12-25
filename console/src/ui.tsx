@@ -234,7 +234,6 @@ export type Listing<T> = ReturnType<typeof useListing<T>>;
 
 export interface Column<T> {
   key: string; title: ReactNode; render: (row: T) => ReactNode; sortable?: boolean; width?: number | string;
-  align?: 'left' | 'right';
   /** The cell's plain value: a column whose every row has none is hidden. */
   value?: (row: T) => unknown;
 }
@@ -258,8 +257,8 @@ const MENU_PAPER = { sx: { minWidth: 200, borderRadius: '12px', mt: 0.5, bgcolor
   border: '1px solid var(--c-divider)', boxShadow: '0 12px 32px rgb(0 0 0 / 14%)', '& .MuiMenuItem-root': { minHeight: 40, gap: 1.5, fontSize: '0.875rem' } } };
 const GRID_TEXT = {
   columnMenuSortAsc: 'Sort ascending', columnMenuSortDesc: 'Sort descending', columnMenuUnsort: 'Unsort', columnMenuHideColumn: 'Hide column',
-  columnMenuManageColumns: 'Manage columns', columnMenuLabel: 'Column options', columnsManagementShowHideAllText: 'Show all',
-  columnsManagementReset: 'Reset columns', columnsManagementSearchTitle: 'Search columns', columnsManagementNoColumns: 'No columns',
+  columnMenuManageColumns: 'Manage columns', columnMenuLabel: 'Column options', columnsManagementShowHideAllText: 'Show/hide all',
+  columnsManagementReset: 'Reset', columnsManagementSearchTitle: 'Search columns', columnsManagementNoColumns: 'No columns',
 };
 const GRID_ICONS = {
   columnMenuIcon: () => <MoreVertical size={16} />, columnMenuSortAscendingIcon: () => <ArrowUp size={16} />, columnMenuSortDescendingIcon: () => <ArrowDown size={16} />,
@@ -358,8 +357,8 @@ export function DataTable<T>({ columns: given, rows, rowKey, onRowClick, listing
                   const active = listing?.column === c.key;
                   const canSort = !!(c.sortable && listing);
                   return (
-                    <ListingTable.Cell key={c.key} style={{ width: c.width }} align={c.align} sortDirection={active ? listing!.direction : false}>
-                      <span className="head-cell" data-align={c.align}>
+                    <ListingTable.Cell key={c.key} style={{ width: c.width }} sortDirection={active ? listing!.direction : false}>
+                      <span className="head-cell">
                         {canSort ? (
                           <TableSortLabel active={active} direction={active ? listing!.direction : 'asc'} onClick={() => listing!.toggleSort(c.key)}>{c.title}</TableSortLabel>
                         ) : c.title}
@@ -383,7 +382,7 @@ export function DataTable<T>({ columns: given, rows, rowKey, onRowClick, listing
                       onKeyDown={onRowClick ? (e) => {
                         if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick(row); }
                       } : undefined}>
-                      {cols.map((c) => <ListingTable.Cell key={c.key} align={c.align}>{c.render(row)}</ListingTable.Cell>)}
+                      {cols.map((c) => <ListingTable.Cell key={c.key}>{c.render(row)}</ListingTable.Cell>)}
                     </ListingTable.Row>
                     {below && <ListingTable.Row className="row-expanded"><ListingTable.Cell colSpan={cols.length}><div role="region" aria-label="Details">{below}</div></ListingTable.Cell></ListingTable.Row>}
                   </Fragment>
@@ -404,7 +403,7 @@ export function DataTable<T>({ columns: given, rows, rowKey, onRowClick, listing
   }
   const grid: GridColDef[] = all.map((c) => ({
     field: c.key, headerName: typeof c.title === 'string' ? c.title : '', renderHeader: typeof c.title === 'string' ? undefined : () => c.title,
-    sortable: !!(c.sortable && listing), align: c.align ?? 'left', headerAlign: c.align ?? 'left', disableColumnMenu: isControl(c), hideable: !fixed.has(c.key),
+    sortable: !!(c.sortable && listing), align: 'left', headerAlign: 'left', disableColumnMenu: isControl(c), hideable: !fixed.has(c.key),
     ...(typeof c.width === 'number' ? { width: c.width } : { flex: 1, minWidth: 150 }),
     renderCell: (p: GridRenderCellParams) => c.render(p.row as T),
     valueGetter: () => null,

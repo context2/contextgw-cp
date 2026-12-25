@@ -107,9 +107,9 @@ function UsageTab({ data, catalog, gid }: { data: Data; catalog: Catalog; gid: s
         <a style={{ fontSize: 12 }} href={`/tenant/${t.tenant}`}
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); go('tenant', t.tenant); }}>{t.tenant}</a></div>) },
     { key: 'plan', title: 'Plan', render: (t) => catalog.plans[t.plan_id]?.name ?? t.plan_id },
-    { key: 'calls', title: 'Calls today', align: 'right', render: (t) => <span className="tabular">{num(t.calls_today)} / {num(catalog.plans[t.plan_id]?.limits.intelligence_calls_per_day)}</span> },
-    { key: 'tokens', title: 'Tokens, 30 days', sortable: true, align: 'right', render: (t) => <span className="tabular">{num(t.tokens30)}</span> },
-    { key: 'cost', title: 'Cost', sortable: true, align: 'right', render: (t) => <span className="tabular">{money(t.cost30)}</span> },
+    { key: 'calls', title: 'Calls today', render: (t) => <span className="tabular">{num(t.calls_today)} / {num(catalog.plans[t.plan_id]?.limits.intelligence_calls_per_day)}</span> },
+    { key: 'tokens', title: 'Tokens, 30 days', sortable: true, render: (t) => <span className="tabular">{num(t.tokens30)}</span> },
+    { key: 'cost', title: 'Cost', sortable: true, render: (t) => <span className="tabular">{money(t.cost30)}</span> },
   ];
   const now = rows.filter((u) => u.day === today());
   return (
