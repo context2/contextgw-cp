@@ -195,3 +195,6 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 /* One hairline between rows and above the footer: a cell draws only its bottom line, and the last row none */
 .data-grid .MuiDataGrid-cell { border-top: 0 !important; }
 .data-grid .MuiDataGrid-row--lastVisible .MuiDataGrid-cell { border-bottom: 0 !important; }
+
+/* The agent's sources, as small icons beside its name */
+.source-mark { display: inline-flex; color: var(--c-muted); }

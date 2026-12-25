@@ -15,6 +15,8 @@ import {
   PiCopy,
   PiDownloadSimple,
   PiDotsThreeVerticalBold,
+  PiHardDrives,
+  PiIdentificationBadge,
   PiEye,
   PiEyeSlash,
   PiFunnel,
@@ -58,6 +60,9 @@ export const Lock = icon(PiLockFill);
 export const LogOut = icon(PiSignOut);
 export const Menu2 = icon(PiList);
 export const MoreVertical = icon(PiDotsThreeVerticalBold);
+// Where an agent comes from: the identity directory or a gateway
+export const IdentityMark = icon(PiIdentificationBadge);
+export const GatewayMark = icon(PiHardDrives);
 export const Play = icon(PiPlay);
 export const NoticeError = icon(PiWarningCircle);
 export const NoticeInfo = icon(PiInfo);

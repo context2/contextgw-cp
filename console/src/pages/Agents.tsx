@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Button, Group, Stack, Text } from '../ui/kit';
+import { Alert, Badge, Button, Group, Stack, Text, Tooltip } from '../ui/kit';
 import { useState } from 'react';
 import { type Agent, type Agents as Data, type Gateway, useApi } from '../api';
-import { ExternalLink } from '../icons';
+import { ExternalLink, GatewayMark, IdentityMark } from '../icons';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, Stamp, Summary, useGo, useListing } from '../ui';
 import { Filter } from '../ui/Filter';
 import { TableLoading } from '../ui/Loading';
@@ -42,15 +42,16 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
   const console = gateways.data?.gateways[0]?.url;
   const columns: Column<Agent>[] = [
     { key: 'name', title: 'Agent', sortable: true, render: (a) => (
-      <Group gap={12} wrap="nowrap"><NameAvatar name={a.name} kind="agent" size={32} /><div style={{ minWidth: 0 }}><Text size="sm" fw={500} truncate>{a.name}</Text>
+      <Group gap={12} wrap="nowrap"><NameAvatar name={a.name} kind="agent" size={32} /><div style={{ minWidth: 0 }}>
+        <Group gap={6} wrap="nowrap"><Text size="sm" fw={500} truncate>{a.name}</Text>
+          {a.sources.map((s) => (
+            <Tooltip key={s} label={s === 'identity' ? `Identity${a.identity_id ? ` ${a.identity_id}` : ''}` : 'Gateway'}>
+              <span className="source-mark" role="img" aria-label={s === 'identity' ? 'Identity' : 'Gateway'}>
+                {s === 'identity' ? <IdentityMark size={16} /> : <GatewayMark size={16} />}
+              </span>
+            </Tooltip>))}
+        </Group>
         <Text size="xs" c="dimmed" className="mono" truncate title={a.id}>{a.id}</Text></div></Group>) },
-    { key: 'source', title: 'Source', render: (a) => (
-      <Group gap={4} wrap="wrap">{a.sources.map((s) => (
-        <Badge key={s} variant="light" className="badge-status" color={s === 'identity' ? 'blue' : 'teal'}
-          title={s === 'identity' && a.identity_id ? `Identity ${a.identity_id}` : undefined}>
-          {s === 'identity' ? 'Identity' : 'Gateway'}
-        </Badge>))}
-      </Group>) },
     { key: 'tenant', title: 'Tenant', render: (a) => (a.tenant
       ? <a href={`/tenant/${a.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', a.tenant!); }}>{a.tenant}</a>
       : <Text size="sm" c="dimmed">Not in a tenant</Text>) },
