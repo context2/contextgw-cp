@@ -179,3 +179,11 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 
 /* The agent's sources, as small icons beside its name */
 .source-mark { display: inline-flex; color: var(--c-muted); }
+
+/* The plan comparison: a label column and one equal column per plan, filling the card */
+.compare { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.875rem; }
+.compare :is(th, td) { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--c-divider); vertical-align: middle; }
+.compare thead th { height: 48px; padding: 0 16px; font-size: 0.8125rem; font-weight: 600; color: var(--table-head-fg); background: var(--table-head-bg); }
+.compare tbody th { width: 28%; font-weight: 400; color: var(--c-text); }
+.compare tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.compare td.muted { color: var(--c-muted); }

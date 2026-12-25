@@ -3,7 +3,7 @@ import { Alert, Button, Card, List, Select, SimpleGrid, Stack, Text, Title } fro
 import { useState } from 'react';
 import { api, useApi } from '../../api';
 import { Check } from '../../icons';
-import { type Column, DataTable, EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../../ui';
+import { EmptyBlock, ErrorBlock, Page, Section, notify, useGo } from '../../ui';
 import { Loading } from '../../ui/Loading';
 import { TestBanner, count, date, price, useAccount } from '../shared';
 import type { CustomerPlan, OrgCard } from '../types';
@@ -15,12 +15,13 @@ const ROWS: [string, string][] = [
   ['skills', 'Skills held'], ['skill_bytes', 'Skill storage'],
 ];
 
+const NOT_INCLUDED = 'Not included';
 const on = (p: CustomerPlan, key: string) => !!p.features.find((f) => f.key === key)?.on;
-const skills = (p: CustomerPlan) => (!on(p, 'skills') ? 'Not included' : on(p, 'skills_smart') ? 'Included, with smart review' : 'Included');
-// Skill limits read as dashes on a plan without skills; storage reads in MB
+const skills = (p: CustomerPlan) => (!on(p, 'skills') ? NOT_INCLUDED : on(p, 'skills_smart') ? 'Included, with smart review' : 'Included');
+// A limit the plan does not have reads Not included; storage reads in MB
 function cell(p: CustomerPlan, key: string) {
   const value = p.limits.find((l) => l.key === key)?.value;
-  if (key.startsWith('skill') && !on(p, 'skills')) return '—';
+  if (key.startsWith('skill') && !on(p, 'skills')) return NOT_INCLUDED;
   return key === 'skill_bytes' && value ? `${(value / 1_000_000).toLocaleString()} MB` : count(value);
 }
 
@@ -64,12 +65,8 @@ export default function Plans() {
   const rows: { key: string; label: string; value: (p: CustomerPlan) => string }[] = [
     ...ROWS.map(([k, label]) => ({ key: k, label, value: (p: CustomerPlan) => cell(p, k) })),
     { key: 'skills-included', label: 'Skills', value: skills },
-    { key: 'insights', label: 'Playground insights', value: (p) => (on(p, 'playground_insights') ? 'Included' : '—') },
-    { key: 'intelligence', label: 'Intelligence', value: (p) => (on(p, 'intelligence') ? 'Included' : '—') },
-  ];
-  const compare: Column<(typeof rows)[number]>[] = [
-    { key: 'label', title: 'Limit', render: (r) => r.label },
-    ...data.plans.map((p) => ({ key: p.id, title: p.name, render: (r: (typeof rows)[number]) => <span className="tabular">{r.value(p)}</span> })),
+    { key: 'insights', label: 'Playground insights', value: (p) => (on(p, 'playground_insights') ? 'Included' : NOT_INCLUDED) },
+    { key: 'intelligence', label: 'Intelligence', value: (p) => (on(p, 'intelligence') ? 'Included' : NOT_INCLUDED) },
   ];
   return (
     <Page title="Plans" description="Compare plans and pick one per organization."
@@ -104,7 +101,22 @@ export default function Plans() {
         })}
       </SimpleGrid>
       <Section title="Compare limits">
-        <DataTable label="Compare limits" columns={compare} rows={rows} rowKey={(r) => r.key} />
+        <div className="table-wrap">
+          <table className="compare" aria-label="Compare limits">
+            <thead><tr><th scope="col">Limit</th>{data.plans.map((p) => <th key={p.id} scope="col">{p.name}</th>)}</tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.key}>
+                  <th scope="row">{r.label}</th>
+                  {data.plans.map((p) => {
+                    const v = r.value(p);
+                    return <td key={p.id} className={v === NOT_INCLUDED ? 'muted' : 'tabular'}>{v}</td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Section>
     </Page>
   );

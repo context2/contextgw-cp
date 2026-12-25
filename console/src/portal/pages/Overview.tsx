@@ -1,7 +1,16 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { ActionButton, EmptyBlock, Facts, Page, Section, Summary, notify, useGo } from '../../ui';
-import { Alert, Group, Text } from '../../ui/kit';
+import { ActionButton, type Column, DataTable, EmptyBlock, Page, Section, Summary, notify, useGo } from '../../ui';
+import { Alert, Text } from '../../ui/kit';
 import { BillingStatus, OpenConsole, OrgTable, TestBanner, date, openBilling, price, useAccount } from '../shared';
+import type { OrgCard } from '../types';
+
+const billing: Column<OrgCard>[] = [
+  { key: 'name', title: 'Organization', render: (o) => o.name },
+  { key: 'plan', title: 'Plan', render: (o) => o.plan.name },
+  { key: 'price', title: 'Price', render: (o) => <span className="tabular">{price(o.plan.price, o.plan.currency)}</span> },
+  { key: 'status', title: 'Status', render: (o) => <BillingStatus org={o} /> },
+  { key: 'renews', title: 'Renews', render: (o) => (o.billing.renews_at ? <span className="tabular">{date(o.billing.renews_at)}</span> : 'Not scheduled') },
+];
 
 export default function Overview() {
   const go = useGo();
@@ -37,13 +46,7 @@ export default function Overview() {
       {owned.length > 0 && (
         <Section title="Billing" description="Plans you pay for, and when they renew." actions={manage}>
           {paid.length === 0 ? <Text size="sm" c="dimmed">No organization is on a paid plan.</Text> : (
-            <Facts items={paid.map((o) => [o.name, (
-              <Group key={o.key} gap={8}>
-                <span>{o.plan.name}, {price(o.plan.price, o.plan.currency)}</span>
-                <BillingStatus org={o} />
-                {o.billing.renews_at && <Text size="xs" c="dimmed" component="span">Renews {date(o.billing.renews_at)}</Text>}
-              </Group>
-            )])} />
+            <DataTable label="Billing" columns={billing} rows={paid} rowKey={(o) => o.key} />
           )}
         </Section>
       )}

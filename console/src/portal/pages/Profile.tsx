@@ -65,7 +65,7 @@ export default function Profile() {
       <TabPanel id="profile" value={tab}>
         {tab === 'profile' && (
           <Section title="You" description="The name and email you sign in with.">
-            <Facts items={[['Name', account.person.name || '—'], ['Email', account.person.email || '—']]} />
+            <Facts items={[['Name', account.person.name || 'Not set'], ['Email', account.person.email || 'Not set']]} />
           </Section>
         )}
         {tab === 'security' && (

@@ -60,8 +60,8 @@ export default function Organization({ id }: { id?: string }) {
   }
   if (!data) return <PageLoading />;
   const members: Column<Member>[] = [
-    { key: 'name', title: 'Name', render: (m) => m.name || m.email || '—' },
-    { key: 'email', title: 'Email', render: (m) => m.email || '—' },
+    { key: 'name', title: 'Name', render: (m) => m.name || m.email || 'Not set' },
+    { key: 'email', title: 'Email', render: (m) => m.email || 'Not set' },
     { key: 'role', title: 'Role', render: (m) => (m.relation === 'owner' ? 'Owner' : (m.role ?? 'member').replace(/^./, (c) => c.toUpperCase())) },
     { key: 'joined', title: 'Joined', render: (m) => date(m.joined_at) },
   ];

@@ -17,8 +17,8 @@ const money = (cents: number, currency = 'usd') =>
 export const price = (cents: number, currency = 'usd') => (cents ? `${money(cents, currency)} / month` : 'No charge');
 // A day as 2026-12-24, the date part of the console's standard stamp
 export const date = (iso?: string | null) => (
-  iso && !Number.isNaN(new Date(iso).getTime()) ? stamp(iso, 'local').slice(0, 10) : '—');
-export const count = (n?: number | null) => (n === null || n === undefined ? '—' : n.toLocaleString());
+  iso && !Number.isNaN(new Date(iso).getTime()) ? stamp(iso, 'local').slice(0, 10) : 'Not set');
+export const count = (n?: number | null) => (n === null || n === undefined ? 'Not set' : n.toLocaleString());
 
 const BILLING: Record<string, [Tone, string]> = {
   active: ['success', 'Active'], trialing: ['success', 'Trial'], past_due: ['warning', 'Payment failed'],
@@ -49,7 +49,7 @@ function usageLine(org: OrgCard) {
     if (used === null) return null;
     return `${compact(used)}${cap ? ` of ${compact(cap)}` : ''} ${label}`;
   };
-  return [pair('spaces', 'spaces'), pair('documents', 'docs'), pair('searches_today', 'searches today')].filter(Boolean).join(', ') || '—';
+  return [pair('spaces', 'spaces'), pair('documents', 'docs'), pair('searches_today', 'searches today')].filter(Boolean).join(', ') || 'None yet';
 }
 
 function consoleLink(account: Account, org?: string) {
