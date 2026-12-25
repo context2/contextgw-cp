@@ -6,7 +6,7 @@ import {
   FormControlLabel, IconButton, InputAdornment, Link, ListingTable, Menu as MuiMenu, MenuItem, PageTitle, Paper, Popover as MuiPopover,
   Stack as MuiStack, Switch, TablePagination, TableSortLabel, TextField, Typography,
 } from '@wso2/oxygen-ui';
-import { type CSSProperties, Fragment, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, isValidElement, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Columns, Copy, EyeOff, MoreVertical, Search } from './icons';
 import { EmptyArt } from './ui/EmptyArt';
 import { DetailsList } from './ui/FormRows';
@@ -321,6 +321,25 @@ const sortTo = <T,>(listing: Listing<T>, field: string, dir: Direction) => {
   if (field !== listing.column && dir === 'desc') listing.toggleSort(field);
 };
 
+// The text a cell would show, read from its element tree: how wide a column needs to be comes from the longest of these
+function textOf(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join(' ');
+  if (isValidElement(node)) return textOf((node.props as { children?: ReactNode }).children);
+  return '';
+}
+
+// A column's share of the width and its smallest width, from the longest text in it and its header
+function sizeOf<T>(c: Column<T>, rows: T[]): { flex: number; minWidth: number } {
+  const texts = rows.slice(0, 60).map((r) => textOf(c.render(r)));
+  const header = typeof c.title === 'string' ? c.title.length + 4 : 8;
+  // A cell with no readable text (a component of its own) gets a middling share
+  const longest = Math.max(header, ...texts.map((s) => (s.trim() ? s.length * (/^[A-Z0-9 ,.:-]+$/.test(s.trim()) ? 1.15 : 1) : 18)));
+  const chars = Math.min(Math.max(longest, 6), 44);
+  return { flex: chars, minWidth: Math.min(Math.max(Math.min(chars, 26) * 7.5 + 36, 110), 200) };
+}
+
 /**
  * A table: the data grid in its card, one header style, a column menu (sort, hide column, manage columns) and a rows per
  * page footer past ten rows. `expanded` opens a row in place, drawn with the same header and menus.
@@ -404,7 +423,7 @@ export function DataTable<T>({ columns: given, rows, rowKey, onRowClick, listing
   const grid: GridColDef[] = all.map((c) => ({
     field: c.key, headerName: typeof c.title === 'string' ? c.title : '', renderHeader: typeof c.title === 'string' ? undefined : () => c.title,
     sortable: !!(c.sortable && listing), align: 'left', headerAlign: 'left', disableColumnMenu: isControl(c), hideable: !fixed.has(c.key),
-    ...(typeof c.width === 'number' ? { width: c.width } : { flex: 1, minWidth: 150 }),
+    ...(typeof c.width === 'number' ? { width: c.width } : sizeOf(c, shown)),
     renderCell: (p: GridRenderCellParams) => c.render(p.row as T),
     valueGetter: () => null,
   }));

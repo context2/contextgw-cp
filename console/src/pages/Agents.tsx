@@ -42,26 +42,23 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
   const console = gateways.data?.gateways[0]?.url;
   const columns: Column<Agent>[] = [
     { key: 'name', title: 'Agent', sortable: true, render: (a) => (
-      <Group gap={12} wrap="nowrap"><NameAvatar name={a.name} kind="agent" size={32} /><div><Text size="sm" fw={500}>{a.name}</Text>
-        <Text size="xs" c="dimmed" className="mono">{a.id}</Text></div></Group>) },
+      <Group gap={12} wrap="nowrap"><NameAvatar name={a.name} kind="agent" size={32} /><div style={{ minWidth: 0 }}><Text size="sm" fw={500} truncate>{a.name}</Text>
+        <Text size="xs" c="dimmed" className="mono" truncate title={a.id}>{a.id}</Text></div></Group>) },
     { key: 'source', title: 'Source', render: (a) => (
-      <Group gap={4} wrap="nowrap">{a.sources.map((s) => (
+      <Group gap={4} wrap="wrap">{a.sources.map((s) => (
         <Badge key={s} variant="light" className="badge-status" color={s === 'identity' ? 'blue' : 'teal'}
           title={s === 'identity' && a.identity_id ? `Identity ${a.identity_id}` : undefined}>
           {s === 'identity' ? 'Identity' : 'Gateway'}
         </Badge>))}
       </Group>) },
-    { key: 'tenant', title: 'Tenant', render: (a) => (
-      <Stack gap={0}>
-        {a.tenant
-          ? <a href={`/tenant/${a.tenant}`}
-            onClick={(e) => { e.preventDefault(); go('tenant', a.tenant!); }}>{a.tenant}</a>
-          : <Text size="sm" c="dimmed">Not in a tenant</Text>}
-        {a.org && (a.tenant
-          ? <a className="mono" style={{ fontSize: 12 }} href={`/organization/${a.tenant}/${a.org}`}
-            onClick={(e) => { e.preventDefault(); go('organization', `${a.tenant}/${a.org}`); }}>{a.org}</a>
-          : <Text size="xs" c="dimmed" className="mono">{a.org}</Text>)}
-      </Stack>) },
+    { key: 'tenant', title: 'Tenant', render: (a) => (a.tenant
+      ? <a href={`/tenant/${a.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', a.tenant!); }}>{a.tenant}</a>
+      : <Text size="sm" c="dimmed">Not in a tenant</Text>) },
+    { key: 'org', title: 'Organization', render: (a) => (a.org
+      ? (a.tenant
+        ? <a className="mono" href={`/organization/${a.tenant}/${a.org}`} onClick={(e) => { e.preventDefault(); go('organization', `${a.tenant}/${a.org}`); }}>{a.org}</a>
+        : <Text size="sm" className="mono">{a.org}</Text>)
+      : <Text size="sm" c="dimmed">None</Text>) },
     { key: 'status', title: 'Status', render: (a) => <StatusBadge tone={tone(a.status)}>{a.status}</StatusBadge> },
     { key: 'last', title: 'Last active', sortable: true, render: (a) => <Stamp iso={a.last_active} /> },
     { key: 'tokens', title: 'Tokens', value: (a) => a.tokens_active, render: (a) => <span className="tabular">{a.tokens_active ?? '—'}</span> },

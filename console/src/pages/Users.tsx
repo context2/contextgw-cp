@@ -34,16 +34,16 @@ export function Accounts({ tenant }: { tenant?: string }) {
   });
   const tenants = [...new Set((view.data?.users ?? []).map((u) => u.tenant).filter((t): t is string => !!t))].sort();
   // The organization sits under the tenant, so the table needs no column of its own for it
-  const org = (u: Account) => (u.org || u.ou
-    ? <Text size="xs" c="dimmed" className="mono" style={{ opacity: u.org ? 1 : 0.6 }}>{u.org ?? u.ou}</Text> : null);
   const columns: Column<Account>[] = [
     { key: 'name', title: 'Account', sortable: true, render: (u) => (
       <Group gap={12} wrap="nowrap"><NameAvatar name={u.name} size={32} /><div><Text size="sm" fw={500}>{u.name}</Text>
         <Text size="xs" c="dimmed">{u.email ?? u.username ?? u.id}</Text></div></Group>) },
     { key: 'tenant', title: 'Tenant', render: (u) => (u.tenant
       ? <div><a href={`/tenant/${u.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', u.tenant!); }}>{u.tenant}</a>
-        {u.owner && <Text size="xs" c="dimmed">Owner</Text>}{org(u)}</div>
-      : <div><Text size="sm" c="dimmed">Not in a tenant</Text>{org(u)}</div>) },
+        {u.owner && <Text size="xs" c="dimmed">Owner</Text>}</div>
+      : <Text size="sm" c="dimmed">Not in a tenant</Text>) },
+    { key: 'org', title: 'Organization', render: (u) => (u.org || u.ou
+      ? <Text size="sm" className="mono" style={{ opacity: u.org ? 1 : 0.6 }}>{u.org ?? u.ou}</Text> : <Text size="sm" c="dimmed">None</Text>) },
     { key: 'type', title: 'Type', value: (u) => u.type, render: (u) => u.type },
     { key: 'status', title: 'Status', render: (u) => (
       <span title={u.reason ? REASONS[u.reason] ?? u.reason : undefined}>
