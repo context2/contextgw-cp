@@ -412,7 +412,7 @@ def test_an_invoice_mail_carries_the_pay_link(store, settings, mailer, recorder)
 
 def test_the_wordmark_is_text_and_the_footer_names_the_sender(mailer):
     shown = mailer.render("org-reactivated", {"org_name": "x"})
-    assert ">Context Gateway</td>" in shown.html and "Sent by Context Gateway." in shown.text
+    assert ">Context Gateway</td>" in shown.html and "Sent by Context Gateway:" in shown.text
     assert "support@cxt2.xyz" in shown.text and shown.text.startswith("Context Gateway\n")
 
 

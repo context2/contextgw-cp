@@ -56,7 +56,7 @@ const versus = (now: number, before: number) => {
   return `${diff > 0 ? '+' : ''}${diff === 0 ? 'Same as' : `${diff.toLocaleString()} vs`} last month`;
 };
 
-function Skeleton() {
+function OverviewLoading() {
   return (
     <>
       <SummarySkeleton />
@@ -75,7 +75,7 @@ export default function Overview() {
   const d = ready ? view.data : undefined;
   return (
     <Page title="Overview" description="Every gateway, tenant and organization at once.">
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <Skeleton /> : (
+      {view.error ? <ErrorBlock error={view.error} /> : !d ? <OverviewLoading /> : (
         <>
           <Summary items={[
             { label: 'Gateways', info: 'Deployments this control plane signs calls to.', value: d.gateways.length, onClick: () => go('gateways') },
