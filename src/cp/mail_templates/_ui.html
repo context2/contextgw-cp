@@ -2,53 +2,53 @@
 {%- set F %}-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif{% endset -%}
 
 {%- macro h(text) -%}
-<h1 class="ink h1" style="margin:0 0 14px;font:600 24px/32px {{ F }};letter-spacing:-0.01em;color:#09090b">{{ text }}</h1>
+<h1 class="ink h1" style="margin:0 0 14px;font:600 24px/32px {{ F }};letter-spacing:-0.01em;color:#0a0a0a">{{ text }}</h1>
 {%- endmacro -%}
 
 {%- macro p() -%}
-<p class="tx" style="margin:0 0 16px;font:400 15px/24px {{ F }};color:#3f3f46">{{ caller() }}</p>
+<p class="tx" style="margin:0 0 16px;font:400 15px/24px {{ F }};color:#404040">{{ caller() }}</p>
 {%- endmacro -%}
 
 {%- macro b(text) -%}
-<strong class="ink" style="font-weight:600;color:#09090b">{{ text }}</strong>
+<strong class="ink" style="font-weight:600;color:#0a0a0a">{{ text }}</strong>
 {%- endmacro -%}
 
 {%- macro label(text) -%}
-<p class="ink" style="margin:28px 0 8px;font:600 14px/20px {{ F }};color:#09090b">{{ text }}</p>
+<p class="ink" style="margin:28px 0 8px;font:600 14px/20px {{ F }};color:#0a0a0a">{{ text }}</p>
 {%- endmacro -%}
 
 {%- macro small() -%}
-<p class="mu" style="margin:20px 0 0;font:400 13px/20px {{ F }};color:#63636b">{{ caller() }}</p>
+<p class="mu" style="margin:20px 0 0;font:400 13px/20px {{ F }};color:#737373">{{ caller() }}</p>
 {%- endmacro -%}
 
 {%- macro amount(value, caption) -%}
-<p class="ink" style="margin:0;font:600 36px/44px {{ F }};letter-spacing:-0.02em;color:#09090b">{{ value }}</p>
-<p class="mu" style="margin:2px 0 8px;font:400 14px/20px {{ F }};color:#63636b">{{ caption }}</p>
+<p class="ink" style="margin:0;font:600 36px/44px {{ F }};letter-spacing:-0.02em;color:#0a0a0a">{{ value }}</p>
+<p class="mu" style="margin:2px 0 8px;font:400 14px/20px {{ F }};color:#737373">{{ caption }}</p>
 {%- endmacro -%}
 
 {#- A bordered table of labels and values: amounts, dates, plans; a row may carry a detail under its label -#}
 {%- macro facts(rows, total=false, top=24) -%}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="ln" style="margin:{{ top }}px 0 8px;border:1px solid #e4e4e7;border-radius:10px;border-collapse:separate">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="ln" style="margin:{{ top }}px 0 8px;border:1px solid #e9e9e9;border-radius:8px;border-collapse:separate">
 {%- for row in rows %}
-{%- set top = "" if loop.first else "border-top:1px solid #e4e4e7;" %}
+{%- set top = "" if loop.first else "border-top:1px solid #e9e9e9;" %}
 {%- set strong = total and loop.last %}
-<tr><td class="{{ 'ink' if strong else 'mu' }} ln" valign="top" style="padding:12px 16px;{{ top }}font:{{ 600 if strong else 400 }} 14px/20px {{ F }};color:{{ '#09090b' if strong else '#63636b' }}">{{ row[0] }}
-{%- if row|length > 2 %}<br><span class="mu" style="font:400 13px/20px {{ F }};color:#63636b">{{ row[2] }}</span>{% endif %}</td>{#
-#}<td class="ink ln" align="right" valign="top" style="padding:12px 16px;{{ top }}font:{{ 600 if strong else 500 }} 14px/20px {{ F }};color:#09090b">{{ row[1] }}</td></tr>
+<tr><td class="{{ 'ink' if strong else 'mu' }} ln" valign="top" style="padding:12px 16px;{{ top }}font:{{ 600 if strong else 400 }} 14px/20px {{ F }};color:{{ '#0a0a0a' if strong else '#737373' }}">{{ row[0] }}
+{%- if row|length > 2 %}<br><span class="mu" style="font:400 13px/20px {{ F }};color:#737373">{{ row[2] }}</span>{% endif %}</td>{#
+#}<td class="ink ln" align="right" valign="top" style="padding:12px 16px;{{ top }}font:{{ 600 if strong else 500 }} 14px/20px {{ F }};color:#0a0a0a">{{ row[1] }}</td></tr>
 {%- endfor %}
 </table>
 {%- endmacro -%}
 
 {#- Limits before and after a change, from rows of name, old and now -#}
 {%- macro compare(rows) -%}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="ln" style="margin:24px 0 8px;border:1px solid #e4e4e7;border-radius:10px;border-collapse:separate">
-<tr><td class="mu" style="padding:10px 16px;font:600 12px/16px {{ F }};letter-spacing:0.04em;text-transform:uppercase;color:#63636b">Limit</td>{#
-#}<td class="mu" align="right" style="padding:10px 16px;font:600 12px/16px {{ F }};letter-spacing:0.04em;text-transform:uppercase;color:#63636b">Before</td>{#
-#}<td class="mu" align="right" style="padding:10px 16px;font:600 12px/16px {{ F }};letter-spacing:0.04em;text-transform:uppercase;color:#63636b">Now</td></tr>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="ln" style="margin:24px 0 8px;border:1px solid #e9e9e9;border-radius:8px;border-collapse:separate">
+<tr><td class="mu" style="padding:10px 16px;font:500 13px/18px {{ F }};color:#737373">Limit</td>{#
+#}<td class="mu" align="right" style="padding:10px 16px;font:500 13px/18px {{ F }};color:#737373">Before</td>{#
+#}<td class="mu" align="right" style="padding:10px 16px;font:500 13px/18px {{ F }};color:#737373">Now</td></tr>
 {%- for r in rows %}
-<tr><td class="tx ln" style="padding:12px 16px;border-top:1px solid #e4e4e7;font:400 14px/20px {{ F }};color:#3f3f46">{{ r.name }}</td>{#
-#}<td class="mu ln" align="right" style="padding:12px 16px;border-top:1px solid #e4e4e7;font:400 14px/20px {{ F }};color:#63636b;white-space:nowrap">{{ r.old }}</td>{#
-#}<td class="ink ln" align="right" style="padding:12px 16px;border-top:1px solid #e4e4e7;font:600 14px/20px {{ F }};color:#09090b;white-space:nowrap">{{ r.now }}</td></tr>
+<tr><td class="tx ln" style="padding:12px 16px;border-top:1px solid #e9e9e9;font:400 14px/20px {{ F }};color:#404040">{{ r.name }}</td>{#
+#}<td class="mu ln" align="right" style="padding:12px 16px;border-top:1px solid #e9e9e9;font:400 14px/20px {{ F }};color:#737373;white-space:nowrap">{{ r.old }}</td>{#
+#}<td class="ink ln" align="right" style="padding:12px 16px;border-top:1px solid #e9e9e9;font:600 14px/20px {{ F }};color:#0a0a0a;white-space:nowrap">{{ r.now }}</td></tr>
 {%- endfor %}
 </table>
 {%- endmacro -%}
@@ -56,15 +56,15 @@
 {#- A shaded paragraph for the one thing the reader should not miss; neutral, never red or yellow -#}
 {%- macro note() -%}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:16px 0;border-collapse:separate">
-<tr><td class="box tx" bgcolor="#f6f6f7" style="padding:14px 16px;background:#f6f6f7;border:1px solid #e4e4e7;border-radius:10px;font:400 14px/22px {{ F }};color:#3f3f46">{{ caller() }}</td></tr>
+<tr><td class="box tx" bgcolor="#f5f5f5" style="padding:14px 16px;background:#f5f5f5;border:1px solid #e9e9e9;border-radius:8px;font:400 14px/22px {{ F }};color:#404040">{{ caller() }}</td></tr>
 </table>
 {%- endmacro -%}
 
 {%- macro steps(items) -%}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px">
 {%- for s in items %}
-<tr><td valign="top" class="mu" style="width:24px;padding:4px 0;font:600 15px/24px {{ F }};color:#63636b">{{ loop.index }}.</td>{#
-#}<td class="tx" style="padding:4px 0;font:400 15px/24px {{ F }};color:#3f3f46">{{ s }}</td></tr>
+<tr><td valign="top" class="mu" style="width:24px;padding:4px 0;font:600 15px/24px {{ F }};color:#737373">{{ loop.index }}.</td>{#
+#}<td class="tx" style="padding:4px 0;font:400 15px/24px {{ F }};color:#404040">{{ s }}</td></tr>
 {%- endfor %}
 </table>
 {%- endmacro -%}
@@ -72,17 +72,17 @@
 {%- macro bullets(items) -%}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px">
 {%- for s in items %}
-<tr><td valign="top" class="mu" style="width:20px;padding:4px 0;font:400 15px/24px {{ F }};color:#63636b">&ndash;</td>{#
-#}<td class="tx" style="padding:4px 0;font:400 15px/24px {{ F }};color:#3f3f46">{{ s }}</td></tr>
+<tr><td valign="top" class="mu" style="width:20px;padding:4px 0;font:400 15px/24px {{ F }};color:#737373">&ndash;</td>{#
+#}<td class="tx" style="padding:4px 0;font:400 15px/24px {{ F }};color:#404040">{{ s }}</td></tr>
 {%- endfor %}
 </table>
 {%- endmacro -%}
 
-{#- The console's medium primary button: a 40px pill, the product gradient, a white 500 label; Outlook draws a rectangle -#}
+{#- The console's primary button as Kumo draws it: a flat brand fill, 8px corners, a white 500 label; Outlook draws a rectangle -#}
 {%- macro button(text, url) -%}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" class="btn-t" style="margin:28px 0 0">
-<tr><td align="center" bgcolor="#1735f4" style="background:#1735f4;background-image:linear-gradient(90deg,#2f55ff 0%,#1128c8 100%);border-radius:999px">
-<a href="{{ url }}" target="_blank" style="display:inline-block;padding:10px 18px;font:500 15px/20px {{ F }};color:#ffffff;text-decoration:none;white-space:nowrap;border-radius:999px;mso-padding-alt:0">{#
+<tr><td align="center" bgcolor="#056dff" style="background:#056dff;border-radius:8px">
+<a href="{{ url }}" target="_blank" style="display:inline-block;padding:8px 16px;font:500 14px/20px {{ F }};color:#ffffff;text-decoration:none;white-space:nowrap;border-radius:8px;mso-padding-alt:0">{#
 #}<!--[if mso]><i style="mso-font-width:150%;mso-text-raise:15pt" hidden>&emsp;</i><span style="mso-text-raise:7.5pt"><![endif]-->{{ text }}<!--[if mso]></span><i style="mso-font-width:150%" hidden>&emsp;&#8203;</i><![endif]-->{#
 #}</a></td></tr>
 </table>
