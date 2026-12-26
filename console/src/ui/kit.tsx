@@ -196,9 +196,15 @@ export function Anchor({ children, size: s, component, underline: _u, className,
 const BADGE: Record<string, 'error' | 'warning' | 'success' | 'info' | 'secondary'> = {
   red: 'error', yellow: 'warning', orange: 'warning', green: 'success', teal: 'success', blue: 'info', indigo: 'info', gray: 'secondary',
 };
+/** Status words in capitals per word: "active" and "ACTIVE" read Active, "past due" reads Past Due; a version or an id is left as written. */
+export const capitalize = (text: string) => text.split(' ').map((w) => {
+  if (/^[A-Z_]{2,}$/.test(w)) w = w.toLowerCase();
+  return /^[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w;
+}).join(' ').replaceAll('_', ' ');
+
 export function Badge({ children, color: c = 'gray', variant, leftSection: _l, size: _s, component: _c, ...props }: P) {
   const [, rest] = split(props);
-  return <KumoBadge variant={variant === 'outline' ? 'outline' : BADGE[c] ?? 'secondary'} {...rest}>{children}</KumoBadge>;
+  return <KumoBadge variant={variant === 'outline' ? 'outline' : BADGE[c] ?? 'secondary'} {...rest}>{typeof children === 'string' ? capitalize(children) : children}</KumoBadge>;
 }
 
 export function Tooltip({ label, children, disabled, position = 'top', multiline: _m, maw: _w, withArrow: _a, openDelay: _d, events: _e, offset: _o }: P) {

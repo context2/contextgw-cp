@@ -103,7 +103,7 @@ export function Section({ title, description, actions, children }: {
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </LayerCard.Secondary>
       )}
-      <LayerCard.Primary className="flex min-w-0 flex-col gap-4">{children}</LayerCard.Primary>
+      <LayerCard.Primary className="flex min-w-0 flex-col gap-4 [&_[data-table]]:ring-0! [&_[data-table]]:border-0! [&_[data-table]]:shadow-none! [&_[data-table]]:bg-transparent!">{children}</LayerCard.Primary>
     </LayerCard>
   );
 }
@@ -263,7 +263,7 @@ export function DataTable<T>({ columns: given, rows, rowKey, onRowClick, listing
     if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick?.(row); }
   };
   return (
-    <Surface className="min-w-0 overflow-hidden rounded-xl">
+    <Surface data-table className="min-w-0 overflow-hidden rounded-xl">
       <div className="overflow-x-auto">
         <Table layout="auto" aria-label={label}>
           <Table.Header>

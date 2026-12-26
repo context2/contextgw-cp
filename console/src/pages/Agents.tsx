@@ -42,7 +42,7 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
   const ready = useSettled(!!(view.data || view.error));
   const known = [...new Set(all.map((a) => a.tenant).filter((t): t is string => !!t))].sort();
   const console = gateways.data?.gateways[0]?.url;
-  const columns: Column<Agent>[] = [
+  const columns: Column<Agent>[] = ([
     { key: 'name', title: 'Agent', sortable: true, render: (a) => (
       <Group gap={12} wrap="nowrap"><NameAvatar name={a.name} kind="agent" size={32} /><div style={{ minWidth: 0 }}>
         <Group gap={6} wrap="nowrap"><Text size="sm" fw={500} truncate>{a.name}</Text>
@@ -65,9 +65,9 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
     { key: 'status', title: 'Status', render: (a) => <StatusBadge tone={tone(a.status)}>{a.status}</StatusBadge> },
     { key: 'last', title: 'Last active', sortable: true, render: (a) => <Stamp iso={a.last_active} /> },
     { key: 'tokens', title: 'Active tokens', value: (a) => a.tokens_active, render: (a) => <span className="tabular">{a.tokens_active ?? '—'}</span> },
-  ];
+  ] as Column<Agent>[]).filter((c) => !(tenant && c.key === 'tenant'));
   if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
-  if (!ready || !view.data) return <TableSkeleton columns={['avatar', 'text', 'text', 'badge', 'text', 'num']} filters={tenant ? 2 : 3} />;
+  if (!ready || !view.data) return <TableSkeleton columns={tenant ? ['avatar', 'text', 'badge', 'text', 'num'] : ['avatar', 'text', 'text', 'badge', 'text', 'num']} filters={tenant ? 2 : 3} />;
   return (
     <Stack gap={12}>
       <SourceNotices data={view.data} />
