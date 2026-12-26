@@ -61,7 +61,7 @@ function Register() {
 // The last poll's failure: its title as a neutral badge, the moment it happened, then the sentence that says what to do
 function LastError({ title, text, at }: { title?: string; text: string; at?: string }) {
   return (
-    <Stack gap={4} align="flex-end" sx={{ maxWidth: 400, textAlign: 'right' }}>
+    <Stack gap={4} align="flex-end" maw={400} ta="right">
       <Group gap={8} wrap="nowrap"><StatusBadge tone="neutral">{title ?? 'Poll failed'}</StatusBadge><Stamp iso={at} /></Group>
       <Text size="sm">{text}</Text>
     </Stack>

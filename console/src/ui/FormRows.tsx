@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Settings rows (label and line on the left, the control on the right) and the details list of a detail page.
-import { Box, Typography } from '@wso2/oxygen-ui';
 import type { ReactNode } from 'react';
 import { SettingGroup, SettingRow } from './SettingRow';
 
@@ -24,20 +23,13 @@ export function Row({ label, description, htmlFor, required, children, stacked }
  */
 export function DetailsList({ items, label, cols }: { items: [ReactNode, ReactNode][]; label?: string; cols?: boolean }) {
   return (
-    <Box component="dl" aria-label={label} sx={{
-      m: 0, minWidth: 0, display: 'grid', columnGap: 5, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: cols ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' },
-      // every row draws the hairline above it, except the first row of each column
-      my: -1.5, '& > :first-of-type': { borderTop: 0 }, ...(cols ? { '& > :nth-of-type(2)': { borderTop: { md: 0 } } } : {}),
-    }}>
+    <dl aria-label={label} className="details" data-cols={cols || undefined}>
       {items.map(([k, v], i) => (
-        <Box key={i} sx={{
-          display: 'grid', gap: { xs: 0.25, sm: 3 }, py: 1.5, alignItems: 'center', borderTop: '1px solid', borderColor: 'divider',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1fr) auto' },
-        }}>
-          <Typography component="dt" sx={{ m: 0, fontSize: '0.875rem', color: 'text.secondary' }}>{k}</Typography>
-          <Typography component="dd" sx={{ m: 0, fontSize: '0.875rem', color: 'text.primary', minWidth: 0, overflowWrap: 'anywhere', textAlign: { sm: 'right' }, fontVariantNumeric: 'tabular-nums' }}>{v}</Typography>
-        </Box>
+        <div key={i} className="details-row">
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
       ))}
-    </Box>
+    </dl>
   );
 }

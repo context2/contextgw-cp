@@ -84,7 +84,7 @@ export default function Plans({ id }: { id?: string }) {
         {data.plans.map((plan) => {
           const cta = account.billing.enabled ? action(org, plan) : null;
           return (
-            <Card key={plan.id} padding="lg" sx={org?.plan.id === plan.id ? { borderColor: 'primary.main', boxShadow: '0 0 0 1px var(--c-accent)' } : undefined}>
+            <Card key={plan.id} padding="lg" style={org?.plan.id === plan.id ? { borderColor: 'var(--c-accent)', boxShadow: '0 0 0 1px var(--c-accent)' } : undefined}>
               <Stack gap="sm" h="100%">
                 <Title order={2} fz="1.125rem" fw={600}>{plan.name}</Title>
                 <Text fz="1.5rem" fw={600}>{price(plan.price, plan.currency)}</Text>

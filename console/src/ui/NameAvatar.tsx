@@ -1,7 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The one avatar: a filled halftone pattern generated from the name for a person (circle) or an organization (rounded
 // square), an icon for an agent. One colour for everyone; only the pattern changes with the name.
-import { Avatar } from '@wso2/oxygen-ui';
 import { RailIcon } from './RailIcon';
 
 const LIGHT = '#c9d3ff';
@@ -41,15 +40,12 @@ export function avatarUri(name: string): string {
 export function NameAvatar({ name, kind = 'person', size = 32 }: { name: string; kind?: 'person' | 'agent' | 'org'; size?: number }) {
   const icon = kind === 'agent' ? 'agents' : null;
   return (
-    <Avatar aria-hidden="true" variant={kind === 'org' ? 'rounded' : 'circular'}
-      sx={(t) => ({
-        width: size, height: size, flexShrink: 0, borderRadius: kind === 'org' ? `${Math.round(size * 0.26)}px` : '50%', overflow: 'hidden',
-        bgcolor: icon ? 'rgb(0 113 227 / 0.12)' : LIGHT, color: '#0071e3', ...(icon ? t.applyStyles('dark', { bgcolor: 'rgb(10 132 255 / 0.2)', color: '#4da3ff' }) : {}),
-      })}>
+    <span aria-hidden="true" className="avatar" data-icon={icon ? '' : undefined}
+      style={{ width: size, height: size, borderRadius: kind === 'org' ? `${Math.round(size * 0.26)}px` : '50%', background: icon ? undefined : LIGHT }}>
       {icon ? <RailIcon name={icon} size={Math.round(size * 0.55)} /> : (
         <svg viewBox={`0 0 ${GRID} ${GRID}`} width="100%" height="100%" shapeRendering="crispEdges" fill={DARK}
           dangerouslySetInnerHTML={{ __html: pattern(name) }} />
       )}
-    </Avatar>
+    </span>
   );
 }

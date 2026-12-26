@@ -1,6 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Loading: Kumo's Loader, centred, for a page, and skeletons that hold the shape of a table, settings, cards or tiles.
 import { Loader } from '@cloudflare/kumo';
+import { Mark } from './Logo';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 
 // label: a few words beside the spinner
@@ -18,9 +19,16 @@ export function PageLoading() {
   return <div className="page" aria-busy="true"><Loading /></div>;
 }
 
-// Before the app knows who is signed in: one centred mark with the product name, the same as index.html draws
+// Before the app knows who is signed in: the mark breathing over the product name, the same as index.html draws
 export function BootLoading() {
-  return <div className="boot" aria-busy="true"><Loading label="Context Gateway Control" /></div>;
+  return (
+    <div className="boot" aria-busy="true">
+      <div role="status" aria-label="Context Gateway Control" style={{ display: 'contents' }}>
+        <span className="boot-mark"><Mark size={44} /></span>
+        <span className="boot-name">Context Gateway Control</span>
+      </div>
+    </div>
+  );
 }
 
 // A skeleton fades in only after 150 ms (see .skeleton in base.css); once seen it stays 300 ms, so nothing flashes

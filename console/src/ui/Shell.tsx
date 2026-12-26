@@ -1,13 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// The frame of the operator console and the customer portal: the app shell, the header with the brand, the theme switch
-// and the user menu, and the grouped sidebar; a rail of icons on a tablet and a drawer behind a menu button on a phone.
-import {
-  AppShell, Box, ColorSchemeToggle, Drawer, Header, IconButton, Sidebar, UserMenu, useMediaQuery,
-} from '@wso2/oxygen-ui';
+// The frame of the operator console and the customer portal, on Kumo: a header with the brand, the theme switch and the user menu,
+// and Kumo's Sidebar with the grouped pages; a rail of icons on a tablet and a sheet behind the trigger on a phone.
+import { Button, DropdownMenu, Sidebar } from '@cloudflare/kumo';
+import { MoonIcon, SunIcon } from '@phosphor-icons/react';
 import { type MouseEvent, type ReactNode, useMemo, useState } from 'react';
-import { LogOut, Menu2, X } from '../icons';
+import { LogOut } from '../icons';
 import { routeHref } from './context';
-import { Logo, Mark } from './Logo';
+import { Mark } from './Logo';
 import { avatarUri } from './NameAvatar';
 import { RailIcon } from './RailIcon';
 
@@ -15,86 +14,89 @@ interface NavPage { id: string; label: string; group: string }
 interface NavGroup { id: string; label: string }
 interface Person { name: string; email?: string }
 
-type Breakpoints = { breakpoints: { down: (k: string) => string } };
+const SCHEME = 'contextgw-color-scheme';
+const isDark = () => document.documentElement.getAttribute('data-mode') === 'dark';
+
+function SchemeToggle() {
+  const [dark, setDark] = useState(isDark);
+  const flip = () => {
+    const next = dark ? 'light' : 'dark';
+    try { localStorage.setItem(SCHEME, next); } catch { /* private window: this visit only */ }
+    window.dispatchEvent(new Event('contextgw:scheme'));
+    setDark(next === 'dark');
+  };
+  return (
+    <Button variant="ghost" shape="square" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+      icon={dark ? <SunIcon size={18} /> : <MoonIcon size={18} />} onClick={flip} />
+  );
+}
+
+function UserMenu({ person, onProfile, onSignOut }: { person: Person; onProfile: () => void; onSignOut: () => void }) {
+  const src = avatarUri(person.email ?? person.name);
+  return (
+    <DropdownMenu>
+      <DropdownMenu.Trigger render={(
+        <Button variant="ghost" aria-label={`${person.name}, account menu`}>
+          <img src={src} alt="" width={24} height={24} className="rounded-full" />
+          <span className="user-name">{person.name}</span>
+        </Button>
+      )} />
+      <DropdownMenu.Content align="end">
+        <div className="px-3 py-2">
+          <div className="text-sm font-medium text-kumo-default">{person.name}</div>
+          {person.email && <div className="text-xs text-kumo-subtle">{person.email}</div>}
+        </div>
+        <DropdownMenu.Item icon={<RailIcon name="profile" size={16} />} onClick={onProfile}>Profile</DropdownMenu.Item>
+        <DropdownMenu.Item icon={<LogOut size={16} />} onClick={onSignOut}>Sign out</DropdownMenu.Item>
+      </DropdownMenu.Content>
+    </DropdownMenu>
+  );
+}
 
 export function ConsoleShell(props: {
   groups: NavGroup[]; pages: NavPage[]; active: string; onGo: (page: string) => void; person: Person;
   onProfile: () => void; onSignOut: () => void; href?: (page: string) => string; children: ReactNode;
 }) {
-  // From md (900px) the sidebar stays open; from sm (600px) to md it is a rail of icons; under sm it is a drawer
-  const phone = useMediaQuery((t: Breakpoints) => t.breakpoints.down('sm'), { noSsr: true });
-  const narrow = useMediaQuery((t: Breakpoints) => t.breakpoints.down('md'), { noSsr: true });
-  const wide = useMediaQuery('(min-width: 1100px)', { noSsr: true });  // the name beside the avatar only where it fits
-  const [drawer, setDrawer] = useState(false);
   const href = props.href ?? routeHref;
   const shown = useMemo(() => props.groups
     .map((g) => ({ ...g, pages: props.pages.filter((p) => p.group === g.id) }))
     .filter((g) => g.pages.length > 0), [props.groups, props.pages]);
-  const link = (id: string, label: string) => (
-    <a href={href(id)} aria-label={label}
-      onClick={(e: MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); setDrawer(false); props.onGo(id); }} />
-  );
-  const nav = (
-    <Sidebar.Nav>
-      {shown.map((g) => (
-        <Sidebar.Category key={g.id}>
-          {g.label && <Sidebar.CategoryLabel>{g.label}</Sidebar.CategoryLabel>}
-          {g.pages.map((p) => (
-            <Sidebar.Item key={p.id} id={p.id} link={link(p.id, p.label)}>
-              <Sidebar.ItemIcon><RailIcon name={p.id} size={20} /></Sidebar.ItemIcon>
-              <Sidebar.ItemLabel>{p.label}</Sidebar.ItemLabel>
-            </Sidebar.Item>
-          ))}
-        </Sidebar.Category>
-      ))}
-    </Sidebar.Nav>
-  );
+  const go = (id: string) => (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    props.onGo(id);
+  };
   return (
-    <AppShell initialCollapsed={narrow}>
-      <AppShell.Navbar>
-        <Header>
-          {phone
-            ? <IconButton className="menu-button" aria-label="Open the menu" aria-haspopup="dialog" onClick={() => setDrawer(true)}><Menu2 size={20} /></IconButton>
-            : <Header.Toggle />}
-          <Header.Brand sx={{ cursor: 'default' }}>
-            <Header.BrandLogo><Mark size={26} /></Header.BrandLogo>
-            <Header.BrandTitle sx={{ fontWeight: 600, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>Context Gateway Control</Header.BrandTitle>
-          </Header.Brand>
-          <Header.Actions sx={{ display: 'flex', alignItems: 'center', gap: '8px', flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end',
-            '& > *': { flexShrink: 0, m: '0 !important', position: 'relative' } }}>
-            <ColorSchemeToggle />
-            <UserMenu>
-              <UserMenu.Trigger name={props.person.name} avatar={avatarUri(props.person.email ?? props.person.name)} showName={wide}
-                aria-label={`${props.person.name}, account menu`}
-                sx={{ maxWidth: 220, width: wide ? 'auto' : 40, height: 40, flexShrink: 0, '& .MuiUserMenu-nameText, & > span:last-of-type': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 160, display: 'block' },
-                  '& .MuiAvatar-root': { width: 32, height: 32, flexShrink: 0 } }} />
-              <UserMenu.Header name={props.person.name} avatar={avatarUri(props.person.email ?? props.person.name)} email={props.person.email ?? ''} />
-              <UserMenu.Divider />
-              <UserMenu.Item icon={<RailIcon name="profile" size={18} />} label="Profile" onClick={props.onProfile} />
-              <UserMenu.Divider />
-              <UserMenu.Logout icon={<LogOut size={18} />} label="Sign out" onClick={props.onSignOut} />
-            </UserMenu>
-          </Header.Actions>
-        </Header>
-      </AppShell.Navbar>
-      {!phone && (
-        <AppShell.Sidebar>
-          <Sidebar activeItem={props.active}>{nav}</Sidebar>
-        </AppShell.Sidebar>
-      )}
-      <AppShell.Main>
-        <Box className="main">{props.children}</Box>
-        {phone && (
-          <Drawer open={drawer} onClose={() => setDrawer(false)} anchor="left" className="menu-drawer"
-            slotProps={{ paper: { sx: { width: 'min(300px, 86vw)', borderLeft: 0, borderRight: '1px solid var(--surface-card-border)' } } }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2, minHeight: 64, borderBottom: 1, borderColor: 'divider' }}>
-              <Logo size={26} />
-              <IconButton aria-label="Close the menu" onClick={() => setDrawer(false)}><X size={20} /></IconButton>
-            </Box>
-            <Sidebar activeItem={props.active} collapsed={false} width={300} sx={{ width: '100%', borderRight: 0 }}>{nav}</Sidebar>
-          </Drawer>
-        )}
-      </AppShell.Main>
-    </AppShell>
+    <Sidebar.Provider defaultOpen contained collapsible="icon" mobileBreakpoint={600} className="app">
+      <header className="app-header">
+        <Sidebar.Trigger />
+        <span className="app-brand">
+          <Mark size={26} />
+          <span className="logo-word">Context Gateway Control</span>
+        </span>
+        <div className="app-actions">
+          <SchemeToggle />
+          <UserMenu person={props.person} onProfile={props.onProfile} onSignOut={props.onSignOut} />
+        </div>
+      </header>
+      <div className="app-body">
+        <Sidebar>
+          <Sidebar.Content>
+            {shown.map((g) => (
+              <Sidebar.Group key={g.id}>
+                {g.label && <Sidebar.GroupLabel>{g.label}</Sidebar.GroupLabel>}
+                <Sidebar.Menu>
+                  {g.pages.map((p) => (
+                    <Sidebar.MenuButton key={p.id} icon={<RailIcon name={p.id} size={18} />} href={href(p.id)} tooltip={p.label}
+                      active={props.active === p.id} onClick={go(p.id)}>{p.label}</Sidebar.MenuButton>
+                  ))}
+                </Sidebar.Menu>
+              </Sidebar.Group>
+            ))}
+          </Sidebar.Content>
+        </Sidebar>
+        <main className="main">{props.children}</main>
+      </div>
+    </Sidebar.Provider>
   );
 }

@@ -1,6 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Modules per gateway, drawn as the gateway console's module table: a module adds plugins to the gateway it runs on.
-import { Box, Typography } from '@wso2/oxygen-ui';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { RefreshCw } from '../icons';
@@ -78,13 +77,13 @@ function follow(gateway: string, job: Job, title: string, onEnd: () => void) {
 // A module's name in its cell: the icon tile, the title, and the id with its version under it
 function ModuleName({ m }: { m: Extra }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, minWidth: 0, py: 0.5 }}>
-      <Box aria-hidden="true" sx={{ display: 'grid', placeItems: 'center', width: 36, height: 36, flex: 'none' }}><PluginIcon name={m.name} kind="module" size={36} /></Box>
-      <Box sx={{ minWidth: 0 }}>
-        <Typography component="div" sx={{ fontSize: '0.875rem', fontWeight: 500 }}>{titleOf(m)}</Typography>
-        <Typography component="div" sx={{ fontSize: '0.75rem', color: 'text.secondary', fontFamily: 'var(--mono)' }}>{`${m.name}${m.version ? ` ${m.version}` : ''}`}</Typography>
-      </Box>
-    </Box>
+    <div className="flex items-start gap-3 min-w-0 py-1">
+      <span aria-hidden="true" className="grid size-9 flex-none place-items-center"><PluginIcon name={m.name} kind="module" size={36} /></span>
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-kumo-default">{titleOf(m)}</div>
+        <div className="mono text-xs text-kumo-subtle">{`${m.name}${m.version ? ` ${m.version}` : ''}`}</div>
+      </div>
+    </div>
   );
 }
 
