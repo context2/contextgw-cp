@@ -117,7 +117,7 @@ def test_a_failing_tenant_list_keeps_the_gateway_up_and_the_usage(app, fake, sto
     fake.rows = [{"org": TOP, "day": time.strftime("%Y-%m-%d"), "counts": {"searches": 4}}]
     poll(store, settings, app)
     health = store.data["health"]["eu-1"]
-    assert health["up"] is True and "tenants are broken" in health["adopt_error"]
+    assert health["up"] is True and "had a problem while reading its tenants" in health["adopt_error"]
     assert app.get("/api/usage").json()["usage"][0]["counts"]["searches"] == 4
 
 

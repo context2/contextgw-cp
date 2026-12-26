@@ -66,7 +66,7 @@ def test_the_gateway_secret_is_never_returned(registered):
 def test_a_wrongly_signed_call_is_refused_by_the_gateway(registered, fake):
     bad = Gateway("http://gateway.test", "another-secret-of-at-least-32-characters!", ISSUER,
                   TestClient(fake.app))
-    with pytest.raises(Exception, match="Signature verification failed"):
+    with pytest.raises(Exception, match="did not accept the control plane's credentials"):
         bad.call("GET", "/manifest")
 
 
@@ -75,7 +75,7 @@ def test_a_tenant_is_pushed_to_the_gateway_with_its_whole_plan(registered, fake)
     assert out["synced"] is True
     org_id, body = fake.puts[-1]
     assert org_id == "acme" and body["status"] == "active" and body["parent"] is None and body["name"] == "Acme"
-    assert body["plan"]["id"] == "pro" and body["plan"]["models"]["embedder"] == "Xenova/bge-base-en-v1.5"
+    assert body["plan"]["id"] == "pro" and body["plan"]["models"]["embedder"] == "Xenova/bge-small-en-v1.5"
     assert body["plan"]["limits"]["spaces"] == 50
 
 

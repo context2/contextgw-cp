@@ -32,6 +32,7 @@ from cp.catalog import (
     DEFAULT_PLAN,
     FIELDS,
     INTELLIGENCE_FEATURES,
+    LARGER_MODELS,
     LIMITS,
     MAX_ORGS,
     MODELS,
@@ -260,8 +261,14 @@ def build_app(
                                                              **(plan["features"].get("intelligence_features") or {})}
         for record in store.data["orgs"].values():  # every organization is pushed once, by the next poll
             record["synced"] = False
+    if held.get("models_v", 0) < 1:  # 0.9.1: every plan uses the smallest models; a model an operator chose stays
+        for pid, plan in plans.items():
+            if plan.get("models") == LARGER_MODELS and pid in PLANS:
+                plan["models"] = copy.deepcopy(PLANS[pid]["models"])
+                for record in store.data["orgs"].values():  # its organizations are pushed once, by the next poll
+                    record["synced"] = bool(record.get("synced")) and record.get("plan_id") != pid
     store.data["catalog"] = {"plans": sorted({*held["plans"], *PLANS}), "limits": list(LIMITS), "fields": list(FIELDS),
-                             "renamed": True, "features_v": 3}
+                             "renamed": True, "features_v": 3, "models_v": 1}
     store.save()
     adopt_plan = settings.adopt_plan if settings.adopt_plan in plans else DEFAULT_PLAN
     signup_plan = settings.signup_plan if settings.signup_plan in plans else DEFAULT_PLAN

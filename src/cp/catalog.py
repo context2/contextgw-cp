@@ -33,10 +33,12 @@ PLANS = {
                        "intelligence_calls_per_day": 5000, "skills": 500, "skill_bytes": 2_000_000_000},
             "features": {"intelligence": True, "memory": True, "skills": True, "connectors": "*",
                          "intelligence_features": dict(ULTIMATE_SWITCHES)},
-            "models": {"embedder": "Xenova/bge-base-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-12-v2"},
+            "models": {"embedder": "Xenova/bge-small-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"},
             "enabled": True, "public": True, "order": 2, "currency": "usd", "description": "For teams in production.",
             "highlights": ["50 spaces", "100,000 searches a day", "Intelligence", "Skills"]},
 }
+# The models every plan used before 0.9.1, when Ultimate had larger ones
+LARGER_MODELS = {"embedder": "Xenova/bge-base-en-v1.5", "reranker": "Xenova/ms-marco-MiniLM-L-12-v2"}
 # Default names before 0.6: a stored plan still named so gets the new default once, at start
 OLD_NAMES = {"free": "Free", "basic": "Basic", "pro": "Pro"}
 # Plan fields added in 0.5: a stored plan gains them at start

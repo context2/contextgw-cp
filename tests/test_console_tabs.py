@@ -51,4 +51,4 @@ def test_the_shell_is_pinned_to_the_viewport_and_scrolls_inside():
 def test_a_failed_request_never_shows_a_status_text_or_parser_error():
     api = (ROOT / "api.ts").read_text()
     assert "reply.statusText" not in api
-    assert "No connection." in api and "JSON.parse(text)" in api.split("try {", 2)[2]
+    assert "No connection" in (ROOT / "errors.ts").read_text() and "JSON.parse(text)" in api.split("try {", 2)[2]

@@ -1,4 +1,6 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
+import copy
+
 from fastapi.testclient import TestClient
 
 from cp import messages
@@ -154,3 +156,23 @@ def test_playground_insights_is_on_in_every_catalog_plan_even_without_intelligen
     assert all(p["features"]["intelligence_features"]["playground_insights"] is True for p in PLANS.values())
     assert PLANS["free"]["features"]["intelligence"] is False
     assert INTELLIGENCE_FEATURES["playground_insights"] == "Playground insights"
+
+
+def test_a_stored_plan_with_the_larger_models_moves_to_the_smallest_once_and_an_edit_stays(tmp_path, settings):
+    old = Store(tmp_path / "cp.json")
+    old.data["plans"] = copy.deepcopy(PLANS)
+    old.data["plans"]["pro"]["models"] = {"embedder": "Xenova/bge-base-en-v1.5",
+                                          "reranker": "Xenova/ms-marco-MiniLM-L-12-v2"}
+    old.data["plans"]["basic"]["models"] = {"embedder": "Xenova/bge-large-en-v1.5",
+                                            "reranker": "Xenova/ms-marco-MiniLM-L-6-v2"}
+    old.data["catalog"] = {"plans": ["free", "basic", "pro"], "limits": list(LIMITS), "fields": list(FIELDS),
+                           "renamed": True, "features_v": 3}
+    old.data["orgs"]["eu-1:acme"] = {"org_id": "acme", "gateway": "eu-1", "plan_id": "pro", "synced": True,
+                                      "status": "active", "limits": {}}
+    old.save()
+    with TestClient(build_app(Store(tmp_path / "cp.json"), settings=settings), headers=CONSOLE) as cp:
+        plans = cp.get("/api/catalog").json()["plans"]
+        assert plans["pro"]["models"] == PLANS["pro"]["models"]
+        assert plans["basic"]["models"]["embedder"] == "Xenova/bge-large-en-v1.5"  # an operator's choice
+    again = Store(tmp_path / "cp.json")
+    assert again.data["catalog"]["models_v"] == 1 and again.data["orgs"]["eu-1:acme"]["synced"] is False

@@ -71,7 +71,7 @@ const plans: Record<string, PlanFix> = {
     limits: limits([3, 10, 2000, 60, 2000, 500_000, 0, 50, 200_000_000]),
     features: { intelligence: false, memory: true, skills: true, connectors: ['files', 'github', 'confluence', 'notion'],
       intelligence_features: skillSwitches(false) },
-    models: { embedder: 'bge-base-en-v1.5', reranker: 'ms-marco-MiniLM-L-6-v2' }, enabled: true, public: true,
+    models: { embedder: 'bge-small-en-v1.5', reranker: 'ms-marco-MiniLM-L-6-v2' }, enabled: true, public: true,
     description: 'For small teams.', highlights: ['3 spaces', '2,000 documents', '2,000 searches a day', 'Skills'], order: 1, currency: 'usd' },
   ultimate: { name: 'Ultimate', price: 199, searches_per_1k_cents: 20,
     limits: limits([50, 200, 100_000, 600, 100_000, 20_000_000, 5000, 500, 2_000_000_000]),
