@@ -17,3 +17,6 @@ export function RailIcon({ name, size = 20 }: { name: string; size?: number }) {
   const Glyph = ART[name] ?? SquaresFourIcon;
   return <Glyph className="rail-icon" size={size} weight="regular" aria-hidden="true" focusable="false" />;
 }
+
+/** The icon as a component, the form Kumo's menu buttons take. */
+export const railGlyph = (name: string): Icon => ART[name] ?? SquaresFourIcon;

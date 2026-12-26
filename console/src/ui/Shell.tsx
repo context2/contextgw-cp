@@ -8,7 +8,7 @@ import { LogOut } from '../icons';
 import { routeHref } from './context';
 import { Mark } from './Logo';
 import { avatarUri } from './NameAvatar';
-import { RailIcon } from './RailIcon';
+import { RailIcon, railGlyph } from './RailIcon';
 
 interface NavPage { id: string; label: string; group: string }
 interface NavGroup { id: string; label: string }
@@ -87,7 +87,7 @@ export function ConsoleShell(props: {
                 {g.label && <Sidebar.GroupLabel>{g.label}</Sidebar.GroupLabel>}
                 <Sidebar.Menu>
                   {g.pages.map((p) => (
-                    <Sidebar.MenuButton key={p.id} icon={<RailIcon name={p.id} size={18} />} href={href(p.id)} tooltip={p.label}
+                    <Sidebar.MenuButton key={p.id} icon={railGlyph(p.id)} href={href(p.id)} tooltip={p.label}
                       active={props.active === p.id} onClick={go(p.id)}>{p.label}</Sidebar.MenuButton>
                   ))}
                 </Sidebar.Menu>

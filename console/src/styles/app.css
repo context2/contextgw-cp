@@ -217,3 +217,7 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 [data-kumo-swipe-direction] [data-kumo-part='surface'] { --tw-ring-color: var(--color-kumo-line) !important; --tw-ring-shadow: 0 0 0 1px var(--color-kumo-line) !important; padding: 12px 14px; }
 [data-toast-title] { color: var(--text-color-kumo-strong) !important; font-size: 0.8125rem !important; line-height: 1.35 !important; font-weight: 500 !important; }
 [data-toast-description] { color: var(--text-color-kumo-subtle) !important; font-size: 0.75rem !important; line-height: 1.4 !important; }
+
+/* The sidebar scrolls without a scroll bar */
+.app-body > :not(.main), .app-body > :not(.main) * { scrollbar-width: none; }
+.app-body > :not(.main)::-webkit-scrollbar, .app-body > :not(.main) *::-webkit-scrollbar { display: none; }
