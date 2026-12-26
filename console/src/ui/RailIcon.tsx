@@ -24,7 +24,7 @@ export const railGlyph = (name: string): Icon => {
   let made = SIZED.get(name);
   if (!made) {
     const Glyph = ART[name] ?? SquaresFourIcon;
-    made = (() => <Glyph className="size-5 shrink-0" size={20} weight="regular" aria-hidden="true" />) as unknown as Icon;
+    made = (() => <Glyph className="size-[18px] shrink-0" size={18} weight="regular" aria-hidden="true" />) as unknown as Icon;
     SIZED.set(name, made);
   }
   return made;
