@@ -187,7 +187,6 @@ export function ListShell(props: {
     body = <EmptyBlock art="noMatches" title="No matches" description="Try another search or filter."
       action={<Button variant="default" onClick={clear}>Clear Filters</Button>} />;
   }
-  const inner = error || (!loading && filtered === 0);
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {(props.onSearch || props.toolbar || props.actions) && (
@@ -201,7 +200,7 @@ export function ListShell(props: {
           {props.actions && <div className="flex flex-wrap items-center gap-2">{props.actions}</div>}
         </div>
       )}
-      {inner ? <Surface className="rounded-xl p-6">{body}</Surface> : body}
+      {body}
     </div>
   );
 }
