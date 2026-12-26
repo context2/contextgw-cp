@@ -165,7 +165,7 @@ function ModulesTable({ gateway, picker }: { gateway: string; picker: ReactNode 
   const note = (m: Extra) => {
     if (asking === m.name) return `Uninstall ${titleOf(m)}? Packages only it needs are removed too.`;
     if (m.blocked) return m.blocked;
-    return m.active ? 'In use on this gateway, so it cannot be uninstalled.' : null;
+    return null;
   };
   const columns: Column<Extra>[] = [
     { key: 'name', title: 'Module', sortable: true, width: 260, render: (m) => <ModuleName m={m} /> },
