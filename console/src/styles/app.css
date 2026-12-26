@@ -217,3 +217,5 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 [data-toast-title] { color: var(--text-color-kumo-strong) !important; font-size: 0.875rem !important; line-height: 1.45 !important; font-weight: 500 !important; }
 [data-toast-description] { color: var(--text-color-kumo-subtle) !important; font-size: 0.8125rem !important; line-height: 1.45 !important; }
 [data-toast-icon] { width: 18px; height: 18px; margin-top: 1px; }
+/* The toast's surface stays Kumo's base colour for every tone; the icon alone is tinted */
+[data-kumo-swipe-direction] [data-kumo-part='surface'], [data-kumo-swipe-direction] [data-kumo-part='surface'] > :first-child { background: var(--color-kumo-base) !important; }
