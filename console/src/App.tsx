@@ -55,9 +55,10 @@ type Route = { page: string; id?: string };
 function readRoute(): Route {
   const path = window.location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, '');
   const cut = path.indexOf('/');
-  const [page, id] = cut < 0 ? [path, ''] : [path.slice(0, cut), path.slice(cut + 1)];
+  const [page, rest] = cut < 0 ? [path, ''] : [path.slice(0, cut), path.slice(cut + 1)];
+  const id = rest.split('/')[0];
   const known = PAGES.some((p) => p.id === page);
-  return { page: known ? page : 'overview', id: known && id ? decodeURIComponent(id) : undefined };
+  return { page: known ? page : 'overview', id: known && id && id !== '-' ? decodeURIComponent(id) : undefined };
 }
 
 export default function App() {

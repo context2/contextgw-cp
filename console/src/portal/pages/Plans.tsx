@@ -35,12 +35,12 @@ function action(org: OrgCard | undefined, plan: CustomerPlan) {
   return { label: up ? 'Upgrade' : 'Downgrade', hint: up || !subscribed ? undefined : when, path: subscribed ? 'change' : 'checkout' };
 }
 
-export default function Plans() {
+export default function Plans({ id }: { id?: string }) {
   const go = useGo();
   const { account } = useAccount();
   const { data, error, reload } = useApi<{ plans: CustomerPlan[] }>('/account/plans');
   const owned = account.orgs.filter((o) => o.relation === 'owner');
-  const wanted = new URLSearchParams(window.location.search).get('org');
+  const wanted = id ?? null;
   const [key, setKey] = useState(() => (owned.some((o) => o.key === wanted) ? wanted : owned[0]?.key) ?? null);
   const [busy, setBusy] = useState('');
   const org = owned.find((o) => o.key === key);

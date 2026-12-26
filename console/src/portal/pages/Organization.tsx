@@ -98,7 +98,7 @@ export default function Organization({ id }: { id?: string }) {
           <Section title="Plan"
             description={owner ? `${data.plan.name}, ${price(data.plan.price, data.plan.currency)}` : data.plan.name}
             actions={owner && account.billing.enabled && (
-              <Button onClick={() => go('plans', `?org=${data.key}`)}>Change plan</Button>
+              <Button onClick={() => go('plans', data.key)}>Change plan</Button>
             )}>
             <Text size="sm" c="dimmed">
               {!owner ? 'Only the owner can change the plan.'
@@ -130,14 +130,14 @@ export default function Organization({ id }: { id?: string }) {
           <Section title="Invoices" description="Every payment made for this organization."
             actions={account.billing.enabled && (
               <ActionButton variant="default"
-                onClick={() => notify(openBilling(`/account/orgs/${data.key}?tab=billing`, data.key),
+                onClick={() => notify(openBilling(`/account/orgs/${data.key}/billing`, data.key),
                   'Opening billing')}>
                 Manage billing
               </ActionButton>
             )}>
             {data.invoices.length === 0
               ? <EmptyBlock art="invoices" title="No invoices yet" description="Invoices appear after a payment."
-                action={<Button onClick={() => go('plans', `?org=${data.key}`)}>See plans</Button>} />
+                action={<Button onClick={() => go('plans', data.key)}>See plans</Button>} />
               : <InvoiceTable invoices={data.invoices} />}
           </Section>
         )}
