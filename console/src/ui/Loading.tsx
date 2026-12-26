@@ -7,8 +7,8 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 // A page whose header is not known yet: the page's own skeleton, a title and two sections, under the shell's header
 export function PageLoading() {
   return (
-    <div className="flex flex-col gap-6 px-1 py-2" aria-busy="true">
-      <span className="flex flex-col gap-3"><Bone w={220} h={26} /><Bone w={360} h={12} /></span>
+    <div className="flex flex-col gap-6" role="status" aria-label="Loading" aria-busy="true">
+      <span className="flex flex-col gap-2.5"><Bone w={200} h={34} /><Bone w={340} h={14} /></span>
       <SectionSkeleton rows={4} />
       <SectionSkeleton rows={3} />
     </div>
