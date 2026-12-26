@@ -6,6 +6,7 @@ import { type Catalog, type Org, api, useApi } from '../api';
 import { type Column, DataTable, EmptyBlock, ErrorBlock, Facts, ListShell, Page, Section, Summary, notify, useGo, useListing, useSaving } from '../ui';
 import { type Stack, StackedBars } from '../ui/Bars';
 import { SectionSkeleton, TableSkeleton, useSettled } from '../ui/Loading';
+import { NameAvatar } from '../ui/NameAvatar';
 import { money, num, orgOptions } from './shared';
 
 interface GatewayIntel {
@@ -103,9 +104,10 @@ function UsageTab({ data, catalog, gid }: { data: Data; catalog: Catalog; gid: s
   const list = useListing(totals, { search: (t) => [t.org_name, t.tenant, t.plan_id], sorts: { tokens: (t) => t.tokens30, cost: (t) => t.cost30 }, sort: ['tokens', 'desc'], pageSize: 25 });
   const columns: Column<(typeof totals)[number]>[] = [
     { key: 'org', title: 'Organization', render: (t) => (
-      <div><Text size="sm" fw={500}>{t.org_name}</Text>
-        <a style={{ fontSize: 12 }} href={`/tenant/${t.tenant}`}
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); go('tenant', t.tenant); }}>{t.tenant}</a></div>) },
+      <Group gap={12} wrap="nowrap"><NameAvatar name={t.org_key} kind="org" size={32} />
+        <div><Text size="sm" fw={500}>{t.org_name}</Text>
+          <a style={{ fontSize: 12 }} href={`/tenant/${t.tenant}`}
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); go('tenant', t.tenant); }}>{t.tenant}</a></div></Group>) },
     { key: 'plan', title: 'Plan', render: (t) => catalog.plans[t.plan_id]?.name ?? t.plan_id },
     { key: 'calls', title: 'Calls today', render: (t) => <span className="tabular">{num(t.calls_today)} / {num(catalog.plans[t.plan_id]?.limits.intelligence_calls_per_day)}</span> },
     { key: 'tokens', title: 'Tokens, 30 days', sortable: true, render: (t) => <span className="tabular">{num(t.tokens30)}</span> },
