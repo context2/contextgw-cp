@@ -29,7 +29,7 @@ const RANK: Record<State, number> = { blocked: 0, update: 1, active: 2, installe
 const STATUS_FILTER = [
   { value: 'all', label: 'Any Status' }, { value: 'active', label: 'In Use' }, { value: 'update', label: 'Update Available' }, { value: 'blocked', label: 'Needs Update' },
 ];
-const LABEL: Record<State, string> = { blocked: 'Needs update', update: 'Update available', active: 'In use', installed: 'Installed', missing: 'Not installed' };
+const LABEL: Record<State, string> = { blocked: 'Needs Update', update: 'Update Available', active: 'In Use', installed: 'Installed', missing: 'Not Installed' };
 const outdated = (m: Extra) => m.installed && !!m.latest && !!m.version && m.latest !== m.version;
 const titleOf = (m: Extra) => m.title ?? m.name;
 const DOING: Record<Action, string> = { install: 'Installing', update: 'Updating', uninstall: 'Uninstalling' };

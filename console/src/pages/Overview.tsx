@@ -117,8 +117,8 @@ export default function Overview() {
             <Facts items={[
               ['Searches', num(d.today.searches)],
               ['Tokens', num(d.today.tokens)],
-              [<Badge key="n" variant="outline">Near limit</Badge>, num(d.today.near_limit)],
-              [<Badge key="r" variant="outline">Limit reached</Badge>, num(d.today.at_limit)],
+              [<Badge key="n" variant="outline">Near Limit</Badge>, num(d.today.near_limit)],
+              [<Badge key="r" variant="outline">Limit Reached</Badge>, num(d.today.at_limit)],
             ]} />
           </Section>
           <Section title="Busiest Today" description="The five organizations with the most searches.">
