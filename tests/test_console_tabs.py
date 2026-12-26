@@ -12,7 +12,7 @@ TABBED = [
 
 def test_the_tab_state_lives_in_the_url():
     tabs = (ROOT / "ui/Tabs.tsx").read_text()
-    assert ".get('tab')" in tabs and "query.set('tab', next)" in tabs
+    assert "segments()" in tabs and "parts.push(encodeURIComponent(next))" in tabs
     assert "pushState" in tabs and "popstate" in tabs  # the back button steps through tabs
     assert 'role="tabpanel"' in tabs and "aria-labelledby" in tabs
 
