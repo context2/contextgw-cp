@@ -2,7 +2,7 @@
 /* Shared pieces: sections, the data grid card, the one table header, statuses, code, dialogs and figures */
 
 /* Every status label reads in capitals, as a text-only badge */
-.status, .badge-status { text-transform: uppercase; letter-spacing: 0.03em; }
+.status, .badge-status { text-transform: none; letter-spacing: 0; }
 .warn { display: inline-flex; color: var(--c-muted); cursor: help; border-radius: 4px; }
 .warn:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 
@@ -146,33 +146,8 @@
 .row-caret[data-open] { transform: rotate(90deg); }
 button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inherit; }
 
-/* The empty-state picture (ui/EmptyArt.tsx): no panel, the glow fades out on the card; badges and specks take the text colour */
-.empty-art { display: block; width: min(320px, 100%); height: auto; overflow: visible; }
-.empty-art .ea-sat { fill: rgb(var(--c-text-ch) / 4%); stroke: rgb(var(--c-text-ch) / 22%); stroke-width: 1.2; }
-.empty-art .ea-sat-main { fill: #4f86f7; }
-.empty-art .ea-halo { fill: none; stroke: rgb(79 134 247 / 40%); stroke-width: 1.2; }
-.empty-art .ea-icon { color: var(--c-text); opacity: 0.8; }
-.empty-art .ea-icon-main { color: #fff; }
-.empty-art .ea-ring { fill: none; stroke: #6f93ff; stroke-linecap: round; }
-.empty-art .ea-r1 { stroke-width: 1.1; stroke-dasharray: 0.1 4.6; opacity: 0.6; }
-.empty-art .ea-r2 { stroke-width: 1; stroke-dasharray: 0.1 3.4; opacity: 0.35; }
-.empty-art .ea-dot { fill: #5b8def; }
-.empty-art .ea-white { fill: rgb(var(--c-text-ch) / 35%); }
-.empty-art .ea-orbit, .empty-art .ea-ring-a, .empty-art .ea-ring-b { transform-box: view-box; transform-origin: 180px 150px; }
-.empty-art .ea-orbit { animation: ea-spin 80s linear infinite; }
-.empty-art .ea-counter { transform-box: fill-box; transform-origin: center; animation: ea-spin 80s linear infinite reverse; }
-.empty-art .ea-ring-a { animation: ea-spin 120s linear infinite; }
-.empty-art .ea-ring-b { animation: ea-spin 170s linear infinite reverse; }
-.empty-art .ea-field { animation: ea-breathe 8s ease-in-out infinite; }
-.empty-art .ea-twinkle { animation: ea-twinkle 4.5s ease-in-out infinite; }
-.empty-art .ea-hub { transform-box: fill-box; transform-origin: center; animation: ea-hub 6s ease-in-out infinite; }
-@keyframes ea-spin { to { transform: rotate(360deg); } }
-@keyframes ea-breathe { 0%, 100% { opacity: 0.8; } 50% { opacity: 1; } }
-@keyframes ea-twinkle { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
-@keyframes ea-hub { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
-@media (prefers-reduced-motion: reduce) {
-  .empty-art :is(.ea-orbit, .ea-counter, .ea-ring-a, .ea-ring-b, .ea-field, .ea-twinkle, .ea-hub) { animation: none; }
-}
+/* The empty-state mark (ui/EmptyArt.tsx): one quiet tile */
+.empty-art { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--surface-card-border); background: var(--surface-header); color: var(--c-muted); }
 
 /* One hairline between rows and above the footer: a cell draws only its bottom line, and the last row none */
 .data-grid .MuiDataGrid-cell { border-top: 0 !important; }

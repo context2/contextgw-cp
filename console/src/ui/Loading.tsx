@@ -1,23 +1,14 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// Loading: the centred | / - \ mark for a page, and skeletons that hold the shape of a table, settings, cards or tiles.
+// Loading: the centred 12-spoke activity indicator for a page, and skeletons that hold the shape of a table, settings, cards or tiles.
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 
-const FRAMES = '|/-\\';
-
-// Every spinner on screen shows the same frame at the same moment, whenever it appeared
-const frameAt = (step: number) => Math.floor(performance.now() / step) % FRAMES.length;
+const SPOKES = Array.from({ length: 12 }, (_, i) => i);
 
 // label: a few words beside the spinner
 export function Loading({ label }: { label?: string }) {
-  const [frame, setFrame] = useState(() => frameAt(100));
-  useEffect(() => {
-    const step = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 100;  // slower, never frozen
-    const timer = window.setInterval(() => { if (!document.hidden) setFrame(frameAt(step)); }, step);
-    return () => window.clearInterval(timer);
-  }, []);
   return (
     <div className="loading" role="status" aria-label={label ?? 'Loading'}>
-      <span className="spinner" aria-hidden="true">{FRAMES[frame]}</span>
+      <span className="spinner" aria-hidden="true">{SPOKES.map((i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-9px)`, animationDelay: `${(i - 12) * 0.1}s` }} />)}</span>
       {label && <span className="loading-label">{label}</span>}
     </div>
   );

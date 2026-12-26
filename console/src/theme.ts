@@ -4,11 +4,11 @@ import { createOxygenTheme as createTheme, OxygenTheme as baseTheme, type Oxygen
 import { createElement } from 'react';
 import { ChevronDown as CaretDown, NoticeError, NoticeInfo, NoticeSuccess, NoticeWarning, X as XIcon } from './icons';
 
-const INTER = "'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+const INTER = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter Variable', Inter, 'Segoe UI', sans-serif";
 const VARIANTS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'subtitle1', 'subtitle2', 'body1', 'body2', 'button', 'caption', 'overline'] as const;
 
-// The product blue: #1735f4 on light; on dark the lighter #6a86ff, so blue text keeps 4.5:1; filled buttons keep the deep gradient
-const ACCENT = { light: '#1735f4', dark: '#2f55ff', soft: '#6a86ff', deep: '#1128c8' };
+// The product blue, in Apple's system blue: #0071e3 on light; on dark #0a84ff for filled controls and the lighter #4da3ff for text, so blue text keeps 4.5:1
+const ACCENT = { light: '#0071e3', dark: '#0a84ff', soft: '#4da3ff', deep: '#0058b9' };
 const shade = (main: string, ch: string, dark: string, dch: string, light: string, lch: string) => ({
   main, mainChannel: ch, dark, darkChannel: dch, light, lightChannel: lch, contrastText: '#ffffff',
 });
@@ -31,35 +31,33 @@ const aliases = (v: Vars) => ({
 // header for table heads and toolbar bands; row-hover; selected; input for fields; accent for highlighted cards.
 const SURFACES = {
   light: {
-    '--surface-page': 'radial-gradient(circle at 65% 30%, rgb(23 53 244 / 11%) 10%, rgba(0, 0, 0, 0) 60% 40%),'
-      + 'radial-gradient(circle at 15% 50%, rgb(187 187 187 / 22%) 1%, rgb(0 0 0 / 0%) 40% 70%),'
-      + 'radial-gradient(circle at center, rgba(255, 255, 255, 0.6) 0%, var(--c-bg) 100%)',
-    '--surface-card': 'rgb(255 255 255 / 0.9)',
-    '--surface-card-border': 'var(--c-divider)',
-    '--surface-card-shadow': '0 1px 2px rgb(10 10 11 / 4%), 0 4px 16px rgb(10 10 11 / 4%)',
+    '--surface-page': 'none',
+    '--c-accent-solid': '#0071e3',
+    '--surface-card': '#ffffff',
+    '--surface-card-border': 'rgb(0 0 0 / 0.08)',
+    '--surface-card-shadow': '0 1px 2px rgb(0 0 0 / 4%)',
     '--surface-card-raised': '#ffffff',
-    '--surface-header': 'rgb(10 10 11 / 0.03)',
-    '--surface-row-hover': 'rgb(10 10 11 / 0.035)',
+    '--surface-header': 'rgb(0 0 0 / 0.025)',
+    '--surface-row-hover': 'rgb(0 0 0 / 0.03)',
     '--surface-selected': 'rgb(var(--c-accent-ch) / 0.08)',
     '--surface-input': '#ffffff',
     '--surface-accent': 'rgb(var(--c-accent-ch) / 0.06)',
-    '--radius-card': '16px',
-    '--radius-nested': '12px',
-    '--surface-blur': 'blur(15px)',
+    '--radius-card': '14px',
+    '--radius-nested': '10px',
+    '--surface-blur': 'saturate(180%) blur(20px)',
   },
   dark: {
-    '--surface-page': 'radial-gradient(circle at 15% 50%, rgb(47 85 255 / 10%) 0%, rgb(5 5 7 / 0%) 40% 70%), '
-      + 'radial-gradient(circle at 65% 30%, rgb(47 85 255 / 16%) 10%, rgb(5 5 7 / 0%) 60% 40%), '
-      + 'radial-gradient(circle at center, rgba(0, 0, 0, 0.6) 0%, var(--c-bg) 100%)',
-    '--surface-card': 'rgb(255 255 255 / 0.04)',
-    '--surface-card-border': 'rgb(255 255 255 / 0.08)',
+    '--surface-page': 'none',
+    '--c-accent-solid': '#0a84ff',
+    '--surface-card': '#0a0a0a',
+    '--surface-card-border': 'rgb(255 255 255 / 0.10)',
     '--surface-card-shadow': 'none',
-    '--surface-card-raised': '#14161e',
-    '--surface-header': 'rgb(255 255 255 / 0.03)',
-    '--surface-row-hover': 'rgb(255 255 255 / 0.04)',
-    '--surface-selected': 'rgb(var(--c-accent-ch) / 0.08)',
-    '--surface-input': 'rgb(255 255 255 / 0.02)',
-    '--surface-accent': 'rgb(var(--c-accent-ch) / 0.12)',
+    '--surface-card-raised': '#111111',
+    '--surface-header': 'rgb(255 255 255 / 0.025)',
+    '--surface-row-hover': 'rgb(255 255 255 / 0.045)',
+    '--surface-selected': 'rgb(var(--c-accent-ch) / 0.14)',
+    '--surface-input': '#0a0a0a',
+    '--surface-accent': 'rgb(var(--c-accent-ch) / 0.14)',
   },
 };
 
@@ -106,13 +104,13 @@ const ThemeConfig = {
   colorSchemes: {
     light: {
       palette: {
-        primary: shade(ACCENT.light, '23 53 244', ACCENT.deep, '17 40 200', '#4a6cff', '74 108 255'),
+        primary: shade(ACCENT.light, '0 113 227', ACCENT.deep, '0 88 185', '#3395f0', '51 149 240'),
         secondary: shade('#52525b', '82 82 91', '#3a3a40', '58 58 64', '#71717a', '113 113 122'),
-        info: shade(ACCENT.light, '23 53 244', ACCENT.deep, '17 40 200', '#4a6cff', '74 108 255'),
+        info: shade(ACCENT.light, '0 113 227', ACCENT.deep, '0 88 185', '#3395f0', '51 149 240'),
         ...status,
-        background: { default: '#f8f8fa', paper: '#ffffffe6', acrylic: '#ffffffe6' },
-        text: { primary: '#0a0a0b', secondary: 'rgba(10, 10, 11, 0.68)' },
-        accent: shade(ACCENT.light, '23 53 244', ACCENT.deep, '17 40 200', '#4a6cff', '74 108 255'),
+        background: { default: '#fbfbfd', paper: '#ffffff', acrylic: '#ffffffd9' },
+        text: { primary: '#1d1d1f', secondary: 'rgba(29, 29, 31, 0.66)' },
+        accent: shade(ACCENT.light, '0 113 227', ACCENT.deep, '0 88 185', '#3395f0', '51 149 240'),
         Button: { outlinedColor: ACCENT.light, textHoverColor: ACCENT.light, focusRing: ACCENT.light },
         Breadcrumbs: { linkHoverColor: ACCENT.light },
         Link: { hoverColor: ACCENT.deep, primaryColor: ACCENT.light },
@@ -120,27 +118,27 @@ const ThemeConfig = {
     },
     dark: {
       palette: {
-        primary: { ...shade(ACCENT.soft, '106 134 255', '#4a6cff', '74 108 255', '#93a8ff', '147 168 255'), contrastText: '#050507' },
+        primary: { ...shade(ACCENT.soft, '77 163 255', '#3395f0', '51 149 240', '#8cc4ff', '140 196 255'), contrastText: '#050507' },
         secondary: shade('#a1a1aa', '161 161 170', '#71717a', '113 113 122', '#d4d4d8', '212 212 216'),
-        info: shade(ACCENT.dark, '47 85 255', ACCENT.light, '23 53 244', ACCENT.soft, '106 134 255'),
+        info: shade(ACCENT.dark, '10 132 255', ACCENT.light, '0 113 227', ACCENT.soft, '77 163 255'),
         warning: { main: '#facc15', mainChannel: '250 204 21', contrastText: '#0a0a0b' },
         error: { main: '#f87171', mainChannel: '248 113 113', contrastText: '#0a0a0b' },
         success: { main: '#4ade80', mainChannel: '74 222 128', contrastText: '#0a0a0b' },
-        background: { default: '#050507', paper: '#ffffff0a', acrylic: '#ffffff0a' },
-        text: { primary: '#ffffff', secondary: 'rgba(255, 255, 255, 0.7)' },
-        accent: shade(ACCENT.dark, '47 85 255', ACCENT.light, '23 53 244', ACCENT.soft, '106 134 255'),
+        background: { default: '#000000', paper: '#0a0a0a', acrylic: '#0a0a0acc' },
+        text: { primary: '#f5f5f7', secondary: 'rgba(245, 245, 247, 0.62)' },
+        accent: shade(ACCENT.dark, '10 132 255', ACCENT.light, '0 113 227', ACCENT.soft, '77 163 255'),
         Button: { outlinedColor: ACCENT.soft, textHoverColor: ACCENT.soft, focusRing: ACCENT.soft },
         Breadcrumbs: { linkHoverColor: ACCENT.soft },
-        Link: { hoverColor: '#93a8ff', primaryColor: '#9db4ff' },
+        Link: { hoverColor: '#8cc4ff', primaryColor: '#8cc4ff' },
       },
     },
   },
-  shape: { borderRadius: 8 },
+  shape: { borderRadius: 10 },
   typography: { fontFamily: INTER, ...Object.fromEntries(VARIANTS.map((v) => [v, { fontFamily: INTER }])) },
   blur: { none: 'none', light: 'blur(2px)', medium: 'blur(10px)', heavy: 'blur(15px)' },
   gradient: {
-    primary: `linear-gradient(90deg, ${ACCENT.dark} 0%, ${ACCENT.deep} 100%)`,
-    secondary: `linear-gradient(90deg, ${ACCENT.dark} 0%, ${ACCENT.deep} 100%)`,
+    primary: 'linear-gradient(var(--c-accent-solid), var(--c-accent-solid))',
+    secondary: 'linear-gradient(var(--c-accent-solid), var(--c-accent-solid))',
   },
   components: {
     MuiCssBaseline: {
@@ -185,15 +183,15 @@ const ThemeConfig = {
     },
     MuiButton: {
       styleOverrides: {
-        // Pills: 40px high (32 small, 48 large), the glyph 16px and 8px off the label
+        // Rounded rectangles: 36px high (28 small, 44 large), the glyph 16px and 8px off the label
         root: (p: { ownerState: { variant?: string; color?: string } }) => ({
-          borderRadius: 100, textTransform: 'none', fontWeight: 500, fontSize: '0.875rem', lineHeight: 1.43, whiteSpace: 'nowrap', transition: 'background-color .2s ease, border-color .2s ease, color .2s ease',
+          borderRadius: 10, textTransform: 'none', fontWeight: 500, fontSize: '0.875rem', lineHeight: 1.43, whiteSpace: 'nowrap', transition: 'background-color .2s ease, border-color .2s ease, color .2s ease',
           '& .MuiButton-startIcon, & .MuiButton-endIcon': { margin: 0 }, '& .MuiButton-startIcon svg, & .MuiButton-endIcon svg': { width: 16, height: 16 },
           gap: 8, ...disabledButton(p),
         }),
-        sizeMedium: { height: 40, padding: '0 18px', '&.MuiButton-outlined': { padding: '0 17px' } },
-        sizeSmall: { height: 32, padding: '0 12px', gap: 6, fontSize: '0.8125rem', '&.MuiButton-outlined': { padding: '0 11px' } },
-        sizeLarge: { height: 48, padding: '0 24px', fontSize: '0.9375rem' },
+        sizeMedium: { height: 36, padding: '0 16px', '&.MuiButton-outlined': { padding: '0 15px' } },
+        sizeSmall: { height: 28, padding: '0 11px', gap: 6, fontSize: '0.8125rem', '&.MuiButton-outlined': { padding: '0 10px' } },
+        sizeLarge: { height: 44, padding: '0 22px', fontSize: '0.9375rem' },
         text: ({ theme }: { theme: ThemeType }) => ({
           color: theme.vars.palette.text.primary,
           '&:hover': { backgroundColor: `rgba(${theme.vars.palette.primary.mainChannel} / 0.06)`, color: theme.vars.palette.text.primary },

@@ -3,10 +3,9 @@
 import type { ReactNode } from 'react';
 import type { IconType } from 'react-icons';
 import {
-  PiChatCircleTextFill, PiCloudFill, PiCodeFill, PiCpuFill, PiDatabaseFill, PiEnvelopeFill, PiEyeSlashFill, PiFileTextFill,
-  PiFolderFill, PiGaugeFill, PiGlobeFill, PiKeyFill, PiLinkFill, PiProhibitFill, PiRowsFill, PiShieldCheckFill,
-  PiSortAscendingFill, PiTreeStructureFill, PiUploadSimpleFill, PiUserFill, PiWarningFill,
-} from 'react-icons/pi';
+  LuBan, LuCloud, LuCode, LuCpu, LuDatabase, LuEyeOff, LuFileText, LuFolder, LuGauge, LuGlobe, LuKeyRound, LuLink, LuMail,
+  LuMessageSquareText, LuNetwork, LuRows3, LuShieldCheck, LuArrowDownAZ, LuUpload, LuUser, LuTriangleAlert,
+} from 'react-icons/lu';
 import { FaSlack } from 'react-icons/fa6';
 import { BsMicrosoftTeams } from 'react-icons/bs';
 import { FaMicrosoft, FaSalesforce } from 'react-icons/fa6';
@@ -36,12 +35,12 @@ const BRANDS: Record<string, [IconType, string?]> = {
   outlook: [FaMicrosoft, '#0078d4'],
 };
 
-// What a plugin does, drawn in Phosphor's fill weight
+// What a plugin does, drawn as Lucide outlines
 const ICONS: Record<string, IconType> = {
-  key: PiKeyFill, person: PiUserFill, guard: PiShieldCheckFill, alert: PiWarningFill, hidden: PiEyeSlashFill, code: PiCodeFill,
-  link: PiLinkFill, ban: PiProhibitFill, cloud: PiCloudFill, chip: PiCpuFill, sort: PiSortAscendingFill, chunks: PiRowsFill,
-  chat: PiChatCircleTextFill, memory: PiDatabaseFill, gauge: PiGaugeFill, folder: PiFolderFill, upload: PiUploadSimpleFill,
-  globe: PiGlobeFill, nodes: PiTreeStructureFill, file: PiFileTextFill, mail: PiEnvelopeFill,
+  key: LuKeyRound, person: LuUser, guard: LuShieldCheck, alert: LuTriangleAlert, hidden: LuEyeOff, code: LuCode,
+  link: LuLink, ban: LuBan, cloud: LuCloud, chip: LuCpu, sort: LuArrowDownAZ, chunks: LuRows3,
+  chat: LuMessageSquareText, memory: LuDatabase, gauge: LuGauge, folder: LuFolder, upload: LuUpload,
+  globe: LuGlobe, nodes: LuNetwork, file: LuFileText, mail: LuMail,
 };
 
 const mark = (key: string, size: number, label?: string): ReactNode => {
@@ -49,7 +48,7 @@ const mark = (key: string, size: number, label?: string): ReactNode => {
     return <span className="pi-file" style={{ fontSize: size * 0.22 }}>{label.slice(0, 4)}</span>;
   }
   const Icon = ICONS[key] ?? ICONS.chip;
-  return <Icon size={size * 0.54} color="var(--pi-ink)" />;
+  return <Icon size={size * 0.54} strokeWidth={1.75} color="var(--pi-ink)" />;
 };
 
 const BY_NAME: Record<string, string> = {
