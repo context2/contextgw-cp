@@ -93,6 +93,11 @@ function StatusChip({ m }: { m: Extra }) {
   return s === 'blocked' ? <Tooltip label={m.blocked}><span>{badge}</span></Tooltip> : badge;
 }
 
+const NONE = {
+  installed: { title: 'No modules installed', description: 'Install one from Available.' },
+  available: { title: 'All installed', description: 'Every module is installed.' },
+};
+
 const TABS = [{ id: 'installed', label: 'Installed' }, { id: 'available', label: 'Available' }];
 
 function ModulesTable({ gateway, picker, tab }: { gateway: string; picker: ReactNode; tab: string }) {
@@ -193,8 +198,7 @@ function ModulesTable({ gateway, picker, tab }: { gateway: string; picker: React
       {tab === 'available' && d.install_enabled === false && <Alert color="gray">Installing is turned off on this gateway.</Alert>}
       <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
         placeholder="Search modules" onClear={() => setStatus('all')} before={picker}
-        empty={{ art: 'modules', title: tab === 'installed' ? 'No modules installed' : 'Nothing left to install', description: tab === 'installed' ? 'Install one from the Available tab.' : 'Every module this gateway offers is installed.',
-          action: <Button variant="default" leftSection={<RefreshCw size={16} />} onClick={view.reload}>Refresh</Button> }}
+        empty={{ art: 'modules', ...NONE[tab === 'installed' ? 'installed' : 'available'], action: <Button variant="default" leftSection={<RefreshCw size={16} />} onClick={view.reload}>Refresh</Button> }}
         toolbar={tab === 'installed' && <Select value={status} onChange={(v) => { if (v) { setStatus(v); list.setPage(1); } }} aria-label="Status" w={190} data={STATUS_FILTER} />}>
         <DataTable label="Modules" columns={columns} rows={list.rows} listing={list} rowKey={(m) => m.name} />
       </ListShell>

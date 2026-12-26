@@ -136,11 +136,9 @@ def test_times_are_stamps_never_relative():
 
 
 def test_every_status_label_reads_in_capitals():
-    css = (ROOT / "styles/components.css").read_text()
-    assert re.search(r"\.status, \.badge-status \{[^}]*text-transform: uppercase", css)
-    status = (ROOT / "ui/status.tsx").read_text()
-    # the badge carries the class; the style sheet sets the case
-    assert "upper" not in status and 'className="status"' in status
+    kit = (ROOT / "ui/kit.tsx").read_text()
+    assert "const capitalize" in kit and "capitalize(children)" in kit  # the badge sets the case, one word at a time
+    assert "upper" not in (ROOT / "ui/status.tsx").read_text()
 
 
 def test_no_middle_dot_separators():

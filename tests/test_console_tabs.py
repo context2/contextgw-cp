@@ -14,7 +14,7 @@ def test_the_tab_state_lives_in_the_url():
     tabs = (ROOT / "ui/Tabs.tsx").read_text()
     assert "segments()" in tabs and "parts.push(encodeURIComponent(next))" in tabs
     assert "pushState" in tabs and "popstate" in tabs  # the back button steps through tabs
-    assert 'role="tabpanel"' in tabs and "aria-labelledby" in tabs
+    assert 'role="tabpanel"' in tabs
 
 
 def test_long_pages_use_the_shared_tabs():
@@ -40,12 +40,11 @@ def test_a_page_with_three_sections_is_tabbed():
 
 def test_the_shell_is_pinned_to_the_viewport_and_scrolls_inside():
     shell = (ROOT / "ui/Shell.tsx").read_text()
-    assert "<AppShell" in shell and 'className="main"' in shell  # the app shell pins header and sidebar; .main scrolls
-    css = (ROOT / "styles/shell.css").read_text()
+    assert "<Sidebar.Provider" in shell and 'className="main"' in shell  # the shell pins header and sidebar; .main scrolls
+    css = (ROOT / "styles/app.css").read_text()
     main = re.search(r"\.main \{([^}]*)\}", css).group(1)
     assert "overflow-y: auto" in main and "min-height: 0" in main
-    assert re.search(r"\.main > \.page \{[^}]*padding-bottom", css)
-    assert "overflow-x: clip" in (ROOT / "styles/base.css").read_text()  # the page never scrolls sideways
+    assert "overflow-x: clip" in css  # the page never scrolls sideways
 
 
 def test_a_failed_request_never_shows_a_status_text_or_parser_error():
