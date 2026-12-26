@@ -65,7 +65,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
   const [plan, setPlan] = useState(org.plan_id);
   const [limits, setLimits] = useState(seedLimits);
   const [switches, setSwitches] = useState<Record<string, string>>(seedSwitches);
-  const [subject, setSubject] = useState('first-admin');
+  const [subject, setSubject] = useState('');
   const [role, setRole] = useState('admin');
   const [token, setToken] = useState('');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
@@ -188,7 +188,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
             actions={<ActionButton disabled={!/^[A-Za-z0-9._@-]{1,128}$/.test(subject)} onClick={mint}>Mint a Token</ActionButton>}>
             <Rows>
               <Row label="Subject" description="Who the token signs in as." htmlFor="t-subject">
-                <TextInput id="t-subject" aria-label="Subject" value={subject} onChange={(e) => setSubject(e.currentTarget.value)} />
+                <TextInput id="t-subject" aria-label="Subject" placeholder="first-admin" value={subject} onChange={(e) => setSubject(e.currentTarget.value)} />
               </Row>
               <Row label="Role" description="What the token may do.">
                 <Select aria-label="Role" data={['admin', 'developer', 'member']} value={role} onChange={(v) => v && setRole(v)} />
