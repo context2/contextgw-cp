@@ -52,7 +52,7 @@ export default function Plans({ id }: { id?: string }) {
   if (data.plans.length === 0) {
     return (
       <Page title="Plans" description="Compare plans and pick one per organization.">
-        <EmptyBlock art="plans" title="No Plans Yet" description="Plans appear here once offered."
+        <EmptyBlock art="plans" title="No plans yet" description="Plans appear here once offered."
           action={<Button variant="default" onClick={() => go('overview')}>Back to Overview</Button>} />
       </Page>
     );
@@ -79,7 +79,7 @@ export default function Plans({ id }: { id?: string }) {
       )}>
       <TestBanner />
       {owned.length === 0 && <Alert title="Only the owner can change plans.">You can still compare them here.</Alert>}
-      {retired && <Alert title="Not Offered">{org!.plan.name} is no longer sold. You can keep it.</Alert>}
+      {retired && <Alert title="Not offered">{org!.plan.name} is no longer sold. You can keep it.</Alert>}
       <SimpleGrid cols={{ base: 1, md: Math.min(3, data.plans.length) }} spacing="lg">
         {data.plans.map((plan) => {
           const cta = account.billing.enabled ? action(org, plan) : null;

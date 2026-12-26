@@ -110,7 +110,7 @@ export default function Overview() {
             </Section>
           </div>
           <Section title="Plans" description="Organizations and monthly revenue by plan.">
-            {d.orgs === 0 ? <EmptyBlock art="plans" title="No Organizations Yet" description="Plans fill as customers join."
+            {d.orgs === 0 ? <EmptyBlock art="plans" title="No organizations yet" description="Plans fill as customers join."
               action={<Button variant="default" onClick={() => go('tenants')}>Open Tenants</Button>} /> : <PlanTable rows={d.plans_mix} />}
           </Section>
           <Section title="Usage Today" description="Searches and tokens across the fleet since midnight.">
@@ -122,7 +122,7 @@ export default function Overview() {
             ]} />
           </Section>
           <Section title="Busiest Today" description="The five organizations with the most searches.">
-            {d.today.busiest.length === 0 ? <EmptyBlock art="usage" title="No Usage Today" description="Busy organizations show here."
+            {d.today.busiest.length === 0 ? <EmptyBlock art="usage" title="No usage today" description="Busy organizations show here."
               action={<Button variant="default" onClick={() => go('usage')}>Open Usage</Button>} /> : <BusyTable rows={d.today.busiest} />}
           </Section>
           <Section title="Gateways"><GatewayTable rows={d.gateways} /></Section>

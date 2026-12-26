@@ -215,7 +215,7 @@ export default function Modules({ id }: { id?: string }) {
     <Page title="Modules" description="Install and update modules on each gateway.">
       {gateways.error ? <ErrorBlock error={gateways.error} onRetry={gateways.reload} />
         : !ready ? <TableSkeleton columns={['icon', 'two', 'badge', 'actions']} filters={2} />
-          : !current ? <EmptyBlock art="gateways" title="No Gateways Yet" description="Register a gateway first."
+          : !current ? <EmptyBlock art="gateways" title="No gateways yet" description="Register a gateway first."
             action={<Button onClick={() => go('gateways', 'new')}>Register Gateway</Button>} />
             : <ModulesTable key={current} gateway={current} picker={picker} />}
     </Page>

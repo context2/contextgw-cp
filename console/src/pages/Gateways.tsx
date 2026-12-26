@@ -143,7 +143,7 @@ function Detail({ gid }: { gid: string }) {
       onSave={editing ? apply : undefined} dirty={changed} saving={saving}
       saveReady={!!draft.name.trim() && URL_OK.test(draft.url)} onDiscard={() => setDraft({ name: g.name, url: g.url, region: g.region })}
       lead={g.secret.pending && (
-        <Alert color="yellow" title="Secret Rotation Pending"
+        <Alert color="yellow" title="Secret rotation pending"
           action={<ActionButton size="xs" variant="default" onClick={abandon}>Abandon Rotation</ActionButton>}>
           The gateway still answers to the old secret.
         </Alert>

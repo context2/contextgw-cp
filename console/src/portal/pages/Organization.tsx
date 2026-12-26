@@ -113,7 +113,7 @@ export default function Organization({ id }: { id?: string }) {
           <Section title="Members" description="Add or remove people in the console."
             actions={<OpenConsole org={data.org_id} />}>
             {data.members.length === 0
-              ? <EmptyBlock art="users" title="Just You Here" description="Invite people from the console."
+              ? <EmptyBlock art="users" title="Just you here" description="Invite people from the console."
                 action={<OpenConsole org={data.org_id} variant="filled" />} />
               : <DataTable label="Members" columns={members} rows={data.members}
                 rowKey={(m) => `${m.email}|${m.role}`} />}
@@ -136,7 +136,7 @@ export default function Organization({ id }: { id?: string }) {
               </ActionButton>
             )}>
             {data.invoices.length === 0
-              ? <EmptyBlock art="invoices" title="No Invoices Yet" description="Invoices appear after a payment."
+              ? <EmptyBlock art="invoices" title="No invoices yet" description="Invoices appear after a payment."
                 action={<Button onClick={() => go('plans', data.key)}>See Plans</Button>} />
               : <InvoiceTable invoices={data.invoices} />}
           </Section>

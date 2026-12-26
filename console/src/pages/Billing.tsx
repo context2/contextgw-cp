@@ -52,7 +52,7 @@ function Preview({ id }: { id: string }) {
         </Section>
       )}
       tabs={row && <PageTabs id="bill" tabs={BILL_TABS} value={tab} onChange={setTab} />}>
-      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !d ? <SectionSkeleton rows={6} /> : !row ? <ErrorBlock title="Preview Not Found" error={`There is no invoice preview for ${id} this month. Go back to Billing to pick another one.`} /> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !d ? <SectionSkeleton rows={6} /> : !row ? <ErrorBlock title="Preview not found" error={`There is no invoice preview for ${id} this month. Go back to Billing to pick another one.`} /> : (
         <TabPanel id="bill" value={tab}>
           {tab === 'lines' && (
             <Section title="Invoice Lines">

@@ -32,7 +32,7 @@ export default function Overview() {
         </Alert>
       )}
       {account.orgs.length === 0
-        ? <EmptyBlock art="orgs" title="No Organizations Yet" description="Create one in the console." action={<OpenConsole variant="filled" />} />
+        ? <EmptyBlock art="orgs" title="No organizations yet" description="Create one in the console." action={<OpenConsole variant="filled" />} />
         : (
           <>
             <Summary items={[

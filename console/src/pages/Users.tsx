@@ -56,7 +56,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
     return <><TableSkeleton columns={['avatar', 'text', 'text', 'text', 'badge']} filters={tenant ? 1 : 2} /></>;
   }
   if (!view.data.configured) {
-    return <EmptyBlock art="users" title="Identity Not Connected" description="Set the identity client first."
+    return <EmptyBlock art="users" title="Identity not connected" description="Set the identity client first."
       action={<Button variant="default" component="a" href="https://github.com/context2/contextgw-cp#identity" target="_blank" rel="noreferrer">Read Setup Guide</Button>} />;
   }
   return (

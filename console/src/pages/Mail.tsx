@@ -91,7 +91,7 @@ export default function Mail({ id }: { id?: string }) {
       {status.error ? <ErrorBlock error={status.error} onRetry={status.reload} /> : !s ? <TableSkeleton toolbar={false} columns={['text', 'text', 'text']} /> : (
         <TabPanel id="mail" value={tab}>
           {!s.configured && (
-            <Alert color="yellow" title="Mail Is Not Set Up">
+            <Alert color="yellow" title="Mail is not set up">
               Set <span className="mono">CP_RESEND_API_KEY</span> to a Resend API key, and
               <span className="mono"> CP_MAIL_FROM</span> to an address on a domain verified in Resend. Nothing is sent until then.
             </Alert>

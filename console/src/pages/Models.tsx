@@ -12,7 +12,7 @@ import { orgOptions, short, statusOf } from './shared';
 // The empty state both tabs show while no organization exists
 function NoOrgs() {
   const go = useGo();
-  return <EmptyBlock art="orgs" title="No Organizations Yet" description="They appear when people sign up."
+  return <EmptyBlock art="orgs" title="No organizations yet" description="They appear when people sign up."
     action={<Button variant="default" onClick={() => go('tenants')}>Open Tenants</Button>} />;
 }
 

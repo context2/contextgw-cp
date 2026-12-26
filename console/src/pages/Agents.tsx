@@ -22,7 +22,7 @@ function SourceNotices({ data }: { data: Data }) {
     if (!g.ok) notes.push(g.error ?? `The gateway ${gid} did not list its agents. Refresh the page to try again.`);
   });
   if (!notes.length) return null;
-  return <Stack gap={8}>{notes.map((n) => <Alert key={n} color="gray" variant="light" title="Some Agents Not Listed">{n}</Alert>)}</Stack>;
+  return <Stack gap={8}>{notes.map((n) => <Alert key={n} color="gray" variant="light" title="Some agents not listed">{n}</Alert>)}</Stack>;
 }
 
 // Agents from the identity provider and from the gateways, one row each, tied to a tenant and organization

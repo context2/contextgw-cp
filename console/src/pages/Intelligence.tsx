@@ -224,7 +224,7 @@ function OverridesTab({ data, gid }: { data: Data; gid: string }) {
         <DataTable label="Overrides" columns={columns} rows={rows} rowKey={(o) => o.key}
           onRowClick={(o) => go('organization', `${o.tenant}/${o.key.split(':')[1]}`)} />
       // copy-ok: the Add override action sits in this section's header
-      ) : <EmptyBlock art="overrides" title="No Overrides Yet" description="Every organization follows its plan." />}
+      ) : <EmptyBlock art="overrides" title="No overrides yet" description="Every organization follows its plan." />}
     </Section>
   );
 }
@@ -308,7 +308,7 @@ export default function Intelligence({ id }: { id?: string }) {
       onSave={editing ? savePolicies : undefined} dirty={dirty} saving={saving} onDiscard={() => setDraft(saved)}>
       {error ? <ErrorBlock error={error} onRetry={() => { view.reload(); catalog.reload(); }} /> : !ready || !d || !catalog.data ? (tab === 'usage' || tab === 'overrides'
         ? <TableSkeleton columns={['two', 'text', 'num', 'num', 'num']} /> : <SectionSkeleton rows={6} />) : !gid ? (
-        <EmptyBlock art="gateways" title="No Gateways Yet" description="Register a gateway first."
+        <EmptyBlock art="gateways" title="No gateways yet" description="Register a gateway first."
           action={<Button variant="default" onClick={() => go('gateways')}>Open Gateways</Button>} />
       ) : (
         <TabPanel id="intelligence" value={tab}>

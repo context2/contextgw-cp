@@ -235,6 +235,6 @@ export default function Organization({ id }: { id?: string }) {
   if (orgs.error || catalog.error) return <Page title="Organization"><ErrorBlock error={(orgs.error ?? catalog.error)!} onRetry={() => { orgs.reload(); catalog.reload(); }} /></Page>;
   if (!ready || !orgs.data || !catalog.data) return org === 'new' ? <PageLoading /> : <Waiting tenant={tenant} />;
   if (org === 'new') return <Add tenant={tenant} orgs={orgs.data.orgs} />;
-  if (!found) return <Page title="Organization"><ErrorBlock title="Organization Not Found" error={`There is no organization called ${org}. Go back to the tenant to see its organizations.`} /></Page>;
+  if (!found) return <Page title="Organization"><ErrorBlock title="Organization not found" error={`There is no organization called ${org}. Go back to the tenant to see its organizations.`} /></Page>;
   return <Edit key={key(found)} tenant={tenant} org={found} catalog={catalog.data} reload={orgs.refresh} />;
 }
