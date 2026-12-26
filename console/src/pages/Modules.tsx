@@ -193,12 +193,14 @@ function ModulesTable({ gateway, picker, tab }: { gateway: string; picker: React
       </Stack>
     );
   }
+  const empty = { art: 'modules' as const, ...NONE[tab === 'installed' ? 'installed' : 'available'],
+    action: <Button variant="default" leftSection={<RefreshCw size={16} />} onClick={view.reload}>Refresh</Button> };
   return (
     <Stack gap="md">
       {tab === 'available' && d.install_enabled === false && <Alert color="gray">Installing is turned off on this gateway.</Alert>}
       <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
         placeholder="Search modules" onClear={() => setStatus('all')} before={picker}
-        empty={{ art: 'modules', ...NONE[tab === 'installed' ? 'installed' : 'available'], action: <Button variant="default" leftSection={<RefreshCw size={16} />} onClick={view.reload}>Refresh</Button> }}
+        empty={empty}
         toolbar={tab === 'installed' && <Select value={status} onChange={(v) => { if (v) { setStatus(v); list.setPage(1); } }} aria-label="Status" w={190} data={STATUS_FILTER} />}>
         <DataTable label="Modules" columns={columns} rows={list.rows} listing={list} rowKey={(m) => m.name} />
       </ListShell>
