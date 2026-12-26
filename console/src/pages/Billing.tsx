@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Anchor, Button, Group, Text } from '../ui/kit';
+import { Anchor, Button, Group, Text, SubId } from '../ui/kit';
 import { useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, Facts, ListShell, Page, Section, Summary, useGo, useListing } from '../ui';
 import { SectionSkeleton, SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
@@ -129,7 +129,7 @@ function Overview() {
     { key: 'invoice', title: 'Invoice', render: invoiced },
   ];
   const columns: Column<OrgRow>[] = [
-    { key: 'name', title: 'Organization', sortable: true, render: (r) => (<><Text size="sm" fw={600}>{r.name}</Text><Text size="xs" c="dimmed" className="mono">{r.org_id}</Text></>) },
+    { key: 'name', title: 'Organization', sortable: true, render: (r) => (<><Text size="sm" fw={600}>{r.name}</Text><SubId name={r.name} id={r.org_id} /></>) },
     { key: 'plan', title: 'Plan', render: (r) => r.plan },
     { key: 'subscription', title: 'Subscription', render: subscription },
     { key: 'price', title: 'Price', sortable: true, render: (r) => <span className="tabular">{money(r.price)}</span> },

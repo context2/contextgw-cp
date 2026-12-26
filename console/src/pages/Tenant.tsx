@@ -2,7 +2,7 @@
 import { type Agents as AgentData, type OrgDetail, type TenantRow, useApi } from '../api';
 import { ExternalLink, Plus } from '../icons';
 import { type Column, DataTable, ErrorBlock, Facts, Page, Section, useGo, useListing } from '../ui';
-import { Anchor, Button, Group, Text } from '../ui/kit';
+import { Anchor, Button, Group, Text, SubId } from '../ui/kit';
 import { SectionSkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { Warn } from '../ui/status';
@@ -49,7 +49,7 @@ export default function Tenant({ id }: { id?: string }) {
   };
   const columns: Column<OrgDetail>[] = [
     { key: 'name', title: 'Organization', sortable: true, render: (o) => (
-      <div style={{ paddingLeft: depth(o) * 16 }}><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.org_id}</Text></div>) },
+      <div style={{ paddingLeft: depth(o) * 16 }}><Text size="sm" fw={500}>{o.name}</Text><SubId name={o.name} id={o.org_id} /></div>) },
     { key: 'plan', title: 'Plan', render: (o) => o.plan_name },
     { key: 'status', title: 'Status', render: (o) => (
       <Group gap={6} wrap="nowrap">{statusOf(o.status)}{!o.synced && <Warn label={`Not synced. ${o.error ?? NOT_SYNCED}`} />}</Group>) },

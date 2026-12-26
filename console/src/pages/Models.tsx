@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Select, Text } from '../ui/kit';
+import { Button, Select, Text, SubId } from '../ui/kit';
 import { Row, Rows } from '../ui/FormRows';
 import { PageTabs, TabPanel } from '../ui/Tabs';
 import { useMemo, useState } from 'react';
@@ -23,7 +23,7 @@ function Organizations({ orgs }: { orgs: Org[] }) {
     sorts: { name: (o) => o.name.toLowerCase(), tenant: (o) => o.tenant, plan: (o) => o.plan_name }, sort: ['name', 'asc'], pageSize: 25,
   });
   const columns: Column<Org>[] = [
-    { key: 'name', title: 'Organization', sortable: true, render: (o) => (<div><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.org_id}</Text></div>) },
+    { key: 'name', title: 'Organization', sortable: true, render: (o) => (<div><Text size="sm" fw={500}>{o.name}</Text><SubId name={o.name} id={o.org_id} /></div>) },
     { key: 'tenant', title: 'Tenant', sortable: true, render: (o) => (
       <a href={`/tenant/${o.tenant}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); go('tenant', o.tenant); }}>{o.tenant}</a>) },
     { key: 'plan', title: 'Plan', sortable: true, render: (o) => o.plan_name },

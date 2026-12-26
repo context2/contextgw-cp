@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Group, NumberInput, Select, SimpleGrid, Switch, Text, Tooltip } from '../ui/kit';
+import { Alert, Button, Group, NumberInput, Select, SimpleGrid, Switch, Text, Tooltip, SubId } from '../ui/kit';
 import { PageTabs, TabPanel } from '../ui/Tabs';
 import { useEffect, useMemo, useState } from 'react';
 import { type Catalog, type Org, api, useApi } from '../api';
@@ -210,7 +210,7 @@ function OverridesTab({ data, gid }: { data: Data; gid: string }) {
   ].join(', ');
   const target = here.find((o) => `${o.gateway}:${o.org_id}` === pick);
   const columns: Column<Data['overrides'][number]>[] = [
-    { key: 'name', title: 'Organization', render: (o) => <div><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.key.split(':')[1]}</Text></div> },
+    { key: 'name', title: 'Organization', render: (o) => <div><Text size="sm" fw={500}>{o.name}</Text><SubId name={o.name} id={o.key.split(':')[1]} /></div> },
     { key: 'plan', title: 'Plan', render: (o) => data.plans[o.plan_id]?.name ?? o.plan_id },
     { key: 'switches', title: 'Overrides', render: (o) => <Text size="xs" c="dimmed">{on(o.features)}</Text> },
   ];

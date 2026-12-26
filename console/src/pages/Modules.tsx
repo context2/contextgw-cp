@@ -78,7 +78,9 @@ function ModuleName({ m }: { m: Extra }) {
       <span aria-hidden="true" className="grid size-9 flex-none place-items-center"><PluginIcon name={m.name} kind="module" size={36} /></span>
       <div className="min-w-0">
         <div className="text-sm font-medium text-kumo-default">{titleOf(m)}</div>
-        <div className="mono text-xs text-kumo-subtle">{`${m.name}${m.version ? ` ${m.version}` : ''}`}</div>
+        {(m.version || (m.title && m.title.toLowerCase() !== m.name.toLowerCase())) && (
+          <div className="mono text-xs text-kumo-subtle">{m.version ?? m.name}</div>
+        )}
       </div>
     </div>
   );

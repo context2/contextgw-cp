@@ -77,6 +77,12 @@ export function Text({ size: s = 'md', truncate, lineClamp, component = 'p', chi
   return <Tag className={joined(base, truncate && 'truncate', className)} style={{ margin: 0, ...(inherit ? { fontSize: 'inherit' } : {}), ...style, ...clamp, ...own }} {...rest}>{children}</Tag>;
 }
 
+/** The id under a name, only when it adds something: an id that repeats the name is left out. */
+export function SubId({ name, id }: { name?: string | null; id?: string | null }) {
+  if (!id || (name ?? '').trim().toLowerCase() === id.trim().toLowerCase()) return null;
+  return <Text size="xs" c="dimmed" className="mono" truncate title={id}>{id}</Text>;
+}
+
 export function Title({ order = 2, children, className, style: own, ...props }: P) {
   const [style, rest] = split(props);
   const Tag = `h${order}` as 'h2';

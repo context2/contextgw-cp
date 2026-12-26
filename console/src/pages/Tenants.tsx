@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { type TenantRow, useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, useGo, useListing } from '../ui';
-import { Button, Group, Text } from '../ui/kit';
+import { Button, Group, Text, SubId } from '../ui/kit';
 import { TableSkeleton, useSettled } from '../ui/Loading';
 import { Warn } from '../ui/status';
 import { Amount } from '../ui/Stat';
@@ -18,7 +18,7 @@ export default function Tenants() {
     sorts: { name: (t) => t.name.toLowerCase(), orgs: (t) => t.orgs, status: (t) => t.status }, sort: ['name', 'asc'],
   });
   const columns: Column<TenantRow>[] = [
-    { key: 'name', title: 'Tenant', sortable: true, render: (t) => (<div><Text size="sm" fw={500}>{t.name}</Text><Text size="xs" c="dimmed" className="mono">{t.tenant_id}</Text></div>) },
+    { key: 'name', title: 'Tenant', sortable: true, render: (t) => (<div><Text size="sm" fw={500}>{t.name}</Text><SubId name={t.name} id={t.tenant_id} /></div>) },
     { key: 'owner', title: 'Owner', value: (t) => t.email, render: (t) => t.email ?? <Text size="sm" c="dimmed" component="span">No contact</Text> },
     { key: 'orgs', title: 'Organizations', sortable: true, render: (t) => <Amount used={t.orgs} cap={t.orgs_cap} /> },
     { key: 'status', title: 'Status', sortable: true, render: (t) => (

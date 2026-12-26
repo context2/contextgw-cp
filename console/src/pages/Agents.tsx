@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Button, Group, Stack, Text, Tooltip } from '../ui/kit';
+import { Alert, Badge, Button, Group, Stack, Text, Tooltip, SubId } from '../ui/kit';
 import { useState } from 'react';
 import { type Agent, type Agents as Data, type Gateway, useApi } from '../api';
 import { ExternalLink, GatewayMark, IdentityMark } from '../icons';
@@ -53,7 +53,7 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
               </span>
             </Tooltip>))}
         </Group>
-        <Text size="xs" c="dimmed" className="mono" truncate title={a.id}>{a.id}</Text></div></Group>) },
+        <SubId name={a.name} id={a.id} /></div></Group>) },
     { key: 'tenant', title: 'Tenant', render: (a) => (a.tenant
       ? <a href={`/tenant/${a.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', a.tenant!); }}>{a.tenant}</a>
       : <Text size="sm" c="dimmed">Not in a tenant</Text>) },

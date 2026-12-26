@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { type Org, useApi } from '../api';
 import { type Column, DataTable, ErrorBlock, ListShell, Page, useGo, useListing } from '../ui';
 import { Filter } from '../ui/Filter';
-import { Button, Group, Text } from '../ui/kit';
+import { Button, Group, Text, SubId } from '../ui/kit';
 import { TableSkeleton, useSettled } from '../ui/Loading';
 import { NameAvatar } from '../ui/NameAvatar';
 import { Warn } from '../ui/status';
@@ -26,7 +26,7 @@ export default function Organizations() {
   const columns: Column<Org>[] = [
     { key: 'name', title: 'Organization', sortable: true, render: (o) => (
       <Group gap={12} wrap="nowrap"><NameAvatar name={o.org_id ?? o.name} kind="org" size={32} />
-        <div><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.org_id}</Text></div></Group>) },
+        <div><Text size="sm" fw={500}>{o.name}</Text><SubId name={o.name} id={o.org_id} /></div></Group>) },
     { key: 'tenant', title: 'Tenant', sortable: true, render: (o) => o.tenant_name ?? o.tenant },
     { key: 'plan', title: 'Plan', sortable: true, render: (o) => o.plan_name },
     { key: 'gateway', title: 'Gateway', render: (o) => o.gateway },
