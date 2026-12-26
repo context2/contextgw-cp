@@ -80,10 +80,10 @@ export function ConsoleShell(props: {
         </div>
       </header>
       <div className="app-body">
-        <Sidebar>
+        <Sidebar className="app-nav">
           <Sidebar.Content>
-            {shown.map((g) => (
-              <Sidebar.Group key={g.id}>
+            {shown.map((g, i) => (
+              <Sidebar.Group key={g.id} className={i > 0 ? 'mt-2 border-t border-kumo-hairline pt-3' : undefined}>
                 {g.label && <Sidebar.GroupLabel>{g.label}</Sidebar.GroupLabel>}
                 <Sidebar.Menu>
                   {g.pages.map((p) => (

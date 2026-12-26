@@ -18,5 +18,14 @@ export function RailIcon({ name, size = 20 }: { name: string; size?: number }) {
   return <Glyph className="rail-icon" size={size} weight="regular" aria-hidden="true" focusable="false" />;
 }
 
-/** The icon as a component, the form Kumo's menu buttons take. */
-export const railGlyph = (name: string): Icon => ART[name] ?? SquaresFourIcon;
+const SIZED = new Map<string, Icon>();
+/** The icon as a component at the sidebar's size, the form Kumo's menu buttons take. */
+export const railGlyph = (name: string): Icon => {
+  let made = SIZED.get(name);
+  if (!made) {
+    const Glyph = ART[name] ?? SquaresFourIcon;
+    made = (() => <Glyph className="size-5 shrink-0" size={20} weight="regular" aria-hidden="true" />) as unknown as Icon;
+    SIZED.set(name, made);
+  }
+  return made;
+};

@@ -171,8 +171,6 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 .app-brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
 .app-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .app-body { flex: 1; display: flex; min-height: 0; }
-.app-side { flex: none; width: 248px; overflow-y: auto; background: var(--color-kumo-base); border-right: 1px solid var(--color-kumo-hairline); padding: 8px; }
-.app-side[data-rail] { width: 64px; }
 .main { position: relative; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .page { box-sizing: border-box; width: 100%; max-width: 1280px; margin: 0 auto; padding: 32px 40px calc(64px + env(safe-area-inset-bottom)); }
 @media (max-width: 899.95px) { .page { padding: 24px 20px 48px; } }
@@ -184,22 +182,7 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 .crumbs { margin-bottom: 12px; }
 .logo { display: inline-flex; align-items: center; gap: 8px; color: var(--color-kumo-default); line-height: 1; }
 .logo-word { font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
-.menu-button { display: none; }
-@media (max-width: 599.95px) {
-  .app-side { display: none; }
-  .menu-button { display: inline-flex; }
-  .app-brand .logo-word { display: none; }
-}
-@media (min-width: 600px) and (max-width: 899.95px) { .app-side { width: 64px; } .app-side .rail-label { display: none; } }
-.app-scrim { position: fixed; inset: 0; z-index: 40; background: var(--color-kumo-overlay, rgb(0 0 0 / 0.5)); }
-.app-drawer { position: fixed; top: 0; bottom: 0; left: 0; z-index: 41; width: min(300px, 86vw); overflow-y: auto; background: var(--color-kumo-base); border-right: 1px solid var(--color-kumo-hairline); padding: 8px; }
-.nav-group { margin-top: 16px; }
-.nav-group:first-child { margin-top: 0; }
-.nav-label { padding: 6px 10px; font-size: 12px; font-weight: 600; color: var(--text-color-kumo-subtle); }
-.nav-item { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border-radius: 8px; color: var(--text-color-kumo-strong); text-decoration: none; font-size: 14px; }
-.nav-item:hover { background: var(--color-kumo-tint); color: var(--text-color-kumo-default); }
-.nav-item[aria-current='page'] { background: var(--color-kumo-fill); color: var(--text-color-kumo-default); font-weight: 500; }
-.nav-item:focus-visible { outline: 2px solid var(--color-kumo-focus); outline-offset: -2px; }
+@media (max-width: 599.95px) { .app-brand .logo-word { display: none; } }
 
 /* Boot: the mark over a quiet Kumo ring, the same as index.html draws before the app starts */
 .boot { flex-direction: column; gap: 20px; }
@@ -219,3 +202,12 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 [data-toast-icon] { width: 18px; height: 18px; margin-top: 1px; }
 /* The toast's surface stays Kumo's base colour for every tone; the icon alone is tinted */
 [data-kumo-swipe-direction] [data-kumo-part='surface'], [data-kumo-swipe-direction] [data-kumo-part='surface'] > :first-child { background: var(--color-kumo-base) !important; }
+
+/* The sidebar scrolls without a scroll bar */
+.app-nav, .app-nav * { scrollbar-width: none; }
+.app-nav::-webkit-scrollbar, .app-nav *::-webkit-scrollbar { display: none; }
+/* Its icons read in the default text colour, the open page's in the brand colour; its section names in capitals */
+.app-nav svg { color: var(--text-color-kumo-default) !important; opacity: 1 !important; }
+.app-nav [aria-current='page'] svg { color: var(--color-kumo-brand) !important; }
+.app-nav [data-sidebar='group-label'] { text-transform: uppercase; letter-spacing: 0.06em; }
+.app-nav [data-sidebar='group-label'] * { font-size: 0.75rem; font-weight: 600; }
