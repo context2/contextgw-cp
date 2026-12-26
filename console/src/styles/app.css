@@ -211,15 +211,9 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 .page-head > .page-actions { flex: 0 1 auto; }
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-/* Kumo's toasts, quieter: small type, a thin grey border, wide enough that a message stays on one line */
-:has(> [data-kumo-swipe-direction]) { width: min(480px, calc(100vw - 2rem)) !important; }
-[data-kumo-swipe-direction] [data-kumo-part='surface'] { --tw-ring-color: var(--color-kumo-line) !important; --tw-ring-shadow: 0 0 0 1px var(--color-kumo-line) !important; padding: 12px 14px; }
-[data-toast-title] { color: var(--text-color-kumo-strong) !important; font-size: 0.8125rem !important; line-height: 1.35 !important; font-weight: 500 !important; }
-[data-toast-description] { color: var(--text-color-kumo-subtle) !important; font-size: 0.75rem !important; line-height: 1.4 !important; }
-
-/* The sidebar scrolls without a scroll bar */
-.app-body > :not(.main), .app-body > :not(.main) * { scrollbar-width: none; }
-.app-body > :not(.main)::-webkit-scrollbar, .app-body > :not(.main) *::-webkit-scrollbar { display: none; }
-/* Sidebar icons read in the default text colour, the open page's in the brand colour */
-.app-body > :not(.main) svg { color: var(--text-color-kumo-default) !important; opacity: 1 !important; }
-.app-body > :not(.main) [aria-current='page'] svg { color: var(--color-kumo-brand) !important; }
+/* Kumo's toasts: 14px message, 13px detail, a thin grey border, wide enough that a message stays on one line */
+:has(> [data-kumo-swipe-direction]) { width: min(460px, calc(100vw - 2rem)) !important; }
+[data-kumo-swipe-direction] [data-kumo-part='surface'] { --tw-ring-color: var(--color-kumo-line) !important; --tw-ring-shadow: 0 0 0 1px var(--color-kumo-line) !important; padding: 14px 40px 14px 16px; }
+[data-toast-title] { color: var(--text-color-kumo-strong) !important; font-size: 0.875rem !important; line-height: 1.45 !important; font-weight: 500 !important; }
+[data-toast-description] { color: var(--text-color-kumo-subtle) !important; font-size: 0.8125rem !important; line-height: 1.45 !important; }
+[data-toast-icon] { width: 18px; height: 18px; margin-top: 1px; }
