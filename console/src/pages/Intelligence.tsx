@@ -1,11 +1,12 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Button, Group, NumberInput, Select, SimpleGrid, Switch, Text, Tooltip } from '../ui/kit';
+import { Alert, Button, Group, NumberInput, Select, SimpleGrid, Switch, Text, Tooltip, SubId } from '../ui/kit';
 import { PageTabs, TabPanel } from '../ui/Tabs';
 import { useEffect, useMemo, useState } from 'react';
 import { type Catalog, type Org, api, useApi } from '../api';
 import { type Column, DataTable, EmptyBlock, ErrorBlock, Facts, ListShell, Page, Section, Summary, notify, useGo, useListing, useSaving } from '../ui';
 import { type Stack, StackedBars } from '../ui/Bars';
 import { SectionSkeleton, TableSkeleton, useSettled } from '../ui/Loading';
+import { NameAvatar } from '../ui/NameAvatar';
 import { money, num, orgOptions } from './shared';
 
 interface GatewayIntel {
@@ -103,9 +104,10 @@ function UsageTab({ data, catalog, gid }: { data: Data; catalog: Catalog; gid: s
   const list = useListing(totals, { search: (t) => [t.org_name, t.tenant, t.plan_id], sorts: { tokens: (t) => t.tokens30, cost: (t) => t.cost30 }, sort: ['tokens', 'desc'], pageSize: 25 });
   const columns: Column<(typeof totals)[number]>[] = [
     { key: 'org', title: 'Organization', render: (t) => (
-      <div><Text size="sm" fw={500}>{t.org_name}</Text>
-        <a style={{ fontSize: 12 }} href={`/tenant/${t.tenant}`}
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); go('tenant', t.tenant); }}>{t.tenant}</a></div>) },
+      <Group gap={12} wrap="nowrap"><NameAvatar name={t.org_key} kind="org" size={32} />
+        <div><Text size="sm" fw={500}>{t.org_name}</Text>
+          <a style={{ fontSize: 12 }} href={`/tenant/${t.tenant}`}
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); go('tenant', t.tenant); }}>{t.tenant}</a></div></Group>) },
     { key: 'plan', title: 'Plan', render: (t) => catalog.plans[t.plan_id]?.name ?? t.plan_id },
     { key: 'calls', title: 'Calls today', render: (t) => <span className="tabular">{num(t.calls_today)} / {num(catalog.plans[t.plan_id]?.limits.intelligence_calls_per_day)}</span> },
     { key: 'tokens', title: 'Tokens, 30 days', sortable: true, render: (t) => <span className="tabular">{num(t.tokens30)}</span> },
@@ -115,15 +117,15 @@ function UsageTab({ data, catalog, gid }: { data: Data; catalog: Catalog; gid: s
   return (
     <>
       <Summary items={[
-        { label: 'Calls today', info: 'Intelligence decisions made today on this gateway.', value: num(now.reduce((n, u) => n + u.intelligence_calls, 0)) },
-        { label: 'Provider tokens today', info: 'Tokens the provider was asked for today.', value: num(now.reduce((n, u) => n + u.intelligence_tokens, 0)) },
-        { label: 'Estimated cost', info: 'The last 30 days, at the gateway’s price per million tokens.', value: money(rows.reduce((n, u) => n + u.cost_usd, 0)) },
+        { label: 'Calls Today', info: 'Intelligence decisions made today on this gateway.', value: num(now.reduce((n, u) => n + u.intelligence_calls, 0)) },
+        { label: 'Provider Tokens Today', info: 'Tokens the provider was asked for today.', value: num(now.reduce((n, u) => n + u.intelligence_tokens, 0)) },
+        { label: 'Estimated Cost', info: 'The last 30 days, at the gateway’s price per million tokens.', value: money(rows.reduce((n, u) => n + u.cost_usd, 0)) },
       ]} />
-      {totals.length > 0 && <Section title="Provider tokens per day" description="The five biggest organizations, then the rest."><StackedBars stacks={stacks} series={series} unit=" tokens" /></Section>}
+      {totals.length > 0 && <Section title="Provider Tokens per Day" description="The five biggest organizations, then the rest."><StackedBars stacks={stacks} series={series} unit=" tokens" /></Section>}
       <ListShell state={{ loading: false, count: totals.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
         placeholder="Search organizations" empty={{ art: 'usage', title: 'No usage yet', description: 'Usage appears once agents ask.',
-          action: <Button variant="default" onClick={() => go('intelligence', 'features')}>Open features</Button> }}>
-        <DataTable label="Intelligence usage" columns={columns} rows={totals} listing={list} rowKey={(t) => t.org_key} />
+          action: <Button variant="default" onClick={() => go('intelligence', 'features')}>Open Features</Button> }}>
+        <DataTable label="Intelligence Usage" columns={columns} rows={totals} listing={list} rowKey={(t) => t.org_key} />
       </ListShell>
     </>
   );
@@ -160,7 +162,7 @@ function FeaturesTab({ data, catalog, gid, reload }: { data: Data; catalog: Cata
     <Section title="Features" description="Turn each feature on per plan.">
       <Text size="sm" c="dimmed">The gateway column switches a feature for every plan; a plan without intelligence keeps its switches off.</Text>
       <div className="intel-matrix">
-        <table aria-label="Feature switches" style={{ minWidth: 320 + (plans.length + 1) * 112 }}>
+        <table aria-label="Feature Switches" style={{ minWidth: 320 + (plans.length + 1) * 112 }}>
           <thead><tr>
             <th scope="col">Feature</th>
             <th scope="col" className="switch-cell">Gateway</th>
@@ -208,7 +210,7 @@ function OverridesTab({ data, gid }: { data: Data; gid: string }) {
   ].join(', ');
   const target = here.find((o) => `${o.gateway}:${o.org_id}` === pick);
   const columns: Column<Data['overrides'][number]>[] = [
-    { key: 'name', title: 'Organization', render: (o) => <div><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.key.split(':')[1]}</Text></div> },
+    { key: 'name', title: 'Organization', render: (o) => <div><Text size="sm" fw={500}>{o.name}</Text><SubId name={o.name} id={o.key.split(':')[1]} /></div> },
     { key: 'plan', title: 'Plan', render: (o) => data.plans[o.plan_id]?.name ?? o.plan_id },
     { key: 'switches', title: 'Overrides', render: (o) => <Text size="xs" c="dimmed">{on(o.features)}</Text> },
   ];
@@ -217,7 +219,7 @@ function OverridesTab({ data, gid }: { data: Data; gid: string }) {
       actions={(
         <Group gap={8}>
           <Select aria-label="Organization" placeholder="Choose an organization" w={260} maw="100%" value={pick} onChange={setPick} data={orgOptions(here)} />
-          <Button disabled={!target} onClick={() => target && go('organization', `${target.tenant}/${target.org_id}`)}>Add override</Button>
+          <Button disabled={!target} onClick={() => target && go('organization', `${target.tenant}/${target.org_id}`)}>Add Override</Button>
         </Group>
       )}>
       {rows.length ? (
@@ -309,7 +311,7 @@ export default function Intelligence({ id }: { id?: string }) {
       {error ? <ErrorBlock error={error} onRetry={() => { view.reload(); catalog.reload(); }} /> : !ready || !d || !catalog.data ? (tab === 'usage' || tab === 'overrides'
         ? <TableSkeleton columns={['two', 'text', 'num', 'num', 'num']} /> : <SectionSkeleton rows={6} />) : !gid ? (
         <EmptyBlock art="gateways" title="No gateways yet" description="Register a gateway first."
-          action={<Button variant="default" onClick={() => go('gateways')}>Open gateways</Button>} />
+          action={<Button variant="default" onClick={() => go('gateways')}>Open Gateways</Button>} />
       ) : (
         <TabPanel id="intelligence" value={tab}>
           {tab === 'usage' && <UsageTab data={d} catalog={catalog.data} gid={gid} />}

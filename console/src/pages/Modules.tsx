@@ -1,13 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Modules per gateway, drawn as the gateway console's module table: a module adds plugins to the gateway it runs on.
-import { Box, Typography } from '@wso2/oxygen-ui';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { RefreshCw } from '../icons';
 import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, errorToast, useGo, useListing } from '../ui';
 import { Alert, Badge, Button, Group, Select, Stack, Text, Tooltip } from '../ui/kit';
 import { TableSkeleton, useSettled } from '../ui/Loading';
-import { notice, updateToast } from '../ui/notices';
+import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
+import { notice } from '../ui/notices';
 import { PluginIcon } from '../ui/PluginIcon';
 
 interface Extra {
@@ -27,14 +27,12 @@ type State = 'blocked' | 'update' | 'active' | 'installed' | 'missing';
 const stateOf = (m: Extra): State => (m.blocked ? 'blocked' : outdated(m) ? 'update' : m.active ? 'active' : m.installed ? 'installed' : 'missing');
 const RANK: Record<State, number> = { blocked: 0, update: 1, active: 2, installed: 3, missing: 4 };
 const STATUS_FILTER = [
-  { value: 'all', label: 'Any status' }, { value: 'active', label: 'In use' }, { value: 'installed', label: 'Installed' },
-  { value: 'missing', label: 'Not installed' }, { value: 'update', label: 'Update available' }, { value: 'blocked', label: 'Needs update' },
+  { value: 'all', label: 'Any Status' }, { value: 'active', label: 'In Use' }, { value: 'update', label: 'Update Available' }, { value: 'blocked', label: 'Needs Update' },
 ];
-const LABEL: Record<State, string> = { blocked: 'Needs update', update: 'Update available', active: 'In use', installed: 'Installed', missing: 'Not installed' };
+const LABEL: Record<State, string> = { blocked: 'Needs Update', update: 'Update Available', active: 'In Use', installed: 'Installed', missing: 'Not Installed' };
 const outdated = (m: Extra) => m.installed && !!m.latest && !!m.version && m.latest !== m.version;
 const titleOf = (m: Extra) => m.title ?? m.name;
 const DOING: Record<Action, string> = { install: 'Installing', update: 'Updating', uninstall: 'Uninstalling' };
-const DONE: Record<Action, string> = { install: 'Installed', update: 'Updated', uninstall: 'Uninstalled' };
 const EVERY = 3000;
 const PATIENCE = 15 * 60_000;
 
@@ -46,19 +44,17 @@ function follow(gateway: string, job: Job, title: string, onEnd: () => void) {
   const known = watched.has(key);
   watched.set(key, onEnd);  // a page opened again takes over the end of a job already followed
   if (known) return;
-  const toast = notice({ kind: 'loading', text: `${DOING[job.action]} ${title} on ${gateway} (this can take a few minutes)` });
   const started = Date.now();
   const tick = async () => {
     try {
       const now = await api<Job & { reachable: boolean }>(`/gateways/${gateway}/plugins/jobs/${job.job_id}`);
       if (now.state === 'succeeded') {
-        const restart = now.result?.restart_required ? '; restart the gateway to load it' : '';
-        updateToast(toast, { kind: 'success', text: `${DONE[job.action]} ${title}${now.version ? ` ${now.version}` : ''}${restart}` });
+        if (now.result?.restart_required) notice({ kind: 'warning', text: `Restart the gateway to load ${title}` });
       } else if (now.state === 'failed') {
-        updateToast(toast, { kind: 'error', title: `${DOING[job.action]} ${title} failed`,
+        notice({ kind: 'error', title: `${DOING[job.action]} ${title} failed`,
           text: now.message ?? `Check the gateway's logs for the reason, then try again.` });
       } else if (Date.now() - started > PATIENCE) {
-        updateToast(toast, { kind: 'info', text: 'Still running on the gateway; check back later' });
+        notice({ kind: 'info', text: 'Still running on the gateway; check back later' });
         watched.delete(key);
         return;
       } else {
@@ -66,7 +62,7 @@ function follow(gateway: string, job: Job, title: string, onEnd: () => void) {
         return;
       }
     } catch (e) {
-      updateToast(toast, errorToast(e));
+      notice(errorToast(e));
     }
     const end = watched.get(key);
     watched.delete(key);
@@ -78,13 +74,15 @@ function follow(gateway: string, job: Job, title: string, onEnd: () => void) {
 // A module's name in its cell: the icon tile, the title, and the id with its version under it
 function ModuleName({ m }: { m: Extra }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, minWidth: 0, py: 0.5 }}>
-      <Box aria-hidden="true" sx={{ display: 'grid', placeItems: 'center', width: 36, height: 36, flex: 'none' }}><PluginIcon name={m.name} kind="module" size={36} /></Box>
-      <Box sx={{ minWidth: 0 }}>
-        <Typography component="div" sx={{ fontSize: '0.875rem', fontWeight: 500 }}>{titleOf(m)}</Typography>
-        <Typography component="div" sx={{ fontSize: '0.75rem', color: 'text.secondary', fontFamily: 'var(--mono)' }}>{`${m.name}${m.version ? ` ${m.version}` : ''}`}</Typography>
-      </Box>
-    </Box>
+    <div className="flex items-start gap-3 min-w-0 py-1">
+      <span aria-hidden="true" className="grid size-9 flex-none place-items-center"><PluginIcon name={m.name} kind="module" size={36} /></span>
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-kumo-default">{titleOf(m)}</div>
+        {(m.version || (m.title && m.title.toLowerCase() !== m.name.toLowerCase())) && (
+          <div className="mono text-xs text-kumo-subtle">{m.version ?? m.name}</div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -95,7 +93,14 @@ function StatusChip({ m }: { m: Extra }) {
   return s === 'blocked' ? <Tooltip label={m.blocked}><span>{badge}</span></Tooltip> : badge;
 }
 
-function ModulesTable({ gateway, picker }: { gateway: string; picker: ReactNode }) {
+const NONE = {
+  installed: { title: 'No modules installed', description: 'Install one from Available.' },
+  available: { title: 'All installed', description: 'Every module is installed.' },
+};
+
+const TABS = [{ id: 'installed', label: 'Installed' }, { id: 'available', label: 'Available' }];
+
+function ModulesTable({ gateway, picker, tab }: { gateway: string; picker: ReactNode; tab: string }) {
   const view = useApi<Listing>(`/gateways/${gateway}/plugins`);
   const ready = useSettled(!!(view.data || view.error));
   const [status, setStatus] = useState('all');
@@ -116,8 +121,9 @@ function ModulesTable({ gateway, picker }: { gateway: string; picker: ReactNode 
   // Only a new listing brings jobs to resume
   // oxlint-disable-next-line react/exhaustive-deps
   }, [d]);
-  const all = d?.extras ?? [];
-  const extras = all.filter((m) => status === 'all' || stateOf(m) === status || (status === 'installed' && m.installed));
+  const every = d?.extras ?? [];
+  const all = every.filter((m) => (tab === 'installed' ? m.installed : !m.installed));
+  const extras = all.filter((m) => tab === 'available' || status === 'all' || stateOf(m) === status);
   const list = useListing(extras, {
     search: (m) => [m.title, m.name, m.description],
     sorts: { name: (m) => titleOf(m).toLowerCase(), status: (m) => `${RANK[stateOf(m)]}${titleOf(m).toLowerCase()}` },
@@ -132,7 +138,6 @@ function ModulesTable({ gateway, picker }: { gateway: string; picker: ReactNode 
         track({ job_id: out.job_id, name: m.name, action, version: null, state: 'running' });
         return;
       }
-      notice({ kind: 'success', text: out.state === 'pending' ? `${titleOf(m)} waits for the gateway` : `${DONE[action]} ${titleOf(m)}` });
       view.reload();
     } catch (e) {
       notice(errorToast(e));
@@ -162,13 +167,11 @@ function ModulesTable({ gateway, picker }: { gateway: string; picker: ReactNode 
       </Group>
     );
   };
-  // One line under the description: a job in progress, the question before an uninstall, or why a module is held
+  // One line under the description: the question before an uninstall, or why a module is held
   const note = (m: Extra) => {
-    const job = jobs[m.name];
-    if (job) return `${DOING[job.action]} ${titleOf(m)}. This can take a few minutes.`;
     if (asking === m.name) return `Uninstall ${titleOf(m)}? Packages only it needs are removed too.`;
     if (m.blocked) return m.blocked;
-    return m.active ? 'In use on this gateway, so it cannot be uninstalled.' : null;
+    return null;
   };
   const columns: Column<Extra>[] = [
     { key: 'name', title: 'Module', sortable: true, width: 260, render: (m) => <ModuleName m={m} /> },
@@ -177,7 +180,7 @@ function ModulesTable({ gateway, picker }: { gateway: string; picker: ReactNode 
         <Text size="sm" c="dimmed" lineClamp={2}>{m.description}</Text>
         {note(m) && <div className="module-note" role="status">{note(m)}</div>}
       </Stack>) },
-    { key: 'status', title: 'Status', sortable: true, width: 180, render: (m) => <StatusChip m={m} /> },
+    ...(tab === 'installed' ? [{ key: 'status', title: 'Status', sortable: true, width: 180, render: (m: Extra) => <StatusChip m={m} /> }] : []),
     { key: 'actions', title: <span className="sr-only">Actions</span>, width: 200, render: buttons },
   ];
   if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
@@ -190,14 +193,15 @@ function ModulesTable({ gateway, picker }: { gateway: string; picker: ReactNode 
       </Stack>
     );
   }
+  const empty = { art: 'modules' as const, ...NONE[tab === 'installed' ? 'installed' : 'available'],
+    action: <Button variant="default" leftSection={<RefreshCw size={16} />} onClick={view.reload}>Refresh</Button> };
   return (
     <Stack gap="md">
-      {d.install_enabled === false && <Alert color="gray">Installing is turned off on this gateway, so modules can only be updated or uninstalled.</Alert>}
+      {tab === 'available' && d.install_enabled === false && <Alert color="gray">Installing is turned off on this gateway.</Alert>}
       <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
         placeholder="Search modules" onClear={() => setStatus('all')} before={picker}
-        empty={{ art: 'modules', title: 'No optional modules', description: 'This gateway reports none.',
-          action: <Button variant="default" leftSection={<RefreshCw size={16} />} onClick={view.reload}>Refresh</Button> }}
-        toolbar={<Select value={status} onChange={(v) => { if (v) { setStatus(v); list.setPage(1); } }} aria-label="Status" w={190} data={STATUS_FILTER} />}>
+        empty={empty}
+        toolbar={tab === 'installed' && <Select value={status} onChange={(v) => { if (v) { setStatus(v); list.setPage(1); } }} aria-label="Status" w={190} data={STATUS_FILTER} />}>
         <DataTable label="Modules" columns={columns} rows={list.rows} listing={list} rowKey={(m) => m.name} />
       </ListShell>
     </Stack>
@@ -210,17 +214,19 @@ export default function Modules({ id }: { id?: string }) {
   const ready = useSettled(!!(gateways.data || gateways.error));
   const list = gateways.data?.gateways ?? [];
   const current = list.find((g) => g.gateway_id === id)?.gateway_id ?? list[0]?.gateway_id;
+  const [tab, setTab] = useTab(TABS);
   const picker = list.length > 1 && (
     <Select aria-label="Gateway" w={220} value={current ?? null}
       data={list.map((g) => ({ value: g.gateway_id, label: g.name }))} onChange={(v) => v && go('modules', v)} />
   );
   return (
-    <Page title="Modules" description="Install and update modules on each gateway.">
+    <Page title="Modules" description="Install and update modules on each gateway."
+      tabs={<PageTabs id="modules" tabs={TABS} value={tab} onChange={setTab} />}>
       {gateways.error ? <ErrorBlock error={gateways.error} onRetry={gateways.reload} />
         : !ready ? <TableSkeleton columns={['icon', 'two', 'badge', 'actions']} filters={2} />
           : !current ? <EmptyBlock art="gateways" title="No gateways yet" description="Register a gateway first."
-            action={<Button onClick={() => go('gateways', 'new')}>Register gateway</Button>} />
-            : <ModulesTable key={current} gateway={current} picker={picker} />}
+            action={<Button onClick={() => go('gateways', 'new')}>Register Gateway</Button>} />
+            : <TabPanel id="modules" value={tab}><ModulesTable key={current} gateway={current} picker={picker} tab={tab} /></TabPanel>}
     </Page>
   );
 }

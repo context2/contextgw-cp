@@ -27,7 +27,7 @@ function cell(p: CustomerPlan, key: string) {
 
 function action(org: OrgCard | undefined, plan: CustomerPlan) {
   if (!org) return null;
-  if (org.plan.id === plan.id) return { label: 'Current plan', disabled: true };
+  if (org.plan.id === plan.id) return { label: 'Current Plan', disabled: true };
   const subscribed = LIVE.includes(org.billing.status);
   if (!subscribed && plan.price === 0) return { label: 'Downgrade', disabled: true };
   const up = plan.price > org.plan.price;
@@ -68,7 +68,7 @@ export default function Plans({ id }: { id?: string }) {
   const rows: { key: string; label: string; value: (p: CustomerPlan) => string }[] = [
     ...ROWS.map(([k, label]) => ({ key: k, label, value: (p: CustomerPlan) => cell(p, k) })),
     { key: 'skills-included', label: 'Skills', value: skills },
-    { key: 'insights', label: 'Playground insights', value: (p) => (on(p, 'playground_insights') ? 'Included' : NOT_INCLUDED) },
+    { key: 'insights', label: 'Playground Insights', value: (p) => (on(p, 'playground_insights') ? 'Included' : NOT_INCLUDED) },
     { key: 'intelligence', label: 'Intelligence', value: (p) => (on(p, 'intelligence') ? 'Included' : NOT_INCLUDED) },
   ];
   return (
@@ -84,7 +84,7 @@ export default function Plans({ id }: { id?: string }) {
         {data.plans.map((plan) => {
           const cta = account.billing.enabled ? action(org, plan) : null;
           return (
-            <Card key={plan.id} padding="lg" sx={org?.plan.id === plan.id ? { borderColor: 'primary.main', boxShadow: '0 0 0 1px var(--c-accent)' } : undefined}>
+            <Card key={plan.id} padding="lg" style={org?.plan.id === plan.id ? { borderColor: 'var(--c-accent)', boxShadow: '0 0 0 1px var(--c-accent)' } : undefined}>
               <Stack gap="sm" h="100%">
                 <Title order={2} fz="1.125rem" fw={600}>{plan.name}</Title>
                 <Text fz="1.5rem" fw={600}>{price(plan.price, plan.currency)}</Text>
@@ -103,9 +103,9 @@ export default function Plans({ id }: { id?: string }) {
           );
         })}
       </SimpleGrid>
-      <Section title="Compare limits">
+      <Section title="Compare Limits">
         <div className="table-wrap">
-          <table className="compare" aria-label="Compare limits">
+          <table className="compare" aria-label="Compare Limits">
             <thead><tr><th scope="col">Limit</th>{data.plans.map((p) => <th key={p.id} scope="col">{p.name}</th>)}</tr></thead>
             <tbody>
               {rows.map((r) => (

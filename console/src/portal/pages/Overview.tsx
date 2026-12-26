@@ -20,14 +20,14 @@ export default function Overview() {
   const failed = owned.filter((o) => o.billing.status === 'past_due');
   const paid = owned.filter((o) => o.plan.price > 0);
   const manage = account.billing.enabled && owned.length > 0
-    && <ActionButton variant="default" onClick={() => notify(openBilling('/account'), 'Opening billing')}>Manage billing</ActionButton>;
+    && <ActionButton variant="default" onClick={() => notify(openBilling('/account'), 'Opening billing')}>Manage Billing</ActionButton>;
   return (
     <Page title="Overview" description={first ? `Hello ${first}, here is your account.` : 'Your organizations, plans and billing at once.'}
       actions={<OpenConsole />}>
       <TestBanner />
       {failed.length > 0 && (
         <Alert color="red" title="Payment failed. Update your card."
-          action={<ActionButton size="xs" color="red" onClick={() => notify(openBilling('/account'), 'Opening billing')}>Update card</ActionButton>}>
+          action={<ActionButton size="xs" color="red" onClick={() => notify(openBilling('/account'), 'Opening billing')}>Update Card</ActionButton>}>
           {failed.map((o) => o.name).join(', ')} keep their plan for now.
         </Alert>
       )}
@@ -37,8 +37,8 @@ export default function Overview() {
           <>
             <Summary items={[
               { label: 'Organizations', info: 'Organizations you own or belong to.', value: account.orgs.length, onClick: () => go('organizations') },
-              { label: 'You own', info: 'Organizations whose plan and billing you manage.', value: owned.length },
-              { label: 'On a paid plan', info: 'Organizations you own on Standard or Ultimate.', value: paid.length, onClick: () => go('billing') },
+              { label: 'You Own', info: 'Organizations whose plan and billing you manage.', value: owned.length },
+              { label: 'On a Paid Plan', info: 'Organizations you own on Standard or Ultimate.', value: paid.length, onClick: () => go('billing') },
             ]} />
             <Section title="Organizations"><OrgTable orgs={account.orgs} /></Section>
           </>

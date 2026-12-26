@@ -3,9 +3,9 @@ import { Button, Group, Select, Text } from '../ui/kit';
 import { useState } from 'react';
 import { useApi } from '../api';
 import {
-  type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Summary, useGo, useListing,
+  type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, useGo, useListing,
 } from '../ui';
-import { SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
+import { TableSkeleton, useSettled } from '../ui/Loading';
 import { NameAvatar } from '../ui/NameAvatar';
 import { StatusBadge } from '../ui/status';
 
@@ -19,7 +19,7 @@ const REASONS: Record<string, string> = {
   FAILED_ATTEMPTS: 'Too many failed sign-ins', SUSPENSION_RELEASE_LOCK: 'Locked after a suspension', ADMINISTRATIVE_SUSPENSION: 'Suspended by an administrator',
 };
 const tone = (s: string) => (s === 'ACTIVE' ? 'success' : s === 'LOCKED' ? 'warning' : 'danger');
-const STATUSES = [{ value: 'all', label: 'All statuses' }, { value: 'ACTIVE', label: 'Active' }, { value: 'LOCKED', label: 'Locked' }, { value: 'SUSPENDED', label: 'Suspended' }];
+const STATUSES = [{ value: 'all', label: 'All Statuses' }, { value: 'ACTIVE', label: 'Active' }, { value: 'LOCKED', label: 'Locked' }, { value: 'SUSPENDED', label: 'Suspended' }];
 
 // The accounts in the identity provider, each tied to the tenant and organization whose handle is its unit
 export function Accounts({ tenant }: { tenant?: string }) {
@@ -53,28 +53,21 @@ export function Accounts({ tenant }: { tenant?: string }) {
   ];
   if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
   if (!ready || !view.data) {
-    return <>{!tenant && <SummarySkeleton count={3} />}<TableSkeleton columns={['avatar', 'text', 'text', 'text', 'badge']} filters={tenant ? 1 : 2} /></>;
+    return <><TableSkeleton columns={['avatar', 'text', 'text', 'text', 'badge']} filters={tenant ? 1 : 2} /></>;
   }
   if (!view.data.configured) {
     return <EmptyBlock art="users" title="Identity not connected" description="Set the identity client first."
-      action={<Button variant="default" component="a" href="https://github.com/context2/contextgw-cp#identity" target="_blank" rel="noreferrer">Read setup guide</Button>} />;
+      action={<Button variant="default" component="a" href="https://github.com/context2/contextgw-cp#identity" target="_blank" rel="noreferrer">Read Setup Guide</Button>} />;
   }
   return (
     <>
-      {!tenant && (
-        <Summary icon="users" items={[
-          { label: 'Users', info: 'Every user in the identity directory.', value: view.data.users.length },
-          { label: 'In a tenant', info: 'Users who own a tenant, or belong to one of its organizations.', value: view.data.users.filter((u) => u.tenant).length },
-          { label: 'Locked or suspended', info: 'Users who cannot sign in.', value: view.data.users.filter((u) => u.status !== 'ACTIVE').length },
-        ]} />
-      )}
       <ListShell state={{ loading: false, count: view.data.users.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
         placeholder="Search users" empty={{ art: 'users', title: 'No users yet', description: 'Users appear after sign-up.',
-          action: <Button variant="default" component="a" href="/signup" target="_blank">Open sign-up page</Button> }}
+          action: <Button variant="default" component="a" href="/signup" target="_blank">Open Sign-up Page</Button> }}
         toolbar={(
           <>
             {!tenant && <Select aria-label="Tenant" w={190} value={owner} onChange={(v) => v && setOwner(v)}
-              data={[{ value: 'all', label: 'All tenants' }, ...tenants.map((t) => ({ value: t, label: t }))]} />}
+              data={[{ value: 'all', label: 'All Tenants' }, ...tenants.map((t) => ({ value: t, label: t }))]} />}
             <Select aria-label="Status" w={170} value={status} onChange={(v) => v && setStatus(v)} data={STATUSES} />
           </>
         )}>

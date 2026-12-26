@@ -14,8 +14,8 @@ import { auditDetail } from './shared';
 type Record = Audit & { id: string };
 
 const RANGES = [
-  { value: '15', label: 'Last 15 minutes' }, { value: '60', label: 'Last hour' }, { value: '1440', label: 'Last 24 hours' },
-  { value: '10080', label: 'Last 7 days' }, { value: '43200', label: 'Last 30 days' }, { value: 'all', label: 'All time' },
+  { value: '15', label: 'Last 15 Minutes' }, { value: '60', label: 'Last Hour' }, { value: '1440', label: 'Last 24 Hours' },
+  { value: '10080', label: 'Last 7 Days' }, { value: '43200', label: 'Last 30 Days' }, { value: 'all', label: 'All Time' },
 ];
 const LIMIT = 1000;
 const BARS = 48;
@@ -86,7 +86,7 @@ export default function AuditLog() {
         {auditDetail(r) && <Text size="xs" c="dimmed" truncate maw={320}>{auditDetail(r)}</Text>}</>) },
     { key: 'actions', title: <span className="sr-only">Actions</span>, width: 72, render: (r) => (
       <RowMenu label={`${r.action} on ${r.subject}`} actions={[
-        { key: 'subject', label: 'Copy subject', icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(r.subject) },
+        { key: 'subject', label: 'Copy Subject', icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(r.subject) },
         { key: 'json', label: 'Copy as JSON', icon: <Braces size={14} />, onClick: () => void navigator.clipboard.writeText(JSON.stringify(r, null, 2)) },
       ]} />) },
   ];
@@ -95,7 +95,7 @@ export default function AuditLog() {
     <Page title="Audit Log" description="Every change made here, and who made it."
       actions={(
         <Group gap={8}>
-          <SegmentedControl value={zone} onChange={(v) => setZone(v as 'utc' | 'local')} aria-label="Time zone"
+          <SegmentedControl value={zone} onChange={(v) => setZone(v as 'utc' | 'local')} aria-label="Time Zone"
             data={[{ value: 'local', label: 'Local' }, { value: 'utc', label: 'UTC' }]} />
           <Button variant="default" leftSection={<Download size={16} />} disabled={list.filtered.length === 0} onClick={download}>Export</Button>
         </Group>
@@ -104,10 +104,10 @@ export default function AuditLog() {
         state={{ loading: !settled, error: records.error, count: Math.max(all.length, 1), filtered: list.filtered.length }}
         search={list.search} onSearch={list.setSearch} placeholder="Search who, action, detail"
         empty={{ art: 'audit', title: 'No events yet', description: 'Every change here is recorded.',
-          action: <Button variant="default" onClick={() => { setRange('all'); setAnchor(new Date()); setSlot(null); }}>Show all time</Button> }}
+          action: <Button variant="default" onClick={() => { setRange('all'); setAnchor(new Date()); setSlot(null); }}>Show All Time</Button> }}
         toolbar={(
           <>
-            <Select value={range} onChange={(v) => { if (v) { setRange(v); setAnchor(new Date()); setSlot(null); } }} aria-label="Time range" w={150} data={RANGES} />
+            <Select value={range} onChange={(v) => { if (v) { setRange(v); setAnchor(new Date()); setSlot(null); } }} aria-label="Time Range" w={150} data={RANGES} />
             {(Object.keys(FACETS) as Facet[]).map((f) => (
               <Filter key={f} label={FACETS[f].label} options={[...new Set(all.flatMap(FACETS[f].values))].sort()} value={filters[f]}
                 onChange={(v) => { setFilters({ ...filters, [f]: v }); list.setPage(1); }} />
@@ -116,7 +116,7 @@ export default function AuditLog() {
         )}>
         <>
           <div className="activity">
-            {slot && <Group justify="flex-end" mb={8}><Button size="xs" variant="subtle" onClick={() => setSlot(null)}>Clear time selection</Button></Group>}
+            {slot && <Group justify="flex-end" mb={8}><Button size="xs" variant="subtle" onClick={() => setSlot(null)}>Clear Time Selection</Button></Group>}
             <div className="activity-bars">
               {bars.map((b) => (
                 <Tooltip key={b.from} label={`${time(new Date(b.from).toISOString())}: ${b.total} events`}>
@@ -132,7 +132,7 @@ export default function AuditLog() {
               {list.filtered.length.toLocaleString()} of {all.length.toLocaleString()}{all.length === LIMIT ? '+' : ''} events
             </Text>
           </div>
-          <DataTable label="Audit events" columns={columns} rows={within} listing={list} rowKey={(r) => r.id} onRowClick={toggle}
+          <DataTable label="Audit Events" columns={columns} rows={within} listing={list} rowKey={(r) => r.id} onRowClick={toggle}
             expanded={(r) => (open.has(r.id) ? <div className="audit-json"><CodeBlock code={JSON.stringify(r, null, 2)} /></div> : null)} />
         </>
       </ListShell>

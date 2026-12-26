@@ -1,11 +1,11 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Alert, Badge, Button, Group, Stack, Text, Tooltip } from '../ui/kit';
+import { Alert, Badge, Button, Group, Stack, Text, Tooltip, SubId } from '../ui/kit';
 import { useState } from 'react';
 import { type Agent, type Agents as Data, type Gateway, useApi } from '../api';
 import { ExternalLink, GatewayMark, IdentityMark } from '../icons';
-import { type Column, DataTable, ErrorBlock, ListShell, Page, Stamp, Summary, useGo, useListing } from '../ui';
+import { type Column, DataTable, ErrorBlock, ListShell, Page, Stamp, useGo, useListing } from '../ui';
 import { Filter } from '../ui/Filter';
-import { SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
+import { TableSkeleton, useSettled } from '../ui/Loading';
 import { NameAvatar } from '../ui/NameAvatar';
 import { StatusBadge, type Tone } from '../ui/status';
 
@@ -42,7 +42,7 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
   const ready = useSettled(!!(view.data || view.error));
   const known = [...new Set(all.map((a) => a.tenant).filter((t): t is string => !!t))].sort();
   const console = gateways.data?.gateways[0]?.url;
-  const columns: Column<Agent>[] = [
+  const columns: Column<Agent>[] = ([
     { key: 'name', title: 'Agent', sortable: true, render: (a) => (
       <Group gap={12} wrap="nowrap"><NameAvatar name={a.name} kind="agent" size={32} /><div style={{ minWidth: 0 }}>
         <Group gap={6} wrap="nowrap"><Text size="sm" fw={500} truncate>{a.name}</Text>
@@ -53,7 +53,7 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
               </span>
             </Tooltip>))}
         </Group>
-        <Text size="xs" c="dimmed" className="mono" truncate title={a.id}>{a.id}</Text></div></Group>) },
+        <SubId name={a.name} id={a.id} /></div></Group>) },
     { key: 'tenant', title: 'Tenant', render: (a) => (a.tenant
       ? <a href={`/tenant/${a.tenant}`} onClick={(e) => { e.preventDefault(); go('tenant', a.tenant!); }}>{a.tenant}</a>
       : <Text size="sm" c="dimmed">Not in a tenant</Text>) },
@@ -64,17 +64,16 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
       : <Text size="sm" c="dimmed">None</Text>) },
     { key: 'status', title: 'Status', render: (a) => <StatusBadge tone={tone(a.status)}>{a.status}</StatusBadge> },
     { key: 'last', title: 'Last active', sortable: true, render: (a) => <Stamp iso={a.last_active} /> },
-    { key: 'tokens', title: 'Active tokens', value: (a) => a.tokens_active, render: (a) => <span className="tabular">{a.tokens_active ?? '—'}</span> },
-  ];
+  ] as Column<Agent>[]).filter((c) => !(tenant && c.key === 'tenant'));
   if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
-  if (!ready || !view.data) return <TableSkeleton columns={['avatar', 'text', 'text', 'badge', 'text', 'num']} filters={tenant ? 2 : 3} />;
+  if (!ready || !view.data) return <TableSkeleton columns={tenant ? ['avatar', 'text', 'badge', 'text'] : ['avatar', 'text', 'text', 'badge', 'text']} filters={tenant ? 2 : 3} />;
   return (
     <Stack gap={12}>
       <SourceNotices data={view.data} />
       <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
         placeholder="Search agents" onClear={() => { setSources([]); setTenants([]); setStatuses([]); }}
         empty={{ art: 'agents', title: 'No agents yet', description: 'Agents appear once they register.',
-          action: console ? <Button variant="default" component="a" href={console} target="_blank" rel="noreferrer" rightSection={<ExternalLink size={14} />}>Open console</Button> : undefined }}
+          action: console ? <Button variant="default" component="a" href={console} target="_blank" rel="noreferrer" rightSection={<ExternalLink size={14} />}>Open Console</Button> : undefined }}
         toolbar={(
           <>
             <Filter label="Source" all="All sources" options={SOURCES} value={sources} onChange={setSources} />
@@ -103,17 +102,8 @@ function identityLine(data?: Data) {
 
 export default function Agents() {
   const view = useApi<Data>('/agents');
-  const agents = view.data?.agents ?? [];
-  const ready = useSettled(!!(view.data || view.error));
   return (
     <Page title="Agents" description="Agents from identity and every gateway." actions={identityLine(view.data)}>
-      {!ready ? <SummarySkeleton count={3} /> : agents.length > 0 && (
-        <Summary icon="agents" items={[
-          { label: 'Agents', info: 'Every agent, from the identity provider and the gateways.', value: agents.length },
-          { label: 'In a tenant', info: 'Agents tied to a tenant by owner, unit or token.', value: agents.filter((a) => a.tenant).length },
-          { label: 'Active', info: 'Agents with a token in use or a recent call.', value: agents.filter((a) => a.status === 'active').length },
-        ]} />
-      )}
       <AgentList view={view} />
     </Page>
   );

@@ -6,7 +6,7 @@ import { type Problem, describe } from '../../errors';
 import {
   ActionButton, type Column, DataTable, EmptyBlock, ErrorBlock, Facts, Page, Section, notify, toast, useGo,
 } from '../../ui';
-import { Loading, SectionSkeleton, useSettled } from '../../ui/Loading';
+import { PageLoading, SectionSkeleton, useSettled } from '../../ui/Loading';
 import { NameAvatar } from '../../ui/NameAvatar';
 import { Amount } from '../../ui/Stat';
 import { PageTabs, TabPanel, useTab } from '../../ui/Tabs';
@@ -30,7 +30,7 @@ function Returning({ id, session, onDone }: { id: string; session: string; onDon
     }, (e: unknown) => setError(describe(e)));
   }, [id, session, onDone]);
   if (error) return <ErrorBlock error={error} />;
-  return <Loading label="Updating your plan…" />;
+  return <PageLoading />;
 }
 
 function Gauges({ org }: { org: OrgDetail }) {
@@ -57,7 +57,7 @@ export default function Organization({ id }: { id?: string }) {
     return (
       <Page title="Organization">
         <ErrorBlock error={error} onRetry={retry} />
-        <Group><Button variant="default" onClick={() => go('organizations')}>Back to organizations</Button></Group>
+        <Group><Button variant="default" onClick={() => go('organizations')}>Back to Organizations</Button></Group>
       </Page>
     );
   }
@@ -98,7 +98,7 @@ export default function Organization({ id }: { id?: string }) {
           <Section title="Plan"
             description={owner ? `${data.plan.name}, ${price(data.plan.price, data.plan.currency)}` : data.plan.name}
             actions={owner && account.billing.enabled && (
-              <Button onClick={() => go('plans', data.key)}>Change plan</Button>
+              <Button onClick={() => go('plans', data.key)}>Change Plan</Button>
             )}>
             <Text size="sm" c="dimmed">
               {!owner ? 'Only the owner can change the plan.'
@@ -137,7 +137,7 @@ export default function Organization({ id }: { id?: string }) {
             )}>
             {data.invoices.length === 0
               ? <EmptyBlock art="invoices" title="No invoices yet" description="Invoices appear after a payment."
-                action={<Button onClick={() => go('plans', data.key)}>See plans</Button>} />
+                action={<Button onClick={() => go('plans', data.key)}>See Plans</Button>} />
               : <InvoiceTable invoices={data.invoices} />}
           </Section>
         )}

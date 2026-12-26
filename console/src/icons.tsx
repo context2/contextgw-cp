@@ -1,68 +1,33 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// Phosphor icons under the names the pages use, fill for objects and plain for actions; size is set once here.
-import type { IconBaseProps, IconType } from 'react-icons';
+// Phosphor icons, the set Kumo uses: bold for small controls, regular for objects. Names are the ones the pages use; size is set once here.
+import type { Icon, IconProps, IconWeight } from '@phosphor-icons/react';
 import {
-  PiArrowSquareOut,
-  PiArrowsClockwise,
-  PiBracketsCurly,
-  PiCaretDown,
-  PiCaretRight,
-  PiCheck,
-  PiCheckCircle,
-  PiCopy,
-  PiDownloadSimple,
-  PiHardDrives,
-  PiIdentificationBadge,
-  PiEye,
-  PiEyeSlash,
-  PiFunnel,
-  PiInfo,
-  PiInfoFill,
-  PiKeyFill,
-  PiList,
-  PiLockFill,
-  PiMagnifyingGlass,
-  PiPlay,
-  PiPlus,
-  PiSignOut,
-  PiTrash,
-  PiWarning,
-  PiWarningCircle,
-  PiWarningFill,
-  PiX,
-} from 'react-icons/pi';
+  ArrowClockwiseIcon, ArrowSquareOutIcon, BracketsCurlyIcon, CaretDownIcon, CaretRightIcon, CheckIcon, CopyIcon,
+  DownloadSimpleIcon, HardDrivesIcon, IdentificationBadgeIcon, KeyIcon, LockIcon,
+  MagnifyingGlassIcon, PlayIcon, PlusIcon, SignOutIcon, TrashIcon, WarningIcon, XIcon,
+} from '@phosphor-icons/react';
 
-const icon = (Phosphor: IconType) => {
-  const Icon = ({ size = 18, ...rest }: IconBaseProps) => <Phosphor aria-hidden="true" focusable="false" size={size} {...rest} />;
-  return Icon;
+const icon = (Glyph: Icon, weight: IconWeight = 'regular') => {
+  const Mark = ({ size = 18, ...rest }: IconProps) => <Glyph aria-hidden="true" focusable="false" size={size} weight={weight} {...rest} />;
+  return Mark;
 };
 
-export const Braces = icon(PiBracketsCurly);
-export const Check = icon(PiCheck);
-export const ChevronDown = icon(PiCaretDown);
-export const ChevronRight = icon(PiCaretRight);
-export const Copy = icon(PiCopy);
-export const Download = icon(PiDownloadSimple);
-export const ExternalLink = icon(PiArrowSquareOut);
-export const Eye = icon(PiEye);
-export const EyeOff = icon(PiEyeSlash);
-export const Filter = icon(PiFunnel);
-export const Info = icon(PiInfoFill);
-export const KeyRound = icon(PiKeyFill);
-export const Lock = icon(PiLockFill);
-export const LogOut = icon(PiSignOut);
-export const Menu2 = icon(PiList);
-// Where an agent comes from: the identity directory or a gateway
-export const IdentityMark = icon(PiIdentificationBadge);
-export const GatewayMark = icon(PiHardDrives);
-export const Play = icon(PiPlay);
-export const NoticeError = icon(PiWarningCircle);
-export const NoticeInfo = icon(PiInfo);
-export const NoticeSuccess = icon(PiCheckCircle);
-export const NoticeWarning = icon(PiWarning);
-export const Plus = icon(PiPlus);
-export const RefreshCw = icon(PiArrowsClockwise);
-export const Search = icon(PiMagnifyingGlass);
-export const Trash = icon(PiTrash);
-export const TriangleAlert = icon(PiWarningFill);
-export const X = icon(PiX);
+export const Braces = icon(BracketsCurlyIcon);
+export const Check = icon(CheckIcon, 'bold');
+export const ChevronDown = icon(CaretDownIcon, 'bold');
+export const ChevronRight = icon(CaretRightIcon, 'bold');
+export const Copy = icon(CopyIcon);
+export const Download = icon(DownloadSimpleIcon);
+export const ExternalLink = icon(ArrowSquareOutIcon);
+export const KeyRound = icon(KeyIcon);
+export const Lock = icon(LockIcon);
+export const LogOut = icon(SignOutIcon);
+export const IdentityMark = icon(IdentificationBadgeIcon);
+export const GatewayMark = icon(HardDrivesIcon);
+export const Play = icon(PlayIcon);
+export const Plus = icon(PlusIcon, 'bold');
+export const RefreshCw = icon(ArrowClockwiseIcon);
+export const Search = icon(MagnifyingGlassIcon);
+export const Trash = icon(TrashIcon);
+export const TriangleAlert = icon(WarningIcon);
+export const X = icon(XIcon, 'bold');

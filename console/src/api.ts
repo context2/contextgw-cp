@@ -78,7 +78,7 @@ export interface Gateway {
   gateway_id: string; name: string; url: string; region: string; up: boolean; connected: boolean; version?: string; orgs: number;
   error?: string; adapter?: number;
 }
-export interface Secret { set: boolean; rotated_at: string | null; pending: boolean }
+interface Secret { set: boolean; rotated_at: string | null; pending: boolean }
 export interface GatewayDetail {
   gateway_id: string; name: string; url: string; region: string; secret: Secret; orgs: number; tenants: number;
   health: { up: boolean; connected: boolean; version?: string; adapter?: number; error?: string; error_title?: string; at?: string };

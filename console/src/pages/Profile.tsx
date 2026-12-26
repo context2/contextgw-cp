@@ -13,7 +13,7 @@ export default function Profile() {
   const name = claims.name || claims.email || 'Administrator';
   return (
     <Page title="Profile" description="Who is signed in to this console."
-      actions={<Button variant="default" leftSection={<LogOut size={16} />} onClick={session.signOut}>Sign out</Button>}>
+      actions={<Button variant="default" leftSection={<LogOut size={16} />} onClick={session.signOut}>Logout</Button>}>
       <Section title="Account">
         <Group gap={16} wrap="nowrap">
           <NameAvatar name={claims.email ?? name} size={48} />

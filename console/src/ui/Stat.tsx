@@ -15,7 +15,7 @@ export function compact(n: number): string {
 function fill(used: number | null | undefined, cap: number | null | undefined): string {
   if (used === null || used === undefined || !cap) return '';
   const pct = (used * 100) / cap;
-  return pct >= 100 ? 'Limit reached' : pct >= 80 ? 'Near limit' : '';
+  return pct >= 100 ? 'Limit Reached' : pct >= 80 ? 'Near Limit' : '';
 }
 
 // A figure shortened the one way, its exact value in the title

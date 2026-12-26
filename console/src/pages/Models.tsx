@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-import { Button, Select, Text } from '../ui/kit';
+import { Button, Select, Text, SubId } from '../ui/kit';
 import { Row, Rows } from '../ui/FormRows';
 import { PageTabs, TabPanel } from '../ui/Tabs';
 import { useMemo, useState } from 'react';
@@ -13,7 +13,7 @@ import { orgOptions, short, statusOf } from './shared';
 function NoOrgs() {
   const go = useGo();
   return <EmptyBlock art="orgs" title="No organizations yet" description="They appear when people sign up."
-    action={<Button variant="default" onClick={() => go('tenants')}>Open tenants</Button>} />;
+    action={<Button variant="default" onClick={() => go('tenants')}>Open Tenants</Button>} />;
 }
 
 function Organizations({ orgs }: { orgs: Org[] }) {
@@ -23,7 +23,7 @@ function Organizations({ orgs }: { orgs: Org[] }) {
     sorts: { name: (o) => o.name.toLowerCase(), tenant: (o) => o.tenant, plan: (o) => o.plan_name }, sort: ['name', 'asc'], pageSize: 25,
   });
   const columns: Column<Org>[] = [
-    { key: 'name', title: 'Organization', sortable: true, render: (o) => (<div><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.org_id}</Text></div>) },
+    { key: 'name', title: 'Organization', sortable: true, render: (o) => (<div><Text size="sm" fw={500}>{o.name}</Text><SubId name={o.name} id={o.org_id} /></div>) },
     { key: 'tenant', title: 'Tenant', sortable: true, render: (o) => (
       <a href={`/tenant/${o.tenant}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); go('tenant', o.tenant); }}>{o.tenant}</a>) },
     { key: 'plan', title: 'Plan', sortable: true, render: (o) => o.plan_name },
@@ -35,7 +35,7 @@ function Organizations({ orgs }: { orgs: Org[] }) {
   return (
     <ListShell state={{ loading: false, count: orgs.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
       placeholder="Search organizations" empty={{ art: 'orgs', title: 'No organizations yet', description: 'They appear when people sign up.',
-        action: <Button variant="default" onClick={() => go('tenants')}>Open tenants</Button> }}>
+        action: <Button variant="default" onClick={() => go('tenants')}>Open Tenants</Button> }}>
       <DataTable label="Organizations" columns={columns} rows={orgs} listing={list} rowKey={(o) => `${o.gateway}:${o.org_id}`}
         onRowClick={(o) => go('organization', `${o.tenant}/${o.org_id}`)} />
     </ListShell>
@@ -44,8 +44,8 @@ function Organizations({ orgs }: { orgs: Org[] }) {
 
 type Kind = 'embedder' | 'reranker';
 type Scope = 'all' | 'plan' | 'gateway' | 'org';
-const SCOPES: { value: Scope; label: string }[] = [{ value: 'all', label: 'Everything' }, { value: 'plan', label: 'A plan' },
-  { value: 'gateway', label: 'A gateway' }, { value: 'org', label: 'One organization' }];
+const SCOPES: { value: Scope; label: string }[] = [{ value: 'all', label: 'Everything' }, { value: 'plan', label: 'A Plan' },
+  { value: 'gateway', label: 'A Gateway' }, { value: 'org', label: 'One Organization' }];
 
 function Rollout({ kind, title, catalog, orgs, onDone }: { kind: Kind; title: string; catalog: Catalog; orgs: Org[]; onDone: () => void }) {
   const [to, setTo] = useState<string | null>(catalog.models[kind][0] ?? null);
@@ -68,12 +68,12 @@ function Rollout({ kind, title, catalog, orgs, onDone }: { kind: Kind; title: st
   const run = async () => {
     if (!to) return;
     const out = await notify<{ updated: number; failed: number }>(api('/models/upgrade', 'POST', { kind, to, scope, target: scope === 'all' ? null : target }),
-      'Rollout applied');
+      'Roll Out applied');
     if (out) onDone();
   };
   return (
-    <Section title={title} description="A rollout reaches every organization it names."
-      actions={<ActionButton disabled={!to || (scope !== 'all' && !target)} onClick={run}>Roll out</ActionButton>}>
+    <Section title={title} description="A roll out reaches every organization it names."
+      actions={<ActionButton disabled={!to || (scope !== 'all' && !target)} onClick={run}>Roll Out</ActionButton>}>
       <Rows>
         <Row label="Model" description="The model to roll out.">
           <Select aria-label={`${title} model`} data={catalog.models[kind]} value={to} onChange={setTo} />
@@ -92,7 +92,7 @@ function Rollout({ kind, title, catalog, orgs, onDone }: { kind: Kind; title: st
   );
 }
 
-const TABS = [{ id: 'rollout', label: 'Rollout' }, { id: 'organizations', label: 'Organizations' }];
+const TABS = [{ id: 'rollout', label: 'Roll Out' }, { id: 'organizations', label: 'Organizations' }];
 
 export default function Models({ id }: { id?: string }) {
   const go = useGo();

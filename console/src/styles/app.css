@@ -1,0 +1,206 @@
+@source "../../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}";
+@import "@cloudflare/kumo/styles";
+@import "tailwindcss";
+
+/* Kumo's semantic tokens under the names the console's style sheets use; no colour of its own */
+:root {
+  --c-accent: var(--color-kumo-brand);
+  --c-text: var(--text-color-kumo-default);
+  --c-muted: var(--text-color-kumo-subtle);
+  --c-divider: var(--color-kumo-hairline);
+  --c-bg: var(--color-kumo-canvas);
+  --c-hover: var(--color-kumo-tint);
+  --c-success: var(--color-kumo-success);
+  --c-warning: var(--color-kumo-warning);
+  --c-error: var(--color-kumo-danger);
+  --surface-card: var(--color-kumo-base);
+  --surface-card-border: var(--color-kumo-hairline);
+  --surface-card-raised: var(--color-kumo-elevated);
+  --surface-header: var(--color-kumo-recessed);
+  --surface-row-hover: var(--color-kumo-tint);
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --table-head-bg: var(--surface-header);
+  --table-head-fg: var(--c-muted);
+  --bone: color-mix(in srgb, var(--c-text) 7%, transparent);
+  --bone-sheen: color-mix(in srgb, var(--c-text) 12%, transparent);
+}
+/* The base elements; the colours and surfaces come from the theme (theme.ts: the --c-* aliases and the --surface-* tokens) */
+:root {
+  --mono: 'SF Mono', ui-monospace, 'JetBrains Mono Variable', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --radius-control: 10px;
+  --tone-success: var(--c-success);
+  --tone-warning: var(--c-warning);
+  --tone-danger: var(--c-error);
+}
+html, body, #root { height: 100%; }
+html, body { overflow-x: clip; }  /* the page never scrolls sideways; wide tables scroll inside their card */
+body {
+  margin: 0; background-color: var(--c-bg); color: var(--c-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
+::selection { background: color-mix(in srgb, var(--c-text) 18%, transparent); }
+.mono { font-family: var(--mono); font-size: 0.92em; }
+.tabular { font-variant-numeric: tabular-nums; }
+.muted { color: var(--c-muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.placeholder { color: var(--c-muted); }
+/* A select's chosen label: cut with an ellipsis before the chevron, never under it */
+:where(.unstyled-button) { display: block; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer; border-radius: 8px; }
+:where(.unstyled-button):focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+
+/* A loading page fills the scroller; the spinner takes the space under the header, or all of it */
+.main > .page:has(> .loading, > :last-child > .loading) { display: flex; flex-direction: column; min-height: 100%; padding-bottom: 0; }
+.page:has(> :last-child > .loading) > :last-child { flex: 1; }
+.page[aria-busy='true'] { padding-top: 0; }
+.boot { display: flex; min-height: 100vh; min-height: 100dvh; align-items: center; justify-content: center; }
+
+/* Shared pieces: sections, the data grid card, the one table header, statuses, code, dialogs and figures */
+
+/* Every status label reads in capitals, as a text-only badge */
+.warn { display: inline-flex; color: var(--c-muted); cursor: help; border-radius: 4px; }
+.warn:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+
+/* Empty lists: the no-records picture in an outlined card */
+.empty-card { border-radius: var(--radius-card); background: var(--surface-card); }
+/* The data grid card: the toolbar on top, the grid under it, one frame round both */
+.table-wrap { border: 1px solid var(--surface-card-border); border-radius: var(--radius-card); overflow: hidden; background: var(--surface-card); box-shadow: none; min-width: 0; }
+
+/* The data grid: the card shows through, hairlines between rows, a sideways scroll inside the card on a phone */
+
+/* ONE table header for every table, the data grid and the expandable table: a 48px band in the header tint, one divider
+   under it, 13px semibold labels in secondary text, the sort arrow and the column menu beside the label */
+:root { --table-head-bg: var(--surface-header); --table-head-fg: var(--c-muted); }
+/* The page size menu of a table's footer: the theme's glass, a little rounder */
+
+/* Code and secrets */
+.code { margin: 0; padding: 14px 16px; border-radius: var(--radius-control); border: 1px solid var(--c-divider); background: var(--surface-header);
+  font-family: var(--mono); font-size: 12px; line-height: 1.6; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-wrap { position: relative; }
+.code-wrap .code { padding-right: 56px; }
+.code-wrap .code-copy { position: absolute; top: 4px; right: 4px; }
+.audit-json .code { max-height: 420px; }
+
+/* Dialogs */
+.dialog-head { display: inline-flex; align-items: center; gap: 12px; }
+.dialog-head > span { display: flex; flex-direction: column; }
+.dialog-head b { font-size: 1.125rem; font-weight: 600; }
+.dialog-head small { font-size: 0.8125rem; font-weight: 400; color: var(--c-muted); }
+/* An error block: the request ID on its own muted line under the sentence */
+.error-id { display: block; margin-top: 4px; font-size: 0.8125rem; color: var(--c-muted); }
+.dialog-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+
+/* A count against its limit as plain figures: the count, a muted 'of' limit, a neutral badge only when nearly full */
+.amount { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.amount b { font-weight: 500; }
+.amount small { font-size: 0.85em; color: var(--c-muted); }
+
+/* Forms on a page */
+
+/* Page specific */
+.overview-pair { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.overview-pair > * { min-width: 0; }
+.signup { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; box-sizing: border-box; }
+.signup .card-box { width: min(440px, 100%); }
+.mail-frame { width: 100%; margin: 0 auto; }
+.mail-frame iframe { width: 100%; border: 0; display: block; border-radius: 12px; background: #fff; }
+.intel-matrix { max-height: 70vh; overflow: auto; }
+.intel-matrix table { width: 100%; border-collapse: collapse; }
+.intel-matrix thead th { position: sticky; top: 0; height: 48px; padding: 0 12px; background: var(--surface-card-raised); font-size: 0.8125rem; font-weight: 600; color: var(--table-head-fg);
+  white-space: nowrap; z-index: 1; border-bottom: 1px solid var(--c-divider); text-align: left; }
+.intel-matrix tbody td { padding: 8px 12px; border-bottom: 1px solid var(--c-divider); font-size: 0.875rem; }
+.intel-matrix tbody tr:last-child td { border-bottom: 0; }
+.intel-matrix .switch-cell { width: 112px; text-align: center; vertical-align: middle; }
+.policy-group + .policy-group { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--c-divider); }
+/* The audit log's activity: one soft accent bar per slice of the time range, a picked one outlined */
+.activity { padding: 16px; border-bottom: 1px solid var(--c-divider); }
+.activity-bars { display: flex; align-items: flex-end; gap: 2px; height: 64px; }
+.activity-bars > button { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: flex-end; padding: 0; border: 0; border-radius: 3px 3px 0 0; background: transparent; cursor: pointer; }
+.activity-bars > button:hover { background: var(--c-hover); }
+.activity-bars > button:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 1px; }
+.activity-bars > button[data-dim] { opacity: 0.35; }
+.activity-bars > button > i { display: block; width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--c-accent) 45%, transparent); }
+.activity-bars > button[aria-pressed='true'] > i { background: var(--c-accent); }
+.row-actions { display: inline-flex; gap: 2px; }
+.row-caret { display: inline-flex; color: var(--c-muted); transition: transform 120ms ease; }
+.row-caret[data-open] { transform: rotate(90deg); }
+button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inherit; }
+
+/* The empty-state mark (ui/EmptyArt.tsx): one quiet tile */
+
+/* One hairline between rows and above the footer: a cell draws only its bottom line, and the last row none */
+
+/* A module's state on its row: one quiet line under what it adds */
+.module-note { display: flex; align-items: center; gap: 6px; min-height: 18px; font-size: 12px; line-height: 18px; color: var(--c-muted); overflow-wrap: anywhere; }
+
+/* The agent's sources, as small icons beside its name */
+.source-mark { display: inline-flex; color: var(--c-muted); }
+
+/* The plan comparison: a label column and one equal column per plan, filling the card */
+.compare { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.875rem; }
+.compare :is(th, td) { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--c-divider); vertical-align: middle; }
+.compare thead th { height: 48px; padding: 0 16px; font-size: 0.8125rem; font-weight: 600; color: var(--table-head-fg); background: var(--table-head-bg); }
+.compare tbody th { width: 28%; font-weight: 400; color: var(--c-text); }
+.compare tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.compare td.muted { color: var(--c-muted); }
+
+.kumo-end { display: inline-flex; margin-left: 2px; }
+
+/* The frame: a header over a sidebar and the one scrolling main area, all on Kumo's surfaces */
+.app { display: flex; flex-direction: column; height: 100dvh; background: var(--color-kumo-canvas); color: var(--text-color-kumo-default); isolation: isolate; }
+.app-header { flex: none; display: flex; align-items: center; gap: 5px; height: 56px; padding: 0 16px 0 12px; background: var(--color-kumo-base); border-bottom: 1px solid var(--color-kumo-hairline); }
+.app-brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+.app-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.app-body { flex: 1; display: flex; min-height: 0; }
+.main { position: relative; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.page { box-sizing: border-box; width: 100%; max-width: 1280px; margin: 0 auto; padding: 32px 40px calc(64px + env(safe-area-inset-bottom)); }
+@media (max-width: 899.95px) { .page { padding: 24px 20px 48px; } }
+@media (max-width: 599.95px) { .page { padding: 20px 16px 40px; } }
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 24px; }
+.page-head > :first-child { min-width: 0; flex: 1 1 320px; }
+.page-lead { margin: 0 0 20px; display: flex; flex-direction: column; gap: 16px; }
+.page-tabs { margin: 0 0 24px; }
+.crumbs { margin-bottom: 12px; }
+.logo { display: inline-flex; align-items: center; gap: 8px; color: var(--color-kumo-default); line-height: 1; }
+.logo-word { font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+@media (max-width: 599.95px) { .app-brand .logo-word { display: none; } }
+
+/* Boot: the mark over a quiet Kumo ring, the same as index.html draws before the app starts */
+.boot { flex-direction: column; gap: 20px; }
+.boot-mark { animation: boot-breathe 1.8s ease-in-out infinite; }
+.boot-name { font-size: 0.875rem; font-weight: 600; color: var(--c-muted); letter-spacing: 0.01em; }
+@keyframes boot-breathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.94); opacity: 0.8; } }
+@media (prefers-reduced-motion: reduce) { .boot-mark { animation: none; } }
+.page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.page-head > .page-actions { flex: 0 1 auto; }
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+/* Kumo's toasts: 14px message, 13px detail, a thin grey border, wide enough that a message stays on one line */
+:has(> [data-kumo-swipe-direction]) { width: min(460px, calc(100vw - 2rem)) !important; }
+[data-kumo-swipe-direction] [data-kumo-part='surface'] { --tw-ring-color: var(--color-kumo-line) !important; --tw-ring-shadow: 0 0 0 1px var(--color-kumo-line) !important; padding: 14px 40px 14px 16px; }
+[data-toast-title] { color: var(--text-color-kumo-strong) !important; font-size: 0.875rem !important; line-height: 1.45 !important; font-weight: 500 !important; }
+[data-toast-description] { color: var(--text-color-kumo-subtle) !important; font-size: 0.8125rem !important; line-height: 1.45 !important; }
+[data-toast-icon] { width: 18px; height: 18px; margin-top: 1px; }
+/* The toast's surface stays Kumo's base colour for every tone; the icon alone is tinted */
+[data-kumo-swipe-direction] [data-kumo-part='surface'], [data-kumo-swipe-direction] [data-kumo-part='surface'] > :first-child { background: var(--color-kumo-base) !important; }
+
+/* The sidebar scrolls without a scroll bar */
+.app-nav, .app-nav * { scrollbar-width: none; }
+.app-nav::-webkit-scrollbar, .app-nav *::-webkit-scrollbar { display: none; }
+/* Its icons read in the default text colour, the open page's in the brand colour */
+.app-nav svg { color: var(--text-color-kumo-default) !important; opacity: 1 !important; }
+.app-nav [aria-current='page'] svg { color: var(--color-kumo-brand) !important; }
+/* The header's collapse and expand button: the icon in the text colour, centred over the sidebar's icons */
+.app-header button[data-sidebar] svg, .app-header > button svg { color: var(--text-color-kumo-default) !important; opacity: 1 !important; }
+/* Expanded, the icons sit on the same vertical line as the collapsed rail's and the header button */
+.app-nav[data-state='expanded'] [data-sidebar='menu'] svg { transform: translateX(-6px); }
+/* Page tabs: no hover or selected fill, the underline alone marks the open tab */
+.page-tabs [role='tab'], .page-tabs [role='tab']:hover, .page-tabs [role='tab'][data-active], .page-tabs [role='tab'][aria-selected='true'] { background: transparent !important; box-shadow: none; }
+
+.main a[href]:not([class*='kumo']):not([role]):not(.crumbs a) {
+  color: var(--text-color-kumo-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.main a[href]:not([class*='kumo']):not([role]):not(.crumbs a):hover { opacity: 0.8; }

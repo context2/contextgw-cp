@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { type Agents, type Gateway, type Overview as Data, useApi } from '../api';
 import { type Column, DataTable, EmptyBlock, ErrorBlock, Facts, Page, Section, Summary, useGo } from '../ui';
-import { Badge, Button, Text } from '../ui/kit';
+import { Badge, Button, Text, SubId } from '../ui/kit';
 import { SectionSkeleton, SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
 import { money, num } from './shared';
@@ -9,7 +9,7 @@ import { money, num } from './shared';
 export function GatewayTable({ rows }: { rows: Gateway[] }) {
   const go = useGo();
   const columns: Column<Gateway>[] = [
-    { key: 'name', title: 'Gateway', render: (g) => (<div><Text size="sm" fw={500}>{g.name}</Text><Text size="xs" c="dimmed" className="mono">{g.gateway_id}</Text></div>) },
+    { key: 'name', title: 'Gateway', render: (g) => (<div><Text size="sm" fw={500}>{g.name}</Text><SubId name={g.name} id={g.gateway_id} /></div>) },
     { key: 'region', title: 'Region', value: (g) => g.region, render: (g) => g.region },
     { key: 'state', title: 'Status', render: (g) => <StatusBadge tone={g.up ? 'success' : 'neutral'}>{g.up ? 'Up' : 'Down'}</StatusBadge> },
     { key: 'version', title: 'Version', value: (g) => g.version, render: (g) => <span className="tabular">{g.version}</span> },
@@ -42,12 +42,12 @@ function PlanTable({ rows }: { rows: Data['plans_mix'] }) {
 function BusyTable({ rows }: { rows: Busy[] }) {
   const go = useGo();
   const columns: Column<Busy>[] = [
-    { key: 'name', title: 'Organization', render: (o) => (<div><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.org_id}</Text></div>) },
+    { key: 'name', title: 'Organization', render: (o) => (<div><Text size="sm" fw={500}>{o.name}</Text><SubId name={o.name} id={o.org_id} /></div>) },
     { key: 'plan', title: 'Plan', render: (o) => o.plan_name },
     { key: 'searches', title: 'Searches today', render: (o) => <span className="tabular">{num(o.searches)}</span> },
     { key: 'tokens', title: 'Tokens today', render: (o) => <span className="tabular">{num(o.tokens)}</span> },
   ];
-  return <DataTable label="Busiest organizations" columns={columns} rows={rows} rowKey={(o) => o.key} onRowClick={(o) => go('organization', `${o.tenant}/${o.org_id}`)} />;
+  return <DataTable label="Busiest Organizations" columns={columns} rows={rows} rowKey={(o) => o.key} onRowClick={(o) => go('organization', `${o.tenant}/${o.org_id}`)} />;
 }
 
 // This month against the last, as plain words: +3 vs last month
@@ -111,19 +111,19 @@ export default function Overview() {
           </div>
           <Section title="Plans" description="Organizations and monthly revenue by plan.">
             {d.orgs === 0 ? <EmptyBlock art="plans" title="No organizations yet" description="Plans fill as customers join."
-              action={<Button variant="default" onClick={() => go('tenants')}>Open tenants</Button>} /> : <PlanTable rows={d.plans_mix} />}
+              action={<Button variant="default" onClick={() => go('tenants')}>Open Tenants</Button>} /> : <PlanTable rows={d.plans_mix} />}
           </Section>
-          <Section title="Usage today" description="Searches and tokens across the fleet since midnight.">
+          <Section title="Usage Today" description="Searches and tokens across the fleet since midnight.">
             <Facts items={[
               ['Searches', num(d.today.searches)],
               ['Tokens', num(d.today.tokens)],
-              [<Badge key="n" variant="outline">Near limit</Badge>, num(d.today.near_limit)],
-              [<Badge key="r" variant="outline">Limit reached</Badge>, num(d.today.at_limit)],
+              [<Badge key="n" variant="outline">Near Limit</Badge>, num(d.today.near_limit)],
+              [<Badge key="r" variant="outline">Limit Reached</Badge>, num(d.today.at_limit)],
             ]} />
           </Section>
-          <Section title="Busiest today" description="The five organizations with the most searches.">
+          <Section title="Busiest Today" description="The five organizations with the most searches.">
             {d.today.busiest.length === 0 ? <EmptyBlock art="usage" title="No usage today" description="Busy organizations show here."
-              action={<Button variant="default" onClick={() => go('usage')}>Open usage</Button>} /> : <BusyTable rows={d.today.busiest} />}
+              action={<Button variant="default" onClick={() => go('usage')}>Open Usage</Button>} /> : <BusyTable rows={d.today.busiest} />}
           </Section>
           <Section title="Gateways"><GatewayTable rows={d.gateways} /></Section>
         </>
