@@ -167,7 +167,7 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 
 /* The frame: a header over a sidebar and the one scrolling main area, all on Kumo's surfaces */
 .app { display: flex; flex-direction: column; height: 100dvh; background: var(--color-kumo-canvas); color: var(--text-color-kumo-default); isolation: isolate; }
-.app-header { flex: none; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px; background: var(--color-kumo-base); border-bottom: 1px solid var(--color-kumo-hairline); }
+.app-header { flex: none; display: flex; align-items: center; gap: 5px; height: 56px; padding: 0 16px 0 19px; background: var(--color-kumo-base); border-bottom: 1px solid var(--color-kumo-hairline); }
 .app-brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
 .app-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .app-body { flex: 1; display: flex; min-height: 0; }
@@ -209,3 +209,5 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 /* Its icons read in the default text colour, the open page's in the brand colour */
 .app-nav svg { color: var(--text-color-kumo-default) !important; opacity: 1 !important; }
 .app-nav [aria-current='page'] svg { color: var(--color-kumo-brand) !important; }
+/* The header's collapse and expand button: the icon in the text colour, centred over the sidebar's icons */
+.app-header button[data-sidebar] svg, .app-header > button svg { color: var(--text-color-kumo-default) !important; opacity: 1 !important; }
