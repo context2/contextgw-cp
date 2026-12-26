@@ -17,9 +17,9 @@ interface Data { month: string; invoices: Row[]; stripe: boolean; total: number 
 const invoiced = (r: Row) => (r.invoice ? <StatusBadge tone="success">Invoiced</StatusBadge> : <StatusBadge tone="neutral">Not invoiced</StatusBadge>);
 
 const BILL_TABS = [
-  { id: 'lines', label: 'Invoice lines' }, { id: 'usage', label: 'Usage' }, { id: 'invoice', label: 'Invoice' },
+  { id: 'lines', label: 'Invoice Lines' }, { id: 'usage', label: 'Usage' }, { id: 'invoice', label: 'Invoice' },
 ];
-const LIST_TABS = [{ id: 'subscriptions', label: 'Subscriptions' }, { id: 'invoices', label: 'Invoice previews' }];
+const LIST_TABS = [{ id: 'subscriptions', label: 'Subscriptions' }, { id: 'invoices', label: 'Invoice Previews' }];
 
 function Preview({ id }: { id: string }) {
   const view = useApi<Data>('/billing');

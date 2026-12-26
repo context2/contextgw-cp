@@ -57,7 +57,7 @@ export default function Profile() {
   const { account } = useAccount();
   const owner = account.tenant.tenant_id;
   const tabs = [{ id: 'profile', label: 'Profile' }, { id: 'security', label: 'Security' },
-    ...(owner ? [{ id: 'danger', label: 'Danger zone' }] : [])];
+    ...(owner ? [{ id: 'danger', label: 'Danger Zone' }] : [])];
   const [tab, setTab] = useTab(tabs);
   return (
     <Page title="Profile" description="Your name, email, password and account settings."

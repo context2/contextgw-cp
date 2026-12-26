@@ -43,7 +43,7 @@ const PAGES: { id: string; label: string; page: ComponentType<{ id?: string }>; 
   { id: 'plans', label: 'Plans', page: Plans, group: 'billing' },
   { id: 'billing', label: 'Billing', page: Billing, group: 'billing' },
   { id: 'usage', label: 'Usage', page: Usage, group: 'billing' },
-  { id: 'audit', label: 'Audit log', page: AuditLog, group: 'monitor' },
+  { id: 'audit', label: 'Audit Log', page: AuditLog, group: 'monitor' },
   { id: 'mail', label: 'Mail', page: Mail, group: 'system' },
   { id: 'profile', label: 'Profile', page: Profile, group: 'system', hidden: 'overview' },
 ];
