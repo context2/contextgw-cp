@@ -221,3 +221,6 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 /* The sidebar scrolls without a scroll bar */
 .app-body > :not(.main), .app-body > :not(.main) * { scrollbar-width: none; }
 .app-body > :not(.main)::-webkit-scrollbar, .app-body > :not(.main) *::-webkit-scrollbar { display: none; }
+/* Sidebar icons read in the default text colour, the open page's in the brand colour */
+.app-body > :not(.main) svg { color: var(--text-color-kumo-default) !important; opacity: 1 !important; }
+.app-body > :not(.main) [aria-current='page'] svg { color: var(--color-kumo-brand) !important; }
