@@ -40,7 +40,7 @@ def test_a_page_with_three_sections_is_tabbed():
 
 def test_the_shell_is_pinned_to_the_viewport_and_scrolls_inside():
     shell = (ROOT / "ui/Shell.tsx").read_text()
-    assert "<Sidebar.Provider" in shell and 'className="main"' in shell  # the shell pins header and sidebar; .main scrolls
+    assert "<Sidebar.Provider" in shell and 'className="main"' in shell
     css = (ROOT / "styles/app.css").read_text()
     main = re.search(r"\.main \{([^}]*)\}", css).group(1)
     assert "overflow-y: auto" in main and "min-height: 0" in main
