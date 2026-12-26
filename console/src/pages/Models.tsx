@@ -68,11 +68,11 @@ function Rollout({ kind, title, catalog, orgs, onDone }: { kind: Kind; title: st
   const run = async () => {
     if (!to) return;
     const out = await notify<{ updated: number; failed: number }>(api('/models/upgrade', 'POST', { kind, to, scope, target: scope === 'all' ? null : target }),
-      'Rollout applied');
+      'Roll Out applied');
     if (out) onDone();
   };
   return (
-    <Section title={title} description="A rollout reaches every organization it names."
+    <Section title={title} description="A roll out reaches every organization it names."
       actions={<ActionButton disabled={!to || (scope !== 'all' && !target)} onClick={run}>Roll Out</ActionButton>}>
       <Rows>
         <Row label="Model" description="The model to roll out.">
@@ -92,7 +92,7 @@ function Rollout({ kind, title, catalog, orgs, onDone }: { kind: Kind; title: st
   );
 }
 
-const TABS = [{ id: 'rollout', label: 'Rollout' }, { id: 'organizations', label: 'Organizations' }];
+const TABS = [{ id: 'rollout', label: 'Roll Out' }, { id: 'organizations', label: 'Organizations' }];
 
 export default function Models({ id }: { id?: string }) {
   const go = useGo();
