@@ -98,7 +98,7 @@ function Console() {
       <ConsoleShell groups={GROUPS} pages={nav} active={entry.hidden ?? entry.id} onGo={go} person={person}
         onProfile={() => go('profile')} onSignOut={session.signOut}>
         <SectionContext.Provider value={entry.label}>
-          <Suspense fallback={<PageLoading />}>
+          <Suspense fallback={<div className="page"><PageLoading /></div>}>
             <Current key={`${route.page}/${route.id ?? ''}`} id={route.id} />
           </Suspense>
         </SectionContext.Provider>
