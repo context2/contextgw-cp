@@ -213,3 +213,5 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 .app-header button[data-sidebar] svg, .app-header > button svg { color: var(--text-color-kumo-default) !important; opacity: 1 !important; }
 /* Expanded, the icons sit on the same vertical line as the collapsed rail's and the header button */
 .app-nav[data-state='expanded'] [data-sidebar='menu'] svg { transform: translateX(-6px); }
+/* Page tabs: no hover or selected fill, the underline alone marks the open tab */
+.page-tabs [role='tab'], .page-tabs [role='tab']:hover, .page-tabs [role='tab'][data-active], .page-tabs [role='tab'][aria-selected='true'] { background: transparent !important; box-shadow: none; }
