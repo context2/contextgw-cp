@@ -161,10 +161,8 @@ function ModulesTable({ gateway, picker }: { gateway: string; picker: ReactNode 
       </Group>
     );
   };
-  // One line under the description: a job in progress, the question before an uninstall, or why a module is held
+  // One line under the description: the question before an uninstall, or why a module is held
   const note = (m: Extra) => {
-    const job = jobs[m.name];
-    if (job) return `${DOING[job.action]} ${titleOf(m)}. This can take a few minutes.`;
     if (asking === m.name) return `Uninstall ${titleOf(m)}? Packages only it needs are removed too.`;
     if (m.blocked) return m.blocked;
     return m.active ? 'In use on this gateway, so it cannot be uninstalled.' : null;

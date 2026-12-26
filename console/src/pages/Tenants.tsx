@@ -1,8 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { type TenantRow, useApi } from '../api';
-import { type Column, DataTable, ErrorBlock, ListShell, Page, Summary, useGo, useListing } from '../ui';
+import { type Column, DataTable, ErrorBlock, ListShell, Page, useGo, useListing } from '../ui';
 import { Button, Group, Text } from '../ui/kit';
-import { SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
+import { TableSkeleton, useSettled } from '../ui/Loading';
 import { Warn } from '../ui/status';
 import { Amount } from '../ui/Stat';
 import { NOT_SYNCED } from '../errors';
@@ -28,16 +28,8 @@ export default function Tenants() {
   ];
   return (
     <Page title="Tenants" description="Customers and the organizations they own.">
-      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !ready || !view.data ? <><SummarySkeleton /><TableSkeleton columns={['two', 'text', 'num', 'badge']} /></> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !ready || !view.data ? <><TableSkeleton columns={['two', 'text', 'num', 'badge']} /></> : (
         <>
-          {rows.length > 0 && (
-            <Summary icon="tenants" items={[
-              { label: 'Tenants', info: 'Every customer account.', value: rows.length },
-              { label: 'Organizations', info: 'Organizations across every tenant.', value: rows.reduce((n, t) => n + t.orgs, 0) },
-              { label: 'Suspended', info: 'Tenants whose organizations refuse calls.', value: rows.filter((t) => t.status !== 'active').length },
-              { label: 'Out of sync', info: 'Tenants whose last push to a gateway failed.', value: rows.filter((t) => !t.synced).length },
-            ]} />
-          )}
           <ListShell state={{ loading: false, count: rows.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
             placeholder="Search tenants" empty={{ art: 'tenants', title: 'No tenants yet', description: 'They appear when people sign up.',
               action: <Button variant="default" component="a" href="/signup" target="_blank">Open sign-up page</Button> }}>

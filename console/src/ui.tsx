@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The pages' shared pieces: the page frame, sections, the data grid card, empty and error states, dialogs and toasts.
-import { Banner, Breadcrumbs as KumoBreadcrumbs, Empty as KumoEmpty, Pagination, Table, Text as KumoText } from '@cloudflare/kumo';
+import { Banner, Breadcrumbs as KumoBreadcrumbs, LayerCard, Surface, Empty as KumoEmpty, Pagination, Table, Text as KumoText } from '@cloudflare/kumo';
 import {
   type CSSProperties, Fragment, type ReactNode, useContext, useEffect, useMemo, useRef, useState,
 } from 'react';
@@ -77,7 +77,7 @@ export function Page(props: {
       <div className="page-head">
         <div>
           <KumoText as="h1" variant="heading1">{props.title || loading(props.title, 26, 220)}</KumoText>
-          {props.description && <div className="page-description"><KumoText variant="secondary" size="base">{props.description}</KumoText></div>}
+          {props.description && <div className="mt-1"><KumoText variant="secondary" size="base">{props.description}</KumoText></div>}
         </div>
         {(props.actions || edit) && <div className="page-actions">{props.actions}{edit}</div>}
       </div>
@@ -88,23 +88,23 @@ export function Page(props: {
   );
 }
 
-/** A section as a settings card: the title and its line in a padded head, actions on the right, the body below. */
+/** A section as a settings card, Kumo's LayerCard: the title and its line in the header band, actions on the right, the body below. */
 export function Section({ title, description, actions, children }: {
   title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode;
 }) {
   return (
-    <section className="boxed">
+    <LayerCard className="min-w-0">
       {(title || actions) && (
-        <div className="section-head">
-          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+        <LayerCard.Secondary className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="min-w-0 flex-1 basis-64">
             {title && <KumoText as="h2" variant="heading3">{title}</KumoText>}
-            {description && <div className="section-description"><KumoText variant="secondary" size="sm">{description}</KumoText></div>}
+            {description && <div className="mt-0.5"><KumoText variant="secondary" size="sm">{description}</KumoText></div>}
           </div>
-          {actions && <div className="section-actions">{actions}</div>}
-        </div>
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        </LayerCard.Secondary>
       )}
-      <div className="section-body">{children}</div>
-    </section>
+      <LayerCard.Primary className="flex min-w-0 flex-col gap-4">{children}</LayerCard.Primary>
+    </LayerCard>
   );
 }
 
@@ -189,19 +189,19 @@ export function ListShell(props: {
   }
   const inner = error || (!loading && filtered === 0);
   return (
-    <div className="list-box grid-card">
+    <div className="flex min-w-0 flex-col gap-3">
       {(props.onSearch || props.toolbar || props.actions) && (
-        <div className="toolbar">
+        <div className="flex flex-wrap items-center gap-2">
           {props.before}
           {props.onSearch && (
-            <TextInput placeholder={props.placeholder} value={props.search} className="search-field" aria-label={props.placeholder}
+            <TextInput placeholder={props.placeholder} value={props.search} className="w-full max-w-80" aria-label={props.placeholder}
               leftSection={<Search size={16} />} onChange={(e: { currentTarget: { value: string } }) => props.onSearch?.(e.currentTarget.value)} />
           )}
           {props.toolbar}
-          {props.actions && <div className="toolbar-actions">{props.actions}</div>}
+          {props.actions && <div className="flex flex-wrap items-center gap-2">{props.actions}</div>}
         </div>
       )}
-      {inner ? <div className="grid-card-body">{body}</div> : body}
+      {inner ? <Surface className="rounded-xl p-6">{body}</Surface> : body}
     </div>
   );
 }
@@ -264,8 +264,8 @@ export function DataTable<T>({ columns: given, rows, rowKey, onRowClick, listing
     if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick?.(row); }
   };
   return (
-    <div className="table-wrap">
-      <div className="table-scroll">
+    <Surface className="min-w-0 overflow-hidden rounded-xl">
+      <div className="overflow-x-auto">
         <Table layout="auto" aria-label={label}>
           <Table.Header>
             <Table.Row>
@@ -275,9 +275,9 @@ export function DataTable<T>({ columns: given, rows, rowKey, onRowClick, listing
                 return (
                   <Table.Head key={c.key} style={{ width: controlWidth(c) ?? c.width }} aria-sort={active ? (listing!.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
                     {canSort ? (
-                      <button type="button" className="sort-head" data-active={active || undefined} onClick={() => listing!.toggleSort(c.key)}>
+                      <button type="button" className={`inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-[inherit] ${active ? "text-kumo-default" : "text-inherit"}`} onClick={() => listing!.toggleSort(c.key)}>
                         {c.title}
-                        <span aria-hidden="true" className="sort-mark">{active ? (listing!.direction === 'asc' ? '↑' : '↓') : ''}</span>
+                        <span aria-hidden="true" className="inline-block w-[1ch]">{active ? (listing!.direction === 'asc' ? '↑' : '↓') : ''}</span>
                       </button>
                     ) : c.title}
                   </Table.Head>
@@ -290,7 +290,7 @@ export function DataTable<T>({ columns: given, rows, rowKey, onRowClick, listing
               const below = expanded?.(row) ?? null;
               return (
                 <Fragment key={rowKey(row)}>
-                  <Table.Row data-clickable={onRowClick ? true : undefined} data-open={below ? true : undefined} tabIndex={onRowClick ? 0 : undefined}
+                  <Table.Row className={onRowClick ? "cursor-pointer hover:bg-kumo-tint" : undefined} tabIndex={onRowClick ? 0 : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined} onKeyDown={onRowClick ? open(row) : undefined}>
                     {cols.map((c) => <Table.Cell key={c.key}>{c.render(row)}</Table.Cell>)}
                   </Table.Row>
@@ -302,7 +302,7 @@ export function DataTable<T>({ columns: given, rows, rowKey, onRowClick, listing
         </Table>
       </div>
       {listing && total > 10 && (
-        <div className="table-foot">
+        <div className="border-t border-kumo-hairline px-4 py-3">
           <Pagination page={listing.page} setPage={listing.setPage} perPage={listing.pageSize} totalCount={total}>
             <Pagination.Info />
             <Pagination.PageSize options={[10, 25, 50]} value={listing.pageSize} onChange={(n: number) => listing.setPageSize(n)} />
@@ -310,7 +310,7 @@ export function DataTable<T>({ columns: given, rows, rowKey, onRowClick, listing
           </Pagination>
         </div>
       )}
-    </div>
+    </Surface>
   );
 }
 

@@ -4,11 +4,11 @@ import { type GatewayDetail, type Overview, api, useApi } from '../api';
 import { type Problem, describe } from '../errors';
 import { KeyRound, Plus } from '../icons';
 import {
-  ActionButton, CodeBlock, Dialog, ErrorBlock, Facts, Page, Section, Stamp, Summary, notify, useGo, useSaving,
+  ActionButton, CodeBlock, Dialog, ErrorBlock, Facts, Page, Section, Stamp, notify, useGo, useSaving,
 } from '../ui';
 import { Inline, Row, Rows } from '../ui/FormRows';
 import { Alert, Button, Checkbox, Group, PasswordInput, Stack, Text, TextInput } from '../ui/kit';
-import { SectionSkeleton, SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
+import { SectionSkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { GatewayTable } from './Overview';
@@ -213,14 +213,8 @@ export default function Gateways({ id }: { id?: string }) {
   return (
     <Page title="Gateways" description="Deployments this control plane manages and signs."
       actions={<Button leftSection={<Plus size={16} />} onClick={() => go('gateways', 'new')}>Register gateway</Button>}>
-      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !ready || !view.data ? <><SummarySkeleton /><TableSkeleton toolbar={false} rows={3} columns={['two', 'text', 'badge', 'text', 'num']} /></> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !ready || !view.data ? <><TableSkeleton toolbar={false} rows={3} columns={['two', 'text', 'badge', 'text', 'num']} /></> : (
         <>
-          <Summary icon="gateways" items={[
-            { label: 'Gateways', info: 'Deployments registered here.', value: rows.length },
-            { label: 'Up', info: 'Gateways that answered the last poll.', value: rows.filter((g) => g.up).length },
-            { label: 'Not connected', info: 'Gateways that take no orders from here.', value: rows.filter((g) => !g.connected).length },
-            { label: 'Organizations', info: 'Organizations kept on every gateway.', value: rows.reduce((n, g) => n + g.orgs, 0) },
-          ]} />
           <GatewayTable rows={rows} />
         </>
       )}

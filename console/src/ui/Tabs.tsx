@@ -43,7 +43,7 @@ export function PageTabs({ id: _id, tabs, value, onChange }: {
   id: string; tabs: TabItem[]; value: string; onChange: (v: string) => void;
 }) {
   return (
-    <Tabs variant="underline" tabs={tabs.map((t) => ({ value: t.id, label: t.label }))} value={value} onValueChange={onChange} className="page-tab-strip" />
+    <Tabs variant="underline" tabs={tabs.map((t) => ({ value: t.id, label: t.label }))} value={value} onValueChange={onChange} className="max-w-full overflow-x-auto" />
   );
 }
 

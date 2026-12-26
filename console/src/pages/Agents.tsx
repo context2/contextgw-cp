@@ -3,9 +3,9 @@ import { Alert, Badge, Button, Group, Stack, Text, Tooltip } from '../ui/kit';
 import { useState } from 'react';
 import { type Agent, type Agents as Data, type Gateway, useApi } from '../api';
 import { ExternalLink, GatewayMark, IdentityMark } from '../icons';
-import { type Column, DataTable, ErrorBlock, ListShell, Page, Stamp, Summary, useGo, useListing } from '../ui';
+import { type Column, DataTable, ErrorBlock, ListShell, Page, Stamp, useGo, useListing } from '../ui';
 import { Filter } from '../ui/Filter';
-import { SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
+import { TableSkeleton, useSettled } from '../ui/Loading';
 import { NameAvatar } from '../ui/NameAvatar';
 import { StatusBadge, type Tone } from '../ui/status';
 
@@ -103,17 +103,8 @@ function identityLine(data?: Data) {
 
 export default function Agents() {
   const view = useApi<Data>('/agents');
-  const agents = view.data?.agents ?? [];
-  const ready = useSettled(!!(view.data || view.error));
   return (
     <Page title="Agents" description="Agents from identity and every gateway." actions={identityLine(view.data)}>
-      {!ready ? <SummarySkeleton count={3} /> : agents.length > 0 && (
-        <Summary icon="agents" items={[
-          { label: 'Agents', info: 'Every agent, from the identity provider and the gateways.', value: agents.length },
-          { label: 'In a tenant', info: 'Agents tied to a tenant by owner, unit or token.', value: agents.filter((a) => a.tenant).length },
-          { label: 'Active', info: 'Agents with a token in use or a recent call.', value: agents.filter((a) => a.status === 'active').length },
-        ]} />
-      )}
       <AgentList view={view} />
     </Page>
   );

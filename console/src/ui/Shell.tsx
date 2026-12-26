@@ -38,7 +38,7 @@ function UserMenu({ person, onProfile, onSignOut }: { person: Person; onProfile:
       <DropdownMenu.Trigger render={(
         <Button variant="ghost" aria-label={`${person.name}, account menu`}>
           <img src={src} alt="" width={24} height={24} className="rounded-full" />
-          <span className="user-name">{person.name}</span>
+          <span className="hidden max-w-40 truncate sm:inline">{person.name}</span>
         </Button>
       )} />
       <DropdownMenu.Content align="end">

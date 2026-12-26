@@ -40,7 +40,7 @@ export function avatarUri(name: string): string {
 export function NameAvatar({ name, kind = 'person', size = 32 }: { name: string; kind?: 'person' | 'agent' | 'org'; size?: number }) {
   const icon = kind === 'agent' ? 'agents' : null;
   return (
-    <span aria-hidden="true" className="avatar" data-icon={icon ? '' : undefined}
+    <span aria-hidden="true" className={`inline-grid flex-none place-items-center overflow-hidden ${icon ? 'bg-kumo-brand/15 text-kumo-brand' : ''}`}
       style={{ width: size, height: size, borderRadius: kind === 'org' ? `${Math.round(size * 0.26)}px` : '50%', background: icon ? undefined : LIGHT }}>
       {icon ? <RailIcon name={icon} size={Math.round(size * 0.55)} /> : (
         <svg viewBox={`0 0 ${GRID} ${GRID}`} width="100%" height="100%" shapeRendering="crispEdges" fill={DARK}

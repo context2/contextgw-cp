@@ -3,9 +3,9 @@ import { Button, Group, Select, Text } from '../ui/kit';
 import { useState } from 'react';
 import { useApi } from '../api';
 import {
-  type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, Summary, useGo, useListing,
+  type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, useGo, useListing,
 } from '../ui';
-import { SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
+import { TableSkeleton, useSettled } from '../ui/Loading';
 import { NameAvatar } from '../ui/NameAvatar';
 import { StatusBadge } from '../ui/status';
 
@@ -53,7 +53,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
   ];
   if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
   if (!ready || !view.data) {
-    return <>{!tenant && <SummarySkeleton count={3} />}<TableSkeleton columns={['avatar', 'text', 'text', 'text', 'badge']} filters={tenant ? 1 : 2} /></>;
+    return <><TableSkeleton columns={['avatar', 'text', 'text', 'text', 'badge']} filters={tenant ? 1 : 2} /></>;
   }
   if (!view.data.configured) {
     return <EmptyBlock art="users" title="Identity not connected" description="Set the identity client first."
@@ -61,13 +61,6 @@ export function Accounts({ tenant }: { tenant?: string }) {
   }
   return (
     <>
-      {!tenant && (
-        <Summary icon="users" items={[
-          { label: 'Users', info: 'Every user in the identity directory.', value: view.data.users.length },
-          { label: 'In a tenant', info: 'Users who own a tenant, or belong to one of its organizations.', value: view.data.users.filter((u) => u.tenant).length },
-          { label: 'Locked or suspended', info: 'Users who cannot sign in.', value: view.data.users.filter((u) => u.status !== 'ACTIVE').length },
-        ]} />
-      )}
       <ListShell state={{ loading: false, count: view.data.users.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
         placeholder="Search users" empty={{ art: 'users', title: 'No users yet', description: 'Users appear after sign-up.',
           action: <Button variant="default" component="a" href="/signup" target="_blank">Open sign-up page</Button> }}

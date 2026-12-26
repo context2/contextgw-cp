@@ -1,6 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Loading: Kumo's Loader, centred, for a page, and skeletons that hold the shape of a table, settings, cards or tiles.
-import { Loader } from '@cloudflare/kumo';
+import { LayerCard, Loader, Surface } from '@cloudflare/kumo';
 import { Mark } from './Logo';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 
@@ -31,7 +31,7 @@ export function BootLoading() {
   );
 }
 
-// A skeleton fades in only after 150 ms (see .skeleton in base.css); once seen it stays 300 ms, so nothing flashes
+// A skeleton fades in only after 150 ms; once seen it stays 300 ms, so nothing flashes
 const SHOWN_AFTER = 150;
 const KEEP = 300;
 
@@ -57,14 +57,17 @@ export function useSettled(ready: boolean): boolean {
   return ready && settled;
 }
 
-/** A name or figure still loading, inline in a line of text: one bar of the given size. */
-export function InlineBone({ w, h }: { w: number; h: number }) {
-  return <span className="skeleton skel-inline" role="status" aria-label="Loading"><Bone w={w} h={h} /></span>;
+const FADE = 'animate-[fade-in_160ms_ease-out_150ms_both] motion-reduce:animate-none';
+
+// One placeholder bar, Kumo's fill with a soft pulse; a circle for an avatar, a pill for a badge
+function Bone({ w = '100%', h = 12, round }: { w?: number | string; h?: number; round?: 'circle' | 'pill' | 'tile' }) {
+  const shape = round === 'circle' ? 'rounded-full' : round === 'pill' ? 'rounded-full' : round === 'tile' ? 'rounded-lg' : 'rounded-md';
+  return <i className={`block max-w-full flex-none animate-pulse bg-kumo-fill motion-reduce:animate-none ${shape}`} style={{ width: round === 'circle' ? h : w, height: h }} />;
 }
 
-// One placeholder bar; a circle for an avatar, a pill for a badge
-function Bone({ w = '100%', h = 12, round }: { w?: number | string; h?: number; round?: 'circle' | 'pill' | 'tile' }) {
-  return <i className="bone" data-round={round} style={{ width: round === 'circle' ? h : w, height: h }} />;
+/** A name or figure still loading, inline in a line of text: one bar of the given size. */
+export function InlineBone({ w, h }: { w: number; h: number }) {
+  return <span className="inline-flex align-middle" role="status" aria-label="Loading"><Bone w={w} h={h} /></span>;
 }
 
 /** What a column holds, so its skeleton cell takes the same shape and the same share of the width. */
@@ -79,9 +82,9 @@ const LABELS = ['32%', '24%', '28%', '20%', '26%'];
 
 function Lines({ row, lead }: { row: number; lead?: ReactNode }) {
   return (
-    <span className="skel-lines">
+    <span className="flex w-full min-w-0 items-center gap-3">
       {lead}
-      <span className="skel-stack"><Bone w={WIDTHS[row % 5]} /><Bone w={WIDTHS[(row + 2) % 5]} h={10} /></span>
+      <span className="flex min-w-0 flex-1 flex-col gap-2"><Bone w={WIDTHS[row % 5]} /><Bone w={WIDTHS[(row + 2) % 5]} h={10} /></span>
     </span>
   );
 }
@@ -98,76 +101,71 @@ function Cell({ kind, row }: { kind: SkeletonColumn; row: number }) {
   return <Bone w={WIDTHS[(row + 1) % 5]} />;
 }
 
-/** Rows of a table that is loading: the 48px header band, one row per line, cells shaped like the columns. */
+/** Rows of a table that is loading: the header band, one row per line, cells shaped like the columns. */
 export function TableRows({ columns, rows = 5 }: { columns: SkeletonColumn[]; rows?: number }) {
-  const style = { '--skel-cols': columns.map((c) => TRACK[c]).join(' ') } as CSSProperties;
+  const style = { gridTemplateColumns: columns.map((c) => TRACK[c]).join(' ') } as CSSProperties;
   return (
-    <div className="skel-table" style={style} aria-hidden="true">
-      <div className="skel-head">
-        {columns.map((c, i) => <span key={i}>{!['caret', 'menu', 'actions'].includes(c) && <Bone w={c === 'num' || c === 'badge' ? 48 : 88} h={10} />}</span>)}
-      </div>
-      {Array.from({ length: rows }, (_, r) => (
-        <div className="skel-row" key={r}>{columns.map((c, i) => <span key={i}><Cell kind={c} row={r} /></span>)}</div>
+    <div className="grid overflow-hidden" style={style} aria-hidden="true">
+      {columns.map((c, i) => (
+        <span key={`h${i}`} className="flex h-12 min-w-0 items-center border-b border-kumo-hairline bg-kumo-recessed px-4">
+          {!['caret', 'menu', 'actions'].includes(c) && <Bone w={c === 'num' || c === 'badge' ? 48 : 88} h={10} />}
+        </span>
       ))}
+      {Array.from({ length: rows }, (_, r) => columns.map((c, i) => (
+        <span key={`${r}-${i}`} className="flex h-15 min-w-0 items-center border-b border-kumo-hairline px-4"><Cell kind={c} row={r} /></span>
+      )))}
     </div>
   );
 }
 
-/** A list that is loading, as its grid card: the toolbar with the search and `filters` selects, then the table rows. */
+/** A list that is loading, as its card: the toolbar with the search and `filters` selects, then the table rows. */
 export function TableSkeleton({ columns, rows, filters = 0, toolbar = true }: {
   columns: SkeletonColumn[]; rows?: number; filters?: number; toolbar?: boolean;
 }) {
   return (
-    <div className="list-box grid-card skeleton" role="status" aria-label="Loading" aria-busy="true">
+    <Surface className={`overflow-hidden rounded-xl ${FADE}`} role="status" aria-label="Loading" aria-busy="true">
       {toolbar && (
-        <div className="toolbar" aria-hidden="true">
+        <div className="flex flex-wrap items-center gap-2 border-b border-kumo-hairline px-4 py-3" aria-hidden="true">
           <Bone w={260} h={36} round="tile" />
           {Array.from({ length: filters }, (_, i) => <Bone key={i} w={180} h={36} round="tile" />)}
         </div>
       )}
       <TableRows columns={columns} rows={rows} />
-    </div>
+    </Surface>
   );
 }
 
 /** A settings or details section that is loading: the head, then label and value rows; `cols` for two columns. */
 export function SectionSkeleton({ rows = 4, head = true, cols }: { rows?: number; head?: boolean; cols?: boolean }) {
   return (
-    <section className="boxed skeleton" role="status" aria-label="Loading" aria-busy="true">
-      {head && <div className="section-head" aria-hidden="true"><span className="skel-stack"><Bone w={160} h={16} /><Bone w={280} h={10} /></span></div>}
-      <div className="section-body" aria-hidden="true">
-        <div className="skel-facts" data-cols={cols || undefined}>
-          {Array.from({ length: rows }, (_, r) => <div key={r}><Bone w={LABELS[r % 5]} /><Bone w={64} /></div>)}
+    <LayerCard className={FADE} role="status" aria-label="Loading" aria-busy="true">
+      {head && <LayerCard.Secondary aria-hidden="true"><span className="flex flex-col gap-2"><Bone w={160} h={16} /><Bone w={280} h={10} /></span></LayerCard.Secondary>}
+      <LayerCard.Primary aria-hidden="true">
+        <div className={`grid gap-x-10 ${cols ? 'md:grid-cols-2' : ''}`}>
+          {Array.from({ length: rows }, (_, r) => (
+            <div key={r} className="flex h-11 items-center justify-between gap-6 border-t border-kumo-hairline first:border-t-0"><Bone w={LABELS[r % 5]} /><Bone w={64} /></div>
+          ))}
         </div>
-      </div>
-    </section>
+      </LayerCard.Primary>
+    </LayerCard>
   );
 }
 
-/** Headline tiles that are loading: the label and its icon on top, the figure under it, as the Summary draws them. */
+/** The figures section while it loads: a head and a few rows. */
 export function SummarySkeleton({ count = 4 }: { count?: number }) {
-  return (
-    <div className="skel-tiles skeleton" role="status" aria-label="Loading" aria-busy="true" style={{ '--skel-n': Math.min(count, 4) } as CSSProperties}>
-      {Array.from({ length: count }, (_, i) => (
-        <div className="skel-tile" key={i} aria-hidden="true">
-          <span className="skel-tile-top"><Bone w={WIDTHS[i % 5]} h={12} /><Bone w={32} h={32} round="tile" /></span>
-          <Bone w={72} h={30} />
-        </div>
-      ))}
-    </div>
-  );
+  return <SectionSkeleton rows={count} />;
 }
 
 /** Cards in a grid that are loading, such as plans: a title, a figure and a few lines on each. */
 export function CardsSkeleton({ count = 3, height = 360 }: { count?: number; height?: number }) {
   return (
-    <div className="skel-cards skeleton" role="status" aria-label="Loading" aria-busy="true">
+    <div className={`grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4 ${FADE}`} role="status" aria-label="Loading" aria-busy="true">
       {Array.from({ length: count }, (_, i) => (
-        <div className="skel-card" key={i} style={{ minHeight: height }} aria-hidden="true">
+        <Surface className="flex flex-col gap-5 rounded-xl p-6" key={i} style={{ minHeight: height }} aria-hidden="true">
           <Bone w="40%" h={16} /><Bone w="30%" h={28} />
-          <span className="skel-stack">{WIDTHS.map((w, j) => <Bone key={j} w={w} />)}</span>
+          <span className="flex flex-1 flex-col gap-3">{WIDTHS.map((w, j) => <Bone key={j} w={w} />)}</span>
           <Bone w="100%" h={36} round="tile" />
-        </div>
+        </Surface>
       ))}
     </div>
   );

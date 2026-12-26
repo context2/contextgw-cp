@@ -23,11 +23,11 @@ export function Row({ label, description, htmlFor, required, children, stacked }
  */
 export function DetailsList({ items, label, cols }: { items: [ReactNode, ReactNode][]; label?: string; cols?: boolean }) {
   return (
-    <dl aria-label={label} className="details" data-cols={cols || undefined}>
+    <dl aria-label={label} className={`-my-3 grid min-w-0 gap-x-10 ${cols ? 'md:grid-cols-2 md:[&>:nth-child(2)]:border-t-0' : ''}`}>
       {items.map(([k, v], i) => (
-        <div key={i} className="details-row">
-          <dt>{k}</dt>
-          <dd>{v}</dd>
+        <div key={i} className="grid items-center gap-x-6 gap-y-0.5 border-t border-kumo-hairline py-3 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <dt className="m-0 text-sm text-kumo-subtle">{k}</dt>
+          <dd className="m-0 min-w-0 text-sm tabular-nums text-kumo-default [overflow-wrap:anywhere] sm:text-right">{v}</dd>
         </div>
       ))}
     </dl>

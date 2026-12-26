@@ -4,7 +4,7 @@
 // oxlint-disable typescript/no-explicit-any -- each block takes the open set of props its callers pass
 import {
   Badge as KumoBadge, Banner, Button as KumoButton, Checkbox as KumoCheckbox, Dialog as KumoDialog, Input, InputArea, InputGroup,
-  Link as KumoLink, LinkButton as KumoLinkButton, Popover as KumoPopover, Select as KumoSelect, SensitiveInput, Switch as KumoSwitch,
+  Surface, Link as KumoLink, LinkButton as KumoLinkButton, Popover as KumoPopover, Select as KumoSelect, SensitiveInput, Switch as KumoSwitch,
   TagInput, Tabs, Tooltip as KumoTooltip,
 } from '@cloudflare/kumo';
 import {
@@ -89,7 +89,7 @@ export function Group({ gap = 'md', justify, align = 'center', wrap = 'wrap', gr
   const [style, rest] = split(props);
   const Tag = component ?? 'div';
   return (
-    <Tag className={joined('flex', grow && 'kit-grow', className)} style={{
+    <Tag className={joined('flex', grow && '*:flex-1', className)} style={{
       flexDirection: 'row', alignItems: ALIGN[align] ?? align, flexWrap: wrap, gap: px(gap), justifyContent: justify, ...style, ...own,
     }} {...rest}>{children}</Tag>
   );
@@ -105,22 +105,19 @@ export function Stack({ gap = 'md', align, justify, children, style: own, compon
   );
 }
 
-// The pages' breakpoints: base, sm 600, md 900, lg 1200, xl 1536, as custom properties a style sheet reads
-const BREAKPOINTS = ['base', 'xs', 'sm', 'md', 'lg', 'xl'];
-const vars = (name: string, value: unknown, f: (x: any) => string) => {
-  const out: Record<string, string> = {};
-  if (value && typeof value === 'object') {
-    for (const [k, x] of Object.entries(value as P)) if (BREAKPOINTS.includes(k)) out[`--${name}-${k === 'xs' ? 'base' : k}`] = f(x);
-  } else out[`--${name}-base`] = f(value);
-  return out;
+const COLS: Record<string, Record<number, string>> = {
+  'base': {1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5', 6: 'grid-cols-6'},
+  'sm:': {1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-4', 5: 'sm:grid-cols-5', 6: 'sm:grid-cols-6'},
+  'md:': {1: 'md:grid-cols-1', 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4', 5: 'md:grid-cols-5', 6: 'md:grid-cols-6'},
+  'lg:': {1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6'},
+  'xl:': {1: 'xl:grid-cols-1', 2: 'xl:grid-cols-2', 3: 'xl:grid-cols-3', 4: 'xl:grid-cols-4', 5: 'xl:grid-cols-5', 6: 'xl:grid-cols-6'},
 };
 export function SimpleGrid({ cols = 1, spacing = 'md', verticalSpacing, children, className, style: own, ...props }: P) {
   const [style, rest] = split(props);
+  const spec = typeof cols === 'object' ? cols : { base: cols };
+  const classes = Object.entries(spec).map(([bp, n]) => COLS[bp === 'xs' ? 'base' : bp]?.[n as number]);
   return (
-    <div className={joined('kit-grid', className)} style={{
-      ...vars('cols', cols, (n) => String(n)), ...vars('gap', spacing, (x) => px(x) as string), ...vars('rgap', verticalSpacing ?? spacing, (x) => px(x) as string),
-      ...style, ...own,
-    } as CSSProperties} {...rest}>{children}</div>
+    <div className={joined('grid', ...classes, className)} style={{ columnGap: px(typeof spacing === 'object' ? spacing.base ?? 'md' : spacing), rowGap: px(verticalSpacing ?? (typeof spacing === 'object' ? spacing.base ?? 'md' : spacing)), ...style, ...own }} {...rest}>{children}</div>
   );
 }
 
@@ -132,7 +129,7 @@ ScrollArea.Autosize = ScrollArea;
 
 export function Card({ children, padding = 'lg', className, style: own, withBorder: _b, radius: _r, shadow: _s, ...props }: P) {
   const [style, rest] = split(props);
-  return <div className={joined('kit-card', className)} style={{ padding: px(padding), ...style, ...own }} {...rest}>{children}</div>;
+  return <Surface className={joined('min-w-0 rounded-xl', className)} style={{ padding: px(padding), ...style, ...own }} {...rest}>{children}</Surface>;
 }
 
 export function List({ children, type, size: s, style: own, ...props }: P) {
@@ -184,7 +181,7 @@ export function UnstyledButton({ children, component = 'button', ...rest }: P) {
 export function Anchor({ children, size: s, component, underline: _u, className, style: own, ...props }: P) {
   const [style, rest] = split(props);
   if (component === 'button') {
-    return <button type="button" className={joined('kit-link', className)} style={{ fontSize: s ? FONT[s] : 'inherit', ...style, ...own }} {...rest}>{children}</button>;
+    return <button type="button" className={joined('cursor-pointer border-0 bg-transparent p-0 text-kumo-link underline underline-offset-2', className)} style={{ fontSize: s ? FONT[s] : 'inherit', ...style, ...own }} {...rest}>{children}</button>;
   }
   return <KumoLink className={className} style={{ fontSize: s ? FONT[s] : 'inherit', ...style, ...own }} {...rest}>{children}</KumoLink>;
 }
@@ -317,9 +314,9 @@ export function Switch({ label, description, checked, onChange, disabled, size: 
   const [style, rest] = split(props);
   // A click on a switch never reaches the row or card around it
   return (
-    <span className={joined('kit-switch', className)} style={style} onClick={(e) => e.stopPropagation()}>
+    <span className={joined('inline-flex flex-col gap-1', className)} style={style} onClick={(e) => e.stopPropagation()}>
       <KumoSwitch label={label} checked={!!checked} disabled={disabled} onCheckedChange={(v: boolean) => onChange?.(asChange(v))} aria-label={rest['aria-label']} />
-      {description && <small className="kit-hint">{description}</small>}
+      {description && <small className="text-xs text-kumo-subtle">{description}</small>}
     </span>
   );
 }
@@ -388,16 +385,16 @@ export function Modal({ opened, onClose, title, children, size: s = 'md', withCl
   fullScreen: _f, centered: _c, radius: _r, overlayProps: _ov, trapFocus: _t, returnFocus: _rf }: P) {
   return (
     <KumoDialog.Root open={!!opened} onOpenChange={(o: boolean) => { if (!o) onClose?.(); }}>
-      <KumoDialog size={DIALOG[s] ?? 'base'} className="kit-dialog">
+      <KumoDialog size={DIALOG[s] ?? 'base'}>
         {(title || withCloseButton) && (
-          <div className="kit-dialog-head">
-            <KumoDialog.Title render={<div className="kit-dialog-title" />}>{title}</KumoDialog.Title>
+          <div className="flex items-start justify-between gap-4 px-6 pt-5">
+            <KumoDialog.Title render={<div className="text-lg font-semibold text-kumo-strong" />}>{title}</KumoDialog.Title>
             {withCloseButton && (
               <KumoDialog.Close aria-label="Close" render={(p: P) => <KumoButton {...p} variant="ghost" shape="square" icon={<X size={16} />} aria-label="Close" />} />
             )}
           </div>
         )}
-        <div className="kit-dialog-body">{children}</div>
+        <div className="px-6 pb-6 pt-4">{children}</div>
       </KumoDialog>
     </KumoDialog.Root>
   );

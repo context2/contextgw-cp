@@ -4,9 +4,10 @@ import { Row, Rows } from '../ui/FormRows';
 import { useRef, useState } from 'react';
 import { api, useApi } from '../api';
 import {
-  type Column, CodeBlock, DataTable, ErrorBlock, Page, Section, Stamp, Summary, notify, useGo, useListing,
+  type Column, CodeBlock, DataTable, ErrorBlock, Page, Section, Stamp, notify, useGo, useListing,
 } from '../ui';
-import { SectionSkeleton, SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
+import { SectionSkeleton, TableSkeleton, useSettled } from '../ui/Loading';
+import { PageTabs, TabPanel } from '../ui/Tabs';
 import { StatusBadge } from '../ui/status';
 
 interface Status {
@@ -16,6 +17,7 @@ interface Status {
 interface Entry { id: string; at: string; template: string; to: string; subject: string | null; state: string; error: string | null; transport: string }
 interface Shown { id: string; name: string; group: string; subject: string; html: string; text: string }
 
+const TABS = [{ id: 'templates', label: 'Templates' }, { id: 'recent', label: 'Recent Mail' }];
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const tone = (state: string) => (state === 'sent' ? 'success' : state === 'failed' ? 'danger' : 'neutral');
 
@@ -69,7 +71,8 @@ export default function Mail({ id }: { id?: string }) {
   const s = ready ? status.data : undefined;
   const entries = log.data?.mail ?? [];
   const list = useListing(entries, { search: (m) => [m.to, m.template, m.subject], sorts: { at: (m) => m.at }, sort: ['at', 'desc'], pageSize: 10 });
-  if (id) return <Template id={id} />;
+  if (id && !TABS.some((t) => t.id === id)) return <Template id={id} />;
+  const tab = TABS.some((t) => t.id === id) ? id! : 'templates';
   const templates: Column<Status['templates'][number]>[] = [
     { key: 'name', title: 'Template', render: (t) => <Text size="sm" fw={500}>{t.name}</Text> },
     { key: 'group', title: 'Group', render: (t) => t.group },
@@ -83,27 +86,26 @@ export default function Mail({ id }: { id?: string }) {
     { key: 'error', title: 'Detail', value: (m) => m.error ?? m.subject, render: (m) => <Text size="sm" c="dimmed" truncate maw={280}>{m.error ?? m.subject}</Text> },
   ];
   return (
-    <Page title="Mail" description="Every message the control plane sends, and how.">
-      {status.error ? <ErrorBlock error={status.error} onRetry={status.reload} /> : !s ? <><SummarySkeleton count={3} /><TableSkeleton toolbar={false} columns={['text', 'text', 'text']} /></> : (
-        <>
+    <Page title="Mail" description="Every message the control plane sends, and how."
+      tabs={<PageTabs id="mail" tabs={TABS} value={tab} onChange={(v) => go('mail', v === 'templates' ? undefined : v)} />}>
+      {status.error ? <ErrorBlock error={status.error} onRetry={status.reload} /> : !s ? <TableSkeleton toolbar={false} columns={['text', 'text', 'text']} /> : (
+        <TabPanel id="mail" value={tab}>
           {!s.configured && (
             <Alert color="yellow" title="Mail is not set up">
               Set <span className="mono">CP_RESEND_API_KEY</span> to a Resend API key, and
               <span className="mono"> CP_MAIL_FROM</span> to an address on a domain verified in Resend. Nothing is sent until then.
             </Alert>
           )}
-          <Summary icon="mail" items={[
-            { label: 'Transport', info: 'How mail goes out: the Resend REST API, or SMTP.', value: s.transport === 'api' ? 'REST API' : 'SMTP' },
-            { label: 'Sent', info: 'Messages handed to Resend, from the recent log.', value: s.sent },
-            { label: 'Failed', info: 'Messages that could not be handed over.', value: s.failed },
-          ]} />
-          <Section title="Templates" description={`Sent from ${s.sender} through ${s.host}.`}>
-            <DataTable label="Templates" columns={templates} rows={s.templates} rowKey={(t) => t.id} onRowClick={(t) => go('mail', t.id)} />
-          </Section>
-          <Section title="Recent mail">
-            <DataTable label="Recent mail" columns={sent} rows={entries} listing={list} rowKey={(m) => m.id} />
-          </Section>
-        </>
+          {tab === 'templates' ? (
+            <Section title="Templates" description={`Sent from ${s.sender} through ${s.host}.`}>
+              <DataTable label="Templates" columns={templates} rows={s.templates} rowKey={(t) => t.id} onRowClick={(t) => go('mail', t.id)} />
+            </Section>
+          ) : (
+            <Section title="Recent Mail" description={`${s.sent} sent, ${s.failed} failed in the recent log.`}>
+              <DataTable label="Recent mail" columns={sent} rows={entries} listing={list} rowKey={(m) => m.id} />
+            </Section>
+          )}
+        </TabPanel>
       )}
     </Page>
   );
