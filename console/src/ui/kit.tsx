@@ -195,11 +195,12 @@ export function Tooltip({ label, children, disabled, position = 'top', multiline
 
 // Notices
 const SEVERITY: Record<string, string> = { red: 'error', yellow: 'warning', orange: 'warning', green: 'success', teal: 'success', blue: 'info', gray: 'info', indigo: 'info' };
-export function Alert({ color: c = 'blue', title, children, onClose, withCloseButton, closeButtonLabel, icon, variant: _v, sx: more, ...props }: P) {
+export function Alert({ color: c = 'blue', title, children, onClose, withCloseButton, closeButtonLabel, icon, action, variant: _v, sx: more, ...props }: P) {
   const [sx, rest] = split(props);
   return (
     <MuiAlert severity={(SEVERITY[c] ?? 'info') as 'info'} icon={icon} onClose={onClose ?? (withCloseButton ? () => undefined : undefined)}
-      slotProps={{ closeButton: { 'aria-label': closeButtonLabel ?? 'Close' } as P }} sx={merge(sx, more)} {...rest}>
+      action={action} slotProps={{ closeButton: { 'aria-label': closeButtonLabel ?? 'Close' } as P }}
+      sx={merge(action && !title ? { alignItems: 'center' } : {}, merge(sx, more))} {...rest}>
       {title && <AlertTitle>{title}</AlertTitle>}
       {children}
     </MuiAlert>

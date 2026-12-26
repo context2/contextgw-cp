@@ -400,7 +400,7 @@ const ThemeConfig = {
       defaultProps: { iconMapping: { success: createElement(NoticeSuccess), info: createElement(NoticeInfo), warning: createElement(NoticeWarning), error: createElement(NoticeError) } },
       styleOverrides: {
         root: { borderRadius: 8, boxShadow: 'none', alignItems: 'flex-start', padding: '8px 12px', fontSize: '0.875rem', lineHeight: '20px', border: '1px solid',
-          '& .MuiAlert-icon': { padding: '4px 0', marginRight: 10, opacity: 1 }, '& .MuiAlert-icon svg': { width: 18, height: 18 },
+          '& .MuiAlert-icon': { padding: '4px 0', marginRight: 10, opacity: 1 }, '& .MuiAlert-icon > svg': { width: 18, height: 18 }, '& .MuiAlert-icon .MuiCircularProgress-root': { display: 'block' },
           '& .MuiAlert-message': { padding: '4px 0', minWidth: 0, flex: 1, overflowWrap: 'anywhere' },
           '& .MuiAlert-action': { padding: 0, marginRight: -4, marginLeft: 8, alignItems: 'center', gap: 4 },
           '& .MuiAlert-action .MuiIconButton-root': { width: 28, height: 28, color: 'var(--c-muted)' },

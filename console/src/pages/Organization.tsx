@@ -47,8 +47,8 @@ function Add({ tenant, orgs }: { tenant: string; orgs: OrgDetail[] }) {
 }
 
 const ORG_TABS = [
-  { id: 'usage', label: 'Usage' }, { id: 'plan', label: 'Plan and limits' }, { id: 'billing', label: 'Billing' },
-  { id: 'access', label: 'Access' }, { id: 'features', label: 'Feature overrides' },
+  { id: 'usage', label: 'Usage' }, { id: 'plan', label: 'Plan and Limits' }, { id: 'billing', label: 'Billing' },
+  { id: 'access', label: 'Access' }, { id: 'features', label: 'Feature Overrides' },
 ];
 const CHOICES = [{ value: 'plan', label: 'Plan' }, { value: 'true', label: 'On' }, { value: 'false', label: 'Off' }];
 

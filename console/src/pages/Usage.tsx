@@ -11,7 +11,7 @@ interface Row { gateway: string; org: string; day: string; counts: Record<string
 interface Total { key: string; gateway: string; org: string; days: number; counts: Record<string, number> }
 
 const TABS = [
-  { id: 'days', label: 'By day' }, { id: 'orgs', label: 'By organization' }, { id: 'gateways', label: 'By gateway' },
+  { id: 'days', label: 'By Day' }, { id: 'orgs', label: 'By Organization' }, { id: 'gateways', label: 'By Gateway' },
 ];
 const KINDS: [string, string][] = [
   ['requests', 'Requests'], ['searches', 'Searches'], ['reads', 'Reads'], ['writes', 'Writes'], ['errors', 'Errors'],

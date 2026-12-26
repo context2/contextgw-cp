@@ -92,7 +92,7 @@ export default function AuditLog() {
   ];
 
   return (
-    <Page title="Audit log" description="Every change made here, and who made it."
+    <Page title="Audit Log" description="Every change made here, and who made it."
       actions={(
         <Group gap={8}>
           <SegmentedControl value={zone} onChange={(v) => setZone(v as 'utc' | 'local')} aria-label="Time zone"
