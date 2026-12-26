@@ -3,8 +3,9 @@
 // the component library, so every page takes the console's look and the theme's breakpoints without a rewrite of its logic.
 // oxlint-disable typescript/no-explicit-any -- each block takes the open set of props its callers pass
 import {
-  Alert as MuiAlert, AlertTitle, Autocomplete as MuiAutocomplete, Box, Button as MuiButton, Card as MuiCard, Checkbox as MuiCheckbox, Chip as MuiChip, Dialog, DialogContent, DialogTitle, FormControlLabel, FormHelperText, IconButton, InputAdornment, Link, ListSubheader, MenuItem, Popover as MuiPopover, Switch as MuiSwitch, TextField, ToggleButton, ToggleButtonGroup, Tooltip as MuiTooltip, Typography, useMediaQuery as useMuiMediaQuery,
+  Alert as MuiAlert, AlertTitle, Autocomplete as MuiAutocomplete, Box, Card as MuiCard, Checkbox as MuiCheckbox, Chip as MuiChip, Dialog, DialogContent, DialogTitle, FormControlLabel, FormHelperText, IconButton, InputAdornment, Link, ListSubheader, MenuItem, Popover as MuiPopover, Switch as MuiSwitch, TextField, ToggleButton, ToggleButtonGroup, Tooltip as MuiTooltip, Typography, useMediaQuery as useMuiMediaQuery,
 } from '@wso2/oxygen-ui';
+import { Badge as KumoBadge, Button as KumoButton, LinkButton as KumoLinkButton } from '@cloudflare/kumo';
 import {
   Check, Eye, EyeOff, X,
 } from '../icons';
@@ -132,23 +133,26 @@ export function List({ children, type, size: s, sx: more, ...props }: P) {
 List.Item = function ListItem({ children }: P) { return <li>{children}</li>; };
 
 // Actions
-const variantOf = (v?: string) => (!v || v === 'filled' || v === 'gradient' ? 'contained' : v === 'subtle' || v === 'transparent' ? 'text' : 'outlined');
-const colorOf = (c?: string, className?: string) => (className?.includes('btn-danger') || c === 'red' ? 'error' : 'primary');
+const kumoVariant = (v: string | undefined, danger: boolean) => {
+  if (danger) return !v || v === 'filled' || v === 'gradient' ? 'destructive' : 'secondary-destructive';
+  return !v || v === 'filled' || v === 'gradient' ? 'primary' : v === 'subtle' || v === 'transparent' ? 'ghost' : 'secondary';
+};
 /**
- * The one button. Hierarchy: `filled` (default) is the view's one primary action, `default`/`outline` the secondary,
+ * The one button, Kumo's. Hierarchy: `filled` (default) is the view's one primary action, `default`/`outline` the secondary,
  * `subtle` the tertiary text button. `disabledReason` says why a disabled action is off, in a tooltip.
  */
-export function Button({ variant, color: c, size: s, leftSection, rightSection, loading, fullWidth, children, className, sx: more, component, disabledReason, ...props }: P) {
-  const [sx, rest] = split(props);
+export function Button({ variant, color: c, size: s, leftSection, rightSection, loading, fullWidth, children, className, sx: _sx, component, disabledReason, href, ...props }: P) {
+  const [, rest] = split(props);
   const small = typeof s === 'string' && (s.startsWith('compact') || s === 'xs');
-  const button = (
-    <MuiButton variant={variantOf(variant)} color={variant === 'default' && !className?.includes('btn-danger') && c !== 'red' ? 'inherit' : colorOf(c, className)}
-      size={small ? 'small' : s === 'lg' || s === 'xl' ? 'large' : 'medium'} startIcon={leftSection} endIcon={rightSection}
-      loading={loading || undefined} fullWidth={fullWidth} className={className} component={component === 'a' ? 'a' : component}
-      sx={merge(variant === 'default' ? { borderColor: 'divider', '&:hover': { borderColor: 'primary.main', bgcolor: 'action.hover' }, ...sx } : sx, more)} {...rest}>
-      {children}
-    </MuiButton>
-  );
+  const danger = !!className?.includes('btn-danger') || c === 'red';
+  const shared = {
+    variant: kumoVariant(variant, danger), size: small ? 'sm' : s === 'lg' || s === 'xl' ? 'lg' : 'base',
+    className: `${fullWidth ? 'w-full ' : ''}${className ?? ''}`.trim() || undefined,
+  } as const;
+  const body = <>{children}{rightSection && <span className="kumo-end">{rightSection}</span>}</>;
+  const button = (component === 'a' || href)
+    ? <KumoLinkButton {...shared} href={href} icon={leftSection} external={rest.target === '_blank'} {...rest}>{body}</KumoLinkButton>
+    : <KumoButton {...shared} icon={leftSection} loading={loading || undefined} {...rest}>{body}</KumoButton>;
   if (!rest.disabled || !disabledReason) return button;
   return <MuiTooltip title={disabledReason}><Box component="span" sx={{ display: fullWidth ? 'flex' : 'inline-flex' }}>{button}</Box></MuiTooltip>;
 }
@@ -173,15 +177,11 @@ export function Anchor({ children, size: s, component, sx: more, underline = 'ho
   );
 }
 
-// Badges as neutral chips: a toned one is outlined, a grey one filled; no badge takes a colour of its own
-export function Badge({ children, color: c = 'gray', variant, leftSection, size: s, component, sx: more, ...props }: P) {
-  const [sx, rest] = split(props);
-  return (
-    // Text only, as every status in the console reads: the leading icon a caller passes is not drawn
-    <MuiChip size="small" variant={c === 'gray' && variant !== 'outline' ? 'filled' : 'outlined'} data-icon={leftSection ? 'dropped' : undefined}
-      label={children} component={component} clickable={!!rest.onClick || component === 'button'}
-      sx={merge({ height: s === 'lg' || s === 'xl' ? 28 : 24, fontWeight: 500, maxWidth: '100%', ...sx }, more)} {...rest} />
-  );
+// Badges, Kumo's: a grey one is secondary, a toned one takes the matching semantic variant
+const BADGE: Record<string, 'error' | 'warning' | 'success' | 'info' | 'secondary'> = { red: 'error', yellow: 'warning', orange: 'warning', green: 'success', teal: 'success', blue: 'info', indigo: 'info', gray: 'secondary' };
+export function Badge({ children, color: c = 'gray', variant, leftSection: _l, size: _s, component: _c, sx: _x, ...props }: P) {
+  const [, rest] = split(props);
+  return <KumoBadge variant={variant === 'outline' ? 'outline' : BADGE[c] ?? 'secondary'} {...rest}>{children}</KumoBadge>;
 }
 
 export function Tooltip({ label, children, disabled, position = 'top', multiline: _m, maw, withArrow: _w, openDelay = 300, events: _e, offset: _o, ...rest }: P) {

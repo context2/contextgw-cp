@@ -1,19 +1,19 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// The sidebar's and the menus' icons: Lucide outlines, one per page.
-import type { IconType } from 'react-icons';
+// The sidebar's and the menus' icons: Phosphor regular, one per page, as Kumo draws its icons.
+import type { Icon } from '@phosphor-icons/react';
 import {
-  LuBot, LuBrain, LuBuilding2, LuChartColumn, LuClipboardList, LuCircleUser, LuCpu, LuCreditCard, LuLayoutGrid, LuMail, LuNetwork, LuPlug,
-  LuServer, LuTag, LuUsers,
-} from 'react-icons/lu';
+  BrainIcon, BuildingsIcon, ChartBarIcon, ClipboardTextIcon, CpuIcon, CreditCardIcon, EnvelopeSimpleIcon, HardDrivesIcon, PlugsConnectedIcon,
+  RobotIcon, SquaresFourIcon, TagIcon, TreeStructureIcon, UserCircleIcon, UsersIcon,
+} from '@phosphor-icons/react';
 
 // A page id to the icon that stands for it
-const ART: Record<string, IconType> = {
-  overview: LuLayoutGrid, gateways: LuServer, tenants: LuBuilding2, organizations: LuNetwork, orgs: LuNetwork,
-  users: LuUsers, agents: LuBot, plans: LuTag, models: LuCpu, modules: LuPlug, intelligence: LuBrain,
-  billing: LuCreditCard, usage: LuChartColumn, mail: LuMail, audit: LuClipboardList, profile: LuCircleUser,
+const ART: Record<string, Icon> = {
+  overview: SquaresFourIcon, gateways: HardDrivesIcon, tenants: BuildingsIcon, organizations: TreeStructureIcon, orgs: TreeStructureIcon,
+  users: UsersIcon, agents: RobotIcon, plans: TagIcon, models: CpuIcon, modules: PlugsConnectedIcon, intelligence: BrainIcon,
+  billing: CreditCardIcon, usage: ChartBarIcon, mail: EnvelopeSimpleIcon, audit: ClipboardTextIcon, profile: UserCircleIcon,
 };
 
-export function RailIcon({ name, size = 18 }: { name: string; size?: number }) {
-  const Glyph = ART[name] ?? LuLayoutGrid;
-  return <Glyph className="rail-icon" size={size} strokeWidth={1.75} aria-hidden="true" focusable="false" />;
+export function RailIcon({ name, size = 20 }: { name: string; size?: number }) {
+  const Glyph = ART[name] ?? SquaresFourIcon;
+  return <Glyph className="rail-icon" size={size} weight="regular" aria-hidden="true" focusable="false" />;
 }

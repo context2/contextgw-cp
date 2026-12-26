@@ -73,7 +73,7 @@ function Rollout({ kind, title, catalog, orgs, onDone }: { kind: Kind; title: st
   };
   return (
     <Section title={title} description="A rollout reaches every organization it names."
-      actions={<ActionButton disabled={!to || (scope !== 'all' && !target)} onClick={run}>Roll out</ActionButton>}>
+      actions={<ActionButton disabled={!to || (scope !== 'all' && !target)} onClick={run}>Roll Out</ActionButton>}>
       <Rows>
         <Row label="Model" description="The model to roll out.">
           <Select aria-label={`${title} model`} data={catalog.models[kind]} value={to} onChange={setTo} />

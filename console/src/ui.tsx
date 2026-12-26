@@ -2,13 +2,14 @@
 // The pages' shared pieces: the page frame, sections, the data grid card, empty and error states, dialogs and toasts.
 import type { DataGrid } from '@wso2/oxygen-ui';
 import {
-  Alert as MuiAlert, AlertTitle as MuiAlertTitle, Box, Breadcrumbs as MuiBreadcrumbs, Button as MuiButton, Card as MuiCard,
+  Alert as MuiAlert, AlertTitle as MuiAlertTitle, Box, Breadcrumbs as MuiBreadcrumbs, Button as MuiButton,
   InputAdornment, Link, ListingTable, PageTitle, Paper,
-  Stack as MuiStack, TablePagination, TableSortLabel, TextField, Typography,
+  TablePagination, TableSortLabel, TextField, Typography,
 } from '@wso2/oxygen-ui';
 import { type CSSProperties, Fragment, type ReactNode, isValidElement, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Search } from './icons';
-import { EmptyArt } from './ui/EmptyArt';
+import { Empty as KumoEmpty } from '@cloudflare/kumo';
+import { emptyIcon } from './ui/EmptyArt';
 import { DetailsList } from './ui/FormRows';
 import { ActionIcon, Button, DirtyActions, Modal, Stack, Text, Tooltip, useMediaQuery } from './ui/kit';
 import { Navigation, routeHref } from './ui/context';
@@ -142,17 +143,13 @@ export function CodeBlock({ code, style }: { code: string; style?: CSSProperties
 
 interface EmptyState { art?: string; title: string; description?: ReactNode; action?: ReactNode }
 
-/** An empty list: its picture in an outlined card, a 2 to 3 word title, one short line, one action. */
+/** An empty list, Kumo's Empty: its icon, a 2 to 3 word title, one short line, one action. */
 export function EmptyBlock({ art, title, description, action }: EmptyState) {
+  const Glyph = emptyIcon(art);
   return (
-    <MuiCard variant="outlined" className="empty-card">
-      <MuiStack spacing={2} sx={{ alignItems: 'center', textAlign: 'center', py: 5, px: 3 }}>
-        <EmptyArt art={art} />
-        <Typography variant="h5" component="h3">{title}</Typography>
-        {description && <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 420 }}>{description}</Typography>}
-        {action}
-      </MuiStack>
-    </MuiCard>
+    <KumoEmpty className="empty-card" icon={<Glyph size={32} weight="regular" />} title={title}
+      description={typeof description === 'string' ? description : undefined}
+      contents={<>{description && typeof description !== 'string' && <Typography variant="body2" color="text.secondary">{description}</Typography>}{action}</>} />
   );
 }
 

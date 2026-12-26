@@ -1,42 +1,42 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// Lucide icons (1.75px strokes, like SF Symbols and Geist icons) under the names the pages use; size is set once here.
-import type { IconBaseProps, IconType } from 'react-icons';
+// Phosphor icons, the set Kumo uses: bold for small controls, regular for objects. Names are the ones the pages use; size is set once here.
+import type { Icon, IconProps, IconWeight } from '@phosphor-icons/react';
 import {
-  LuBraces, LuChevronDown, LuChevronRight, LuCheck, LuCircleAlert, LuCircleCheck, LuCopy, LuDownload, LuExternalLink, LuEye, LuEyeOff,
-  LuListFilter, LuIdCard, LuInfo, LuKeyRound, LuLock, LuLogOut, LuMenu, LuPlay, LuPlus, LuRefreshCw, LuSearch, LuServer, LuTrash2,
-  LuTriangleAlert, LuX,
-} from 'react-icons/lu';
+  ArrowClockwiseIcon, ArrowSquareOutIcon, BracketsCurlyIcon, CaretDownIcon, CaretRightIcon, CheckCircleIcon, CheckIcon, CopyIcon,
+  DownloadSimpleIcon, EyeIcon, EyeSlashIcon, FunnelIcon, HardDrivesIcon, IdentificationBadgeIcon, InfoIcon, KeyIcon, ListIcon, LockIcon,
+  MagnifyingGlassIcon, PlayIcon, PlusIcon, SignOutIcon, TrashIcon, WarningCircleIcon, WarningIcon, XIcon,
+} from '@phosphor-icons/react';
 
-const icon = (Glyph: IconType) => {
-  const Icon = ({ size = 18, ...rest }: IconBaseProps) => <Glyph aria-hidden="true" focusable="false" size={size} strokeWidth={1.75} {...rest} />;
-  return Icon;
+const icon = (Glyph: Icon, weight: IconWeight = 'regular') => {
+  const Mark = ({ size = 18, ...rest }: IconProps) => <Glyph aria-hidden="true" focusable="false" size={size} weight={weight} {...rest} />;
+  return Mark;
 };
 
-export const Braces = icon(LuBraces);
-export const Check = icon(LuCheck);
-export const ChevronDown = icon(LuChevronDown);
-export const ChevronRight = icon(LuChevronRight);
-export const Copy = icon(LuCopy);
-export const Download = icon(LuDownload);
-export const ExternalLink = icon(LuExternalLink);
-export const Eye = icon(LuEye);
-export const EyeOff = icon(LuEyeOff);
-export const Filter = icon(LuListFilter);
-export const Info = icon(LuInfo);
-export const KeyRound = icon(LuKeyRound);
-export const Lock = icon(LuLock);
-export const LogOut = icon(LuLogOut);
-export const Menu2 = icon(LuMenu);
-export const IdentityMark = icon(LuIdCard);
-export const GatewayMark = icon(LuServer);
-export const Play = icon(LuPlay);
-export const NoticeError = icon(LuCircleAlert);
-export const NoticeInfo = icon(LuInfo);
-export const NoticeSuccess = icon(LuCircleCheck);
-export const NoticeWarning = icon(LuTriangleAlert);
-export const Plus = icon(LuPlus);
-export const RefreshCw = icon(LuRefreshCw);
-export const Search = icon(LuSearch);
-export const Trash = icon(LuTrash2);
-export const TriangleAlert = icon(LuTriangleAlert);
-export const X = icon(LuX);
+export const Braces = icon(BracketsCurlyIcon);
+export const Check = icon(CheckIcon, 'bold');
+export const ChevronDown = icon(CaretDownIcon, 'bold');
+export const ChevronRight = icon(CaretRightIcon, 'bold');
+export const Copy = icon(CopyIcon);
+export const Download = icon(DownloadSimpleIcon);
+export const ExternalLink = icon(ArrowSquareOutIcon);
+export const Eye = icon(EyeIcon);
+export const EyeOff = icon(EyeSlashIcon);
+export const Filter = icon(FunnelIcon);
+export const Info = icon(InfoIcon);
+export const KeyRound = icon(KeyIcon);
+export const Lock = icon(LockIcon);
+export const LogOut = icon(SignOutIcon);
+export const Menu2 = icon(ListIcon);
+export const IdentityMark = icon(IdentificationBadgeIcon);
+export const GatewayMark = icon(HardDrivesIcon);
+export const Play = icon(PlayIcon);
+export const NoticeError = icon(WarningCircleIcon);
+export const NoticeInfo = icon(InfoIcon);
+export const NoticeSuccess = icon(CheckCircleIcon);
+export const NoticeWarning = icon(WarningIcon);
+export const Plus = icon(PlusIcon, 'bold');
+export const RefreshCw = icon(ArrowClockwiseIcon);
+export const Search = icon(MagnifyingGlassIcon);
+export const Trash = icon(TrashIcon);
+export const TriangleAlert = icon(WarningIcon);
+export const X = icon(XIcon, 'bold');

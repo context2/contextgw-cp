@@ -2,7 +2,6 @@
 /* Shared pieces: sections, the data grid card, the one table header, statuses, code, dialogs and figures */
 
 /* Every status label reads in capitals, as a text-only badge */
-.status, .badge-status { text-transform: none; letter-spacing: 0; }
 .warn { display: inline-flex; color: var(--c-muted); cursor: help; border-radius: 4px; }
 .warn:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 
@@ -147,7 +146,6 @@
 button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inherit; }
 
 /* The empty-state mark (ui/EmptyArt.tsx): one quiet tile */
-.empty-art { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--surface-card-border); background: var(--surface-header); color: var(--c-muted); }
 
 /* One hairline between rows and above the footer: a cell draws only its bottom line, and the last row none */
 .data-grid .MuiDataGrid-cell { border-top: 0 !important; }
@@ -166,3 +164,5 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 .compare tbody th { width: 28%; font-weight: 400; color: var(--c-text); }
 .compare tbody tr:last-child :is(th, td) { border-bottom: 0; }
 .compare td.muted { color: var(--c-muted); }
+
+.kumo-end { display: inline-flex; margin-left: 2px; }

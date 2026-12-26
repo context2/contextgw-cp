@@ -7,8 +7,8 @@ import { ChevronDown as CaretDown, NoticeError, NoticeInfo, NoticeSuccess, Notic
 const INTER = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter Variable', Inter, 'Segoe UI', sans-serif";
 const VARIANTS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'subtitle1', 'subtitle2', 'body1', 'body2', 'button', 'caption', 'overline'] as const;
 
-// The product blue, in Apple's system blue: #0071e3 on light; on dark #0a84ff for filled controls and the lighter #4da3ff for text, so blue text keeps 4.5:1
-const ACCENT = { light: '#0071e3', dark: '#0a84ff', soft: '#4da3ff', deep: '#0058b9' };
+// Kumo's brand blue: #2563eb on light; on dark #3b82f6 for filled controls and the lighter #60a5fa for text, so blue text keeps 4.5:1
+const ACCENT = { light: '#2563eb', dark: '#3b82f6', soft: '#60a5fa', deep: '#1d4ed8' };
 const shade = (main: string, ch: string, dark: string, dch: string, light: string, lch: string) => ({
   main, mainChannel: ch, dark, darkChannel: dch, light, lightChannel: lch, contrastText: '#ffffff',
 });
@@ -20,11 +20,13 @@ type Vars = ThemeType['vars'];
 // Short names for the palette's CSS variables, so the style sheets and the overrides below read one set:
 // --c-accent, --c-text, --c-muted, --c-divider, --c-bg, --c-hover, --c-selected, and --c-<tone> with its -ch channel
 const aliases = (v: Vars) => ({
-  '--c-accent': v.palette.primary.main, '--c-accent-ch': v.palette.primary.mainChannel,
-  '--c-text': v.palette.text.primary, '--c-text-ch': v.palette.text.primaryChannel, '--c-muted': v.palette.text.secondary,
-  '--c-divider': v.palette.divider, '--c-bg': v.palette.background.default, '--c-hover': v.palette.action.hover,
-  '--c-selected': v.palette.action.selected, '--c-error-contrast': v.palette.error.contrastText,
+  '--c-accent': 'var(--color-kumo-brand)', '--c-accent-ch': v.palette.primary.mainChannel,
+  '--c-text': 'var(--text-color-kumo-default)', '--c-text-ch': v.palette.text.primaryChannel, '--c-muted': 'var(--text-color-kumo-subtle)',
+  '--c-divider': 'var(--color-kumo-hairline)', '--c-bg': 'var(--color-kumo-canvas)', '--c-hover': 'var(--color-kumo-tint)',
+  '--c-selected': 'var(--color-kumo-fill)', '--c-error-contrast': v.palette.error.contrastText,
   ...Object.fromEntries(TONES.flatMap((t) => [[`--c-${t}`, v.palette[t].main], [`--c-${t}-ch`, v.palette[t].mainChannel]])),
+  '--c-success': 'var(--color-kumo-success)', '--c-warning': 'var(--color-kumo-warning)', '--c-error': 'var(--color-kumo-danger)',
+  '--c-info': 'var(--color-kumo-info)',
 });
 
 // The surfaces: page is the gradient; card for cards, sections, grid cards and tiles; card-raised is solid, for overlays;
@@ -32,15 +34,15 @@ const aliases = (v: Vars) => ({
 const SURFACES = {
   light: {
     '--surface-page': 'none',
-    '--c-accent-solid': '#0071e3',
-    '--surface-card': '#ffffff',
-    '--surface-card-border': 'rgb(0 0 0 / 0.08)',
+    '--c-accent-solid': 'var(--color-kumo-brand)',
+    '--surface-card': 'var(--color-kumo-base)',
+    '--surface-card-border': 'var(--color-kumo-hairline)',
     '--surface-card-shadow': '0 1px 2px rgb(0 0 0 / 4%)',
-    '--surface-card-raised': '#ffffff',
+    '--surface-card-raised': 'var(--color-kumo-base)',
     '--surface-header': 'rgb(0 0 0 / 0.025)',
     '--surface-row-hover': 'rgb(0 0 0 / 0.03)',
     '--surface-selected': 'rgb(var(--c-accent-ch) / 0.08)',
-    '--surface-input': '#ffffff',
+    '--surface-input': 'var(--color-kumo-base)',
     '--surface-accent': 'rgb(var(--c-accent-ch) / 0.06)',
     '--radius-card': '14px',
     '--radius-nested': '10px',
@@ -48,15 +50,15 @@ const SURFACES = {
   },
   dark: {
     '--surface-page': 'none',
-    '--c-accent-solid': '#0a84ff',
-    '--surface-card': '#0a0a0a',
-    '--surface-card-border': 'rgb(255 255 255 / 0.10)',
+    '--c-accent-solid': 'var(--color-kumo-brand)',
+    '--surface-card': 'var(--color-kumo-base)',
+    '--surface-card-border': 'var(--color-kumo-hairline)',
     '--surface-card-shadow': 'none',
-    '--surface-card-raised': '#111111',
+    '--surface-card-raised': 'var(--color-kumo-elevated)',
     '--surface-header': 'rgb(255 255 255 / 0.025)',
     '--surface-row-hover': 'rgb(255 255 255 / 0.045)',
     '--surface-selected': 'rgb(var(--c-accent-ch) / 0.14)',
-    '--surface-input': '#0a0a0a',
+    '--surface-input': 'var(--color-kumo-control)',
     '--surface-accent': 'rgb(var(--c-accent-ch) / 0.14)',
   },
 };
@@ -104,13 +106,13 @@ const ThemeConfig = {
   colorSchemes: {
     light: {
       palette: {
-        primary: shade(ACCENT.light, '0 113 227', ACCENT.deep, '0 88 185', '#3395f0', '51 149 240'),
+        primary: shade(ACCENT.light, '37 99 235', ACCENT.deep, '29 78 216', '#3b82f6', '59 130 246'),
         secondary: shade('#52525b', '82 82 91', '#3a3a40', '58 58 64', '#71717a', '113 113 122'),
-        info: shade(ACCENT.light, '0 113 227', ACCENT.deep, '0 88 185', '#3395f0', '51 149 240'),
+        info: shade(ACCENT.light, '37 99 235', ACCENT.deep, '29 78 216', '#3b82f6', '59 130 246'),
         ...status,
-        background: { default: '#fbfbfd', paper: '#ffffff', acrylic: '#ffffffd9' },
-        text: { primary: '#1d1d1f', secondary: 'rgba(29, 29, 31, 0.66)' },
-        accent: shade(ACCENT.light, '0 113 227', ACCENT.deep, '0 88 185', '#3395f0', '51 149 240'),
+        background: { default: '#fafafa', paper: '#ffffff', acrylic: '#ffffffd9' },
+        text: { primary: '#171717', secondary: 'rgba(23, 23, 23, 0.62)' },
+        accent: shade(ACCENT.light, '37 99 235', ACCENT.deep, '29 78 216', '#3b82f6', '59 130 246'),
         Button: { outlinedColor: ACCENT.light, textHoverColor: ACCENT.light, focusRing: ACCENT.light },
         Breadcrumbs: { linkHoverColor: ACCENT.light },
         Link: { hoverColor: ACCENT.deep, primaryColor: ACCENT.light },
@@ -118,18 +120,18 @@ const ThemeConfig = {
     },
     dark: {
       palette: {
-        primary: { ...shade(ACCENT.soft, '77 163 255', '#3395f0', '51 149 240', '#8cc4ff', '140 196 255'), contrastText: '#050507' },
+        primary: { ...shade(ACCENT.soft, '96 165 250', '#3b82f6', '59 130 246', '#93c5fd', '147 197 253'), contrastText: '#050507' },
         secondary: shade('#a1a1aa', '161 161 170', '#71717a', '113 113 122', '#d4d4d8', '212 212 216'),
-        info: shade(ACCENT.dark, '10 132 255', ACCENT.light, '0 113 227', ACCENT.soft, '77 163 255'),
+        info: shade(ACCENT.dark, '59 130 246', ACCENT.light, '37 99 235', ACCENT.soft, '96 165 250'),
         warning: { main: '#facc15', mainChannel: '250 204 21', contrastText: '#0a0a0b' },
         error: { main: '#f87171', mainChannel: '248 113 113', contrastText: '#0a0a0b' },
         success: { main: '#4ade80', mainChannel: '74 222 128', contrastText: '#0a0a0b' },
-        background: { default: '#000000', paper: '#0a0a0a', acrylic: '#0a0a0acc' },
-        text: { primary: '#f5f5f7', secondary: 'rgba(245, 245, 247, 0.62)' },
-        accent: shade(ACCENT.dark, '10 132 255', ACCENT.light, '0 113 227', ACCENT.soft, '77 163 255'),
+        background: { default: '#0a0a0a', paper: '#1c1c1c', acrylic: '#1c1c1ccc' },
+        text: { primary: '#fafafa', secondary: 'rgba(250, 250, 250, 0.6)' },
+        accent: shade(ACCENT.dark, '59 130 246', ACCENT.light, '37 99 235', ACCENT.soft, '96 165 250'),
         Button: { outlinedColor: ACCENT.soft, textHoverColor: ACCENT.soft, focusRing: ACCENT.soft },
         Breadcrumbs: { linkHoverColor: ACCENT.soft },
-        Link: { hoverColor: '#8cc4ff', primaryColor: '#8cc4ff' },
+        Link: { hoverColor: '#93c5fd', primaryColor: '#93c5fd' },
       },
     },
   },

@@ -1,14 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// Loading: the centred 12-spoke activity indicator for a page, and skeletons that hold the shape of a table, settings, cards or tiles.
+// Loading: Kumo's Loader, centred, for a page, and skeletons that hold the shape of a table, settings, cards or tiles.
+import { Loader } from '@cloudflare/kumo';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
-
-const SPOKES = Array.from({ length: 12 }, (_, i) => i);
 
 // label: a few words beside the spinner
 export function Loading({ label }: { label?: string }) {
   return (
     <div className="loading" role="status" aria-label={label ?? 'Loading'}>
-      <span className="spinner" aria-hidden="true">{SPOKES.map((i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-9px)`, animationDelay: `${(i - 12) * 0.1}s` }} />)}</span>
+      <Loader size="lg" />
       {label && <span className="loading-label">{label}</span>}
     </div>
   );
