@@ -33,7 +33,6 @@ const LABEL: Record<State, string> = { blocked: 'Needs update', update: 'Update 
 const outdated = (m: Extra) => m.installed && !!m.latest && !!m.version && m.latest !== m.version;
 const titleOf = (m: Extra) => m.title ?? m.name;
 const DOING: Record<Action, string> = { install: 'Installing', update: 'Updating', uninstall: 'Uninstalling' };
-const DONE: Record<Action, string> = { install: 'Installed', update: 'Updated', uninstall: 'Uninstalled' };
 const EVERY = 3000;
 const PATIENCE = 15 * 60_000;
 
@@ -50,8 +49,7 @@ function follow(gateway: string, job: Job, title: string, onEnd: () => void) {
     try {
       const now = await api<Job & { reachable: boolean }>(`/gateways/${gateway}/plugins/jobs/${job.job_id}`);
       if (now.state === 'succeeded') {
-        const restart = now.result?.restart_required ? '; restart the gateway to load it' : '';
-        notice({ kind: 'success', text: `${DONE[job.action]} ${title}${now.version ? ` ${now.version}` : ''}${restart}` });
+        if (now.result?.restart_required) notice({ kind: 'warning', text: `Restart the gateway to load ${title}` });
       } else if (now.state === 'failed') {
         notice({ kind: 'error', title: `${DOING[job.action]} ${title} failed`,
           text: now.message ?? `Check the gateway's logs for the reason, then try again.` });
@@ -133,7 +131,6 @@ function ModulesTable({ gateway, picker, tab }: { gateway: string; picker: React
         track({ job_id: out.job_id, name: m.name, action, version: null, state: 'running' });
         return;
       }
-      notice({ kind: 'success', text: out.state === 'pending' ? `${titleOf(m)} waits for the gateway` : `${DONE[action]} ${titleOf(m)}` });
       view.reload();
     } catch (e) {
       notice(errorToast(e));
