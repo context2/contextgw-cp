@@ -47,7 +47,7 @@ function UserMenu({ person, onProfile, onSignOut }: { person: Person; onProfile:
           {person.email && <div className="text-xs text-kumo-subtle">{person.email}</div>}
         </div>
         <DropdownMenu.Item icon={<RailIcon name="profile" size={16} />} onClick={onProfile}>Profile</DropdownMenu.Item>
-        <DropdownMenu.Item icon={<LogOut size={16} />} onClick={onSignOut}>Sign out</DropdownMenu.Item>
+        <DropdownMenu.Item icon={<LogOut size={16} />} onClick={onSignOut}>Logout</DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu>
   );
