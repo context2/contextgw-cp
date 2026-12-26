@@ -6,7 +6,7 @@ import { RefreshCw } from '../icons';
 import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, errorToast, useGo, useListing } from '../ui';
 import { Alert, Badge, Button, Group, Select, Stack, Text, Tooltip } from '../ui/kit';
 import { TableSkeleton, useSettled } from '../ui/Loading';
-import { notice, updateToast } from '../ui/notices';
+import { notice } from '../ui/notices';
 import { PluginIcon } from '../ui/PluginIcon';
 
 interface Extra {
@@ -45,19 +45,18 @@ function follow(gateway: string, job: Job, title: string, onEnd: () => void) {
   const known = watched.has(key);
   watched.set(key, onEnd);  // a page opened again takes over the end of a job already followed
   if (known) return;
-  const toast = notice({ kind: 'loading', text: `${DOING[job.action]} ${title} on ${gateway} (this can take a few minutes)` });
   const started = Date.now();
   const tick = async () => {
     try {
       const now = await api<Job & { reachable: boolean }>(`/gateways/${gateway}/plugins/jobs/${job.job_id}`);
       if (now.state === 'succeeded') {
         const restart = now.result?.restart_required ? '; restart the gateway to load it' : '';
-        updateToast(toast, { kind: 'success', text: `${DONE[job.action]} ${title}${now.version ? ` ${now.version}` : ''}${restart}` });
+        notice({ kind: 'success', text: `${DONE[job.action]} ${title}${now.version ? ` ${now.version}` : ''}${restart}` });
       } else if (now.state === 'failed') {
-        updateToast(toast, { kind: 'error', title: `${DOING[job.action]} ${title} failed`,
+        notice({ kind: 'error', title: `${DOING[job.action]} ${title} failed`,
           text: now.message ?? `Check the gateway's logs for the reason, then try again.` });
       } else if (Date.now() - started > PATIENCE) {
-        updateToast(toast, { kind: 'info', text: 'Still running on the gateway; check back later' });
+        notice({ kind: 'info', text: 'Still running on the gateway; check back later' });
         watched.delete(key);
         return;
       } else {
@@ -65,7 +64,7 @@ function follow(gateway: string, job: Job, title: string, onEnd: () => void) {
         return;
       }
     } catch (e) {
-      updateToast(toast, errorToast(e));
+      notice(errorToast(e));
     }
     const end = watched.get(key);
     watched.delete(key);
