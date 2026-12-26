@@ -81,7 +81,7 @@ export default function Profile() {
             </Section>
             <Section title="Session" description="End your session in this browser now."
               actions={(
-                <Button variant="default" leftSection={<LogOut size={16} />} onClick={session.signOut}>Sign Out</Button>
+                <Button variant="default" leftSection={<LogOut size={16} />} onClick={session.signOut}>Logout</Button>
               )}>
               <Text size="sm" c="dimmed">Sign in again any time.</Text>
             </Section>

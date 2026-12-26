@@ -76,7 +76,7 @@ export default function PortalApp() {
         <ErrorBlock error={error ?? { ...ERRORS.server, title: 'Account not loaded', text: 'Your account did not load. Try again in a minute.' }} />
         <Group mt="md" gap={8}>
           <Button onClick={reload}>Retry</Button>
-          <Button variant="default" leftSection={<LogOut size={16} />} onClick={session.signOut}>Sign Out</Button>
+          <Button variant="default" leftSection={<LogOut size={16} />} onClick={session.signOut}>Logout</Button>
         </Group>
       </div>
     );
