@@ -1,22 +1,18 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// Loading: Kumo's Loader, centred, for a page, and skeletons that hold the shape of a table, settings, cards or tiles.
-import { LayerCard, Loader, Surface } from '@cloudflare/kumo';
+// Loading: the boot screen and skeletons that hold the shape of a page, table, settings or cards.
+import { LayerCard, Surface } from '@cloudflare/kumo';
 import { Mark } from './Logo';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 
-// label: a few words beside the spinner
-export function Loading({ label }: { label?: string }) {
+// A page whose header is not known yet: the page's own skeleton, a title and two sections, under the shell's header
+export function PageLoading() {
   return (
-    <div className="loading" role="status" aria-label={label ?? 'Loading'}>
-      <Loader size="lg" />
-      {label && <span className="loading-label">{label}</span>}
+    <div className="flex flex-col gap-6 px-1 py-2" aria-busy="true">
+      <span className="flex flex-col gap-3"><Bone w={220} h={26} /><Bone w={360} h={12} /></span>
+      <SectionSkeleton rows={4} />
+      <SectionSkeleton rows={3} />
     </div>
   );
-}
-
-// A page whose header is not known yet: the spinner fills the content area under the header
-export function PageLoading() {
-  return <div className="page" aria-busy="true"><Loading /></div>;
 }
 
 // Before the app knows who is signed in: the mark breathing over the product name, the same as index.html draws

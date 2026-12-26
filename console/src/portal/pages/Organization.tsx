@@ -6,7 +6,7 @@ import { type Problem, describe } from '../../errors';
 import {
   ActionButton, type Column, DataTable, EmptyBlock, ErrorBlock, Facts, Page, Section, notify, toast, useGo,
 } from '../../ui';
-import { Loading, SectionSkeleton, useSettled } from '../../ui/Loading';
+import { PageLoading, SectionSkeleton, useSettled } from '../../ui/Loading';
 import { NameAvatar } from '../../ui/NameAvatar';
 import { Amount } from '../../ui/Stat';
 import { PageTabs, TabPanel, useTab } from '../../ui/Tabs';
@@ -30,7 +30,7 @@ function Returning({ id, session, onDone }: { id: string; session: string; onDon
     }, (e: unknown) => setError(describe(e)));
   }, [id, session, onDone]);
   if (error) return <ErrorBlock error={error} />;
-  return <Loading label="Updating Your plan…" />;
+  return <PageLoading />;
 }
 
 function Gauges({ org }: { org: OrgDetail }) {
