@@ -1,15 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError, ERRORS, type Problem, describe, failure } from './errors';
 import { topicsFor, useLive } from './live';
-
-// What a person reads when the server gives no message of its own; never a status code or a parser error
-const FALLBACK: Record<number, string> = {
-  400: 'That request was not valid.', 403: 'You do not have access to this.', 404: 'This was not found.',
-  409: 'This changed meanwhile. Reload and try again.', 413: 'That is too large.',
-  422: 'Some fields are not valid. Check them and try again.', 429: 'Too many requests. Wait a moment and try again.',
-};
-const failed = (status: number) => FALLBACK[status]
-  ?? (status >= 500 ? 'The service is busy. Try again shortly.' : 'That did not work. Try again.');
 
 export async function api<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
   // A demo build answers from fixtures; the branch and the fixtures are left out of every other build
@@ -20,26 +12,26 @@ export async function api<T = unknown>(path: string, method = 'GET', body?: unkn
       method, headers: { 'content-type': 'application/json', 'x-cp-console': '1' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  } catch {
-    throw new Error('No connection. Check your network and try again.');
+  } catch (e) {
+    throw new ApiError(e instanceof DOMException && e.name === 'AbortError' ? ERRORS.cancelled : ERRORS.offline);
   }
   if (reply.status === 401) {
     window.location.assign('/auth/login');
-    throw new Error('Sign in again');
+    throw failure(401);
   }
   const text = await reply.text();
-  let data: { detail?: unknown } = {};
+  let data: Record<string, unknown> = {};
   try {
     data = text ? JSON.parse(text) : {};
   } catch {
-    if (reply.ok) throw new Error('The reply could not be read. Reload the page.');
+    if (reply.ok) throw new ApiError(ERRORS.unreadable);
   }
-  if (!reply.ok) throw new Error(typeof data.detail === 'string' && data.detail ? data.detail : failed(reply.status));
+  if (!reply.ok) throw failure(reply.status, data);
   return data as T;
 }
 
 export function useApi<T>(path: string | null) {
-  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
+  const [state, setState] = useState<{ data?: T; error?: Problem; loading: boolean }>({ loading: true });
   const [version, setVersion] = useState(0);
   const quiet = useRef(false);
   useEffect(() => {
@@ -54,7 +46,7 @@ export function useApi<T>(path: string | null) {
     api<T>(path).then(
       // A quiet read that found nothing new keeps the same object, so drafts seeded from it stay
       (data) => current && setState((s) => (silent && !s.error && JSON.stringify(s.data) === JSON.stringify(data) ? s : { data, loading: false })),
-      (e: Error) => current && setState({ error: e.message, loading: false }),
+      (e: unknown) => current && setState({ error: describe(e), loading: false }),
     );
     return () => { current = false; };
   }, [path, version]);
@@ -89,7 +81,7 @@ export interface Gateway {
 export interface Secret { set: boolean; rotated_at: string | null; pending: boolean }
 export interface GatewayDetail {
   gateway_id: string; name: string; url: string; region: string; secret: Secret; orgs: number; tenants: number;
-  health: { up: boolean; connected: boolean; version?: string; adapter?: number; error?: string; at?: string };
+  health: { up: boolean; connected: boolean; version?: string; adapter?: number; error?: string; error_title?: string; at?: string };
 }
 export interface Audit { at: string; actor: string; action: string; subject: string; detail: string }
 export interface Overview {

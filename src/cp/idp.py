@@ -1,18 +1,22 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The identity provider: reads the accounts that belong to tenants and organizations."""
+import logging
 import threading
 import time
 
 import httpx
+
+from cp import messages
 
 PAGE = 100  # the most the identity provider returns in one page of users
 KEPT = 5000  # the most accounts the console lists
 
 
 class IdpError(Exception):
-    def __init__(self, status: int, detail: str, upstream: int | None = None):
-        super().__init__(detail)
-        self.status, self.detail, self.upstream = status, detail, upstream  # upstream: the provider's own status
+    def __init__(self, code: str, upstream: int | None = None):
+        self.code, self.upstream = code, upstream  # upstream: the provider's own status
+        self.status, self.detail = messages.ENTRIES[code].status, messages.text(code)
+        super().__init__(self.detail)
 
     @property
     def denied(self) -> bool:
@@ -52,9 +56,13 @@ class IdentityProvider:
         try:
             reply = self.client.request(method, f"{self.url}{path}", **options)
         except httpx.HTTPError as e:
-            raise IdpError(502, f"the identity provider is unreachable: {e}") from None
+            logging.getLogger("cp").warning("user directory not reachable: %s", e)
+            raise IdpError("directory_unreachable") from None
         if reply.status_code >= 400:
-            raise IdpError(502, f"the identity provider refused the call ({reply.status_code})", reply.status_code)
+            logging.getLogger("cp").warning("user directory %s %s answered %s", method, path, reply.status_code)
+            code = {401: "directory_denied", 403: "directory_denied", 404: "directory_not_found"}.get(
+                reply.status_code, "directory_error" if reply.status_code >= 500 else "directory_refused")
+            raise IdpError(code, reply.status_code)
         return reply
 
     def get(self, path: str, params: dict | None = None) -> dict:

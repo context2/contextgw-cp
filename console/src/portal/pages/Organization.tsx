@@ -2,6 +2,7 @@
 import { Button, Group, Text } from '../../ui/kit';
 import { useEffect, useState } from 'react';
 import { api, useApi } from '../../api';
+import { type Problem, describe } from '../../errors';
 import {
   ActionButton, type Column, DataTable, EmptyBlock, ErrorBlock, Facts, Page, Section, notify, toast, useGo,
 } from '../../ui';
@@ -20,13 +21,13 @@ const GAUGES: [string, string, string][] = [
 ];
 
 function Returning({ id, session, onDone }: { id: string; session: string; onDone: () => void }) {
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Problem | null>(null);
   useEffect(() => {
     api<OrgCard>(`/account/checkout/${encodeURIComponent(session)}?org=${encodeURIComponent(id)}`).then((card) => {
       window.history.replaceState(null, '', window.location.pathname);
       toast('success', `You're on ${card.plan.name}.`);
       onDone();
-    }, (e: Error) => setError(e.message));
+    }, (e: unknown) => setError(describe(e)));
   }, [id, session, onDone]);
   if (error) return <ErrorBlock error={error} />;
   return <Loading label="Updating your plan…" />;
@@ -42,7 +43,7 @@ export default function Organization({ id }: { id?: string }) {
   const go = useGo();
   const { account, reload } = useAccount();
   const [session, setSession] = useState(() => new URLSearchParams(window.location.search).get('checkout'));
-  const { data, error, refresh } = useApi<OrgDetail>(session ? null : `/account/orgs/${encodeURIComponent(id ?? '')}`);
+  const { data, error, refresh, reload: retry } = useApi<OrgDetail>(session ? null : `/account/orgs/${encodeURIComponent(id ?? '')}`);
   const owner = data?.relation === 'owner';
   const tabs = [
     { id: 'plan', label: 'Plan' }, { id: 'usage', label: 'Usage' }, { id: 'members', label: 'Members' },
@@ -55,7 +56,7 @@ export default function Organization({ id }: { id?: string }) {
   if (error) {
     return (
       <Page title="Organization">
-        <ErrorBlock error={error} />
+        <ErrorBlock error={error} onRetry={retry} />
         <Group><Button variant="default" onClick={() => go('organizations')}>Back to organizations</Button></Group>
       </Page>
     );

@@ -5,7 +5,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from cp import poller
+from cp import messages, poller
 from cp.app import build_app
 from cp.mailer import Mailer, MailSettings
 from cp.store import Store
@@ -156,7 +156,7 @@ def test_an_organization_past_the_plan_limit_is_refused(app):
     for n in (1, 2):
         assert app.post("/api/orgs", json={"org_id": f"acme-{n}", "name": "x", "tenant": "acme"}).status_code == 201
     third = app.post("/api/orgs", json={"org_id": "acme-3", "name": "x", "tenant": "acme"})
-    assert third.status_code == 409 and third.json()["detail"] == "A tenant can have up to 3 organizations."
+    assert third.status_code == 409 and third.json()["detail"] == messages.text("org_limit", cap=3)
     listed = app.get("/api/tenants").json()["tenants"][0]
     assert (listed["orgs"], listed["orgs_cap"]) == (3, 3)
 
@@ -329,7 +329,7 @@ def test_the_fourth_organization_of_a_tenant_is_refused(app, fake, store, settin
     assert made.status_code == 201 and made.json()["parent"] is None
     assert fake.orgs["ada-labs"]["parent"] == TOP  # it sits under the root on the gateway
     fourth = app.post("/api/orgs", json={"org_id": "ada-more", "name": "More", "tenant": TOP})
-    assert fourth.status_code == 409 and fourth.json()["detail"] == "A tenant can have up to 3 organizations."
+    assert fourth.status_code == 409 and fourth.json()["detail"] == messages.text("org_limit", cap=3)
     listed = app.get("/api/tenants").json()["tenants"][0]
     assert (listed["orgs"], listed["orgs_cap"]) == (3, 3)
 
@@ -338,7 +338,7 @@ def test_the_cap_is_read_from_the_gateway_when_it_says_one(app, fake, store, set
     fake.tenants = [flagged(children=("ada-research", "ada-ops"), cap=2)]
     poll(store, settings, app)
     refused = app.post("/api/orgs", json={"org_id": "ada-labs", "name": "Labs", "tenant": TOP})
-    assert refused.status_code == 409 and refused.json()["detail"] == "A tenant can have up to 2 organizations."
+    assert refused.status_code == 409 and refused.json()["detail"] == messages.text("org_limit", cap=2)
     assert app.get("/api/tenants").json()["tenants"][0]["orgs_cap"] == 2
 
 

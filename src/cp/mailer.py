@@ -17,7 +17,9 @@ from pathlib import Path
 from typing import Any, Protocol
 
 import httpx
-from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, TemplateError
+
+from cp import messages
 
 TEMPLATES = Path(__file__).parent / "mail_templates"
 LOG_KEPT = 500
@@ -28,7 +30,11 @@ RESEND_HOST = "smtp.resend.com"
 
 
 class MailError(Exception):
-    pass
+    """Mail that did not go out, or a template that is not there: the code says which."""
+
+    def __init__(self, code: str, **values):
+        super().__init__(messages.text(code, **values))
+        self.code = code
 
 
 @dataclass
@@ -109,6 +115,13 @@ class SmtpTransport:
         return str(message["Message-ID"])
 
 
+def refusal(status: int, reason: str) -> str:
+    """The situation for mail the mail service refused, from its status and its own reason."""
+    if "verif" in reason.lower():
+        return "mail_sender_unverified"
+    return {401: "mail_key_refused", 403: "mail_key_refused", 429: "mail_busy"}.get(status, "mail_refused")
+
+
 class ResendClient:
     """Resend's REST API: send a message, and ask what became of one."""
 
@@ -122,10 +135,16 @@ class ResendClient:
             headers = {**self.headers, **(extra or {})}
             reply = self.http.request(method, f"{self.base}{path}", headers=headers, **options)
         except httpx.HTTPError as e:
-            raise MailError(f"Resend is unreachable: {e}") from None
-        body = reply.json() if reply.content else {}
+            logging.getLogger("cp").warning("mail service not reachable: %s", e)
+            raise MailError("mail_unreachable") from None
+        try:
+            body = reply.json() if reply.content else {}
+        except ValueError:
+            body = {}
         if reply.status_code >= 400:
-            raise MailError(f"Resend refused it ({reply.status_code}): {body.get('message') or reply.text[:200]}")
+            reason = str(body.get("message") or reply.text[:200])
+            logging.getLogger("cp").warning("mail service answered %s: %s", reply.status_code, reason)
+            raise MailError(refusal(reply.status_code, reason))
         return body
 
     def send(self, body: dict, key: str | None = None) -> dict:
@@ -239,7 +258,7 @@ class Mailer:
 
     def render(self, template: str, data: dict) -> Rendered:
         if template not in self.index:
-            raise MailError(f"no mail template '{template}'")
+            raise MailError("mail_template_unknown", template=template)
         data, held = {**self.common(), **data}, self.index[template]
         subject = self.plain.from_string(held["subject"]).render(**data)
         preheader = self.plain.from_string(held["preheader"]).render(**data)
@@ -255,12 +274,12 @@ class Mailer:
 
     def sample(self, template: str) -> dict:
         if template not in self.index:
-            raise MailError(f"no mail template '{template}'")
+            raise MailError("mail_template_unknown", template=template)
         return dict(self.index[template]["sample"])
 
     def message(self, rendered: Rendered, to: str) -> EmailMessage:
         if not ADDRESS.match(parseaddr(to)[1]):
-            raise MailError(f"'{to}' is not an email address")
+            raise MailError("mail_address", to=to)
         message = EmailMessage()
         message["Subject"], message["From"], message["To"] = rendered.subject, self.settings.sender, to
         if self.settings.reply_to:
@@ -295,16 +314,20 @@ class Mailer:
             "state": "queued",
             "provider_id": None,
             "error": None,
+            "code": None,
         }
         try:
             if self.transport is None:
-                raise MailError("mail is not configured: set CP_RESEND_API_KEY")
+                raise MailError("mail_not_configured")
             rendered = self.render(template, data)
             entry["subject"] = rendered.subject
             entry["provider_id"] = self.transport.deliver(self.message(rendered, to))
             entry["state"] = "sent"
         except Exception as e:
-            entry["state"], entry["error"] = "failed", str(e)[:300]
+            code = e.code if isinstance(e, MailError) else "mail_template_broken" if isinstance(
+                e, TemplateError) else "mail_server_failed"
+            entry["state"], entry["code"] = "failed", code
+            entry["error"] = str(e) if isinstance(e, MailError) else messages.text(code, template=template)
             logging.getLogger("cp").warning("mail %s to %s failed: %s", template, entry["to"], e)
         self._log(entry)
         return entry
@@ -324,4 +347,5 @@ class Mailer:
         try:
             return self.client.get(provider_id)
         except Exception as e:
-            raise MailError(f"Resend could not say: {e}") from None
+            logging.getLogger("cp").warning("mail delivery of %s not read: %s", provider_id, e)
+            raise MailError("mail_status_unknown") from None

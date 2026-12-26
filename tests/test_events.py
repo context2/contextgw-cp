@@ -100,10 +100,10 @@ def test_caps_per_person_and_overall():
         h = Hub(per_user=3, streams=4)
         for _ in range(3):
             h.join("ada")
-        with pytest.raises(Busy, match="for you"):
+        with pytest.raises(Busy, match="too many tabs"):
             h.join("ada")
         h.join("bob")
-        with pytest.raises(Busy, match="too many live connections"):
+        with pytest.raises(Busy, match="Too many live connections"):
             h.join("carol")
 
     run(go())

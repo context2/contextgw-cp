@@ -7,6 +7,7 @@ import { Button, Group, Text } from '../ui/kit';
 import { SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { NameAvatar } from '../ui/NameAvatar';
 import { Warn } from '../ui/status';
+import { NOT_SYNCED } from '../errors';
 import { statusOf } from './shared';
 
 // Every organization on every gateway, each under the tenant that owns it
@@ -30,13 +31,13 @@ export default function Organizations() {
     { key: 'plan', title: 'Plan', sortable: true, render: (o) => o.plan_name },
     { key: 'gateway', title: 'Gateway', render: (o) => o.gateway },
     { key: 'status', title: 'Status', render: (o) => (
-      <Group gap={6} wrap="nowrap">{statusOf(o.status)}{!o.synced && <Warn label={o.error ? `Not synced: ${o.error}` : 'Not synced'} />}</Group>) },
+      <Group gap={6} wrap="nowrap">{statusOf(o.status)}{!o.synced && <Warn label={`Not synced. ${o.error ?? NOT_SYNCED}`} />}</Group>) },
   ];
   const ready = useSettled(!!(view.data || view.error));
   const planNames = [...new Set(all.map((o) => o.plan_name))].sort();
   return (
     <Page title="Organizations" description="Every organization on every gateway, by tenant.">
-      {view.error ? <ErrorBlock error={view.error} /> : !ready || !view.data ? <><SummarySkeleton /><TableSkeleton columns={['avatar', 'text', 'text', 'text', 'badge']} filters={2} /></> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !ready || !view.data ? <><SummarySkeleton /><TableSkeleton columns={['avatar', 'text', 'text', 'text', 'badge']} filters={2} /></> : (
         <>
           {all.length > 0 && (
             <Summary icon="organizations" items={[

@@ -6,6 +6,9 @@ import threading
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+from fastapi import HTTPException
+
+from cp import messages
 from cp.catalog import ADAPTER1_LIMITS
 from cp.gateway import Gateway, GatewayError
 from cp.store import Store
@@ -41,6 +44,7 @@ def poll_once(
     since = (datetime.now(UTC) - timedelta(days=LOOKBACK_DAYS)).strftime("%Y-%m-%d")
     for gid in only or list(store.data["gateways"]):
         now = datetime.now(UTC).isoformat(timespec="seconds")
+        who = messages.who(store.data["gateways"][gid].get("name") or gid)
         try:
             g = gateway(gid)
             manifest = g.call("GET", "/manifest")
@@ -56,14 +60,14 @@ def poll_once(
                     try:  # a failed adoption never costs the usage already read
                         adopt(gid, g.call("GET", "/tenants")["tenants"])
                     except (GatewayError, KeyError, TypeError, ValueError) as e:
-                        health["adopt_error"] = str(e)
+                        health["adopt_error"] = messages.failure(e, "gateway_tenants_unreadable", who=who)["error"]
                 if agents and manifest.get("agents_registered"):
                     try:  # nor does a failed agent listing
                         reports[gid] = list(g.call("GET", "/agents").get("registered") or [])
                     except (GatewayError, AttributeError, TypeError, ValueError) as e:
-                        health["agents_error"] = str(e)
-        except (GatewayError, ValueError) as e:
-            health = {"up": False, "connected": False, "error": str(e), "at": now}
+                        health["agents_error"] = messages.failure(e, "gateway_agents_unreadable", who=who)["error"]
+        except (GatewayError, HTTPException, KeyError, ValueError) as e:
+            health = {"up": False, "connected": False, **messages.failure(e, "gateway_unreadable", who=who), "at": now}
         store.data["health"][gid] = health
     if agents:
         try:  # the identity provider never stops a poll

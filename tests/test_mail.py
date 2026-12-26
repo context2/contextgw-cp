@@ -208,7 +208,7 @@ def test_a_mail_that_cannot_go_out_is_recorded_not_raised(store):
 def test_without_settings_mail_is_off_and_says_so(store):
     mailer = Mailer(MailSettings(), store=store)
     assert mailer.configured is False
-    assert "not configured" in mailer.send("org-reactivated", "ada@example.com", {"org_name": "x"})["error"]
+    assert "not set up" in mailer.send("org-reactivated", "ada@example.com", {"org_name": "x"})["error"]
 
 
 # Resend's REST API
@@ -288,7 +288,7 @@ def test_a_test_mail_says_when_mail_is_not_set_up(store, settings):
     with TestClient(build_app(store, settings=settings)) as cp:
         assert cp.get("/api/mail").json()["configured"] is False
         reply = cp.post("/api/mail/test", json={"template": "welcome", "to": "ops@example.com"})
-        assert reply.status_code == 502 and "not configured" in reply.json()["detail"]
+        assert reply.status_code == 502 and "not set up" in reply.json()["detail"]
 
 
 def test_suspending_and_reactivating_an_organization_mails_the_tenant(mcp, mailer, recorder):

@@ -52,7 +52,7 @@ function Preview({ id }: { id: string }) {
         </Section>
       )}
       tabs={row && <PageTabs id="bill" tabs={BILL_TABS} value={tab} onChange={setTab} />}>
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <SectionSkeleton rows={6} /> : !row ? <ErrorBlock error={`There is no invoice preview for ${id}.`} /> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !d ? <SectionSkeleton rows={6} /> : !row ? <ErrorBlock title="Preview not found" error={`There is no invoice preview for ${id} this month. Go back to Billing to pick another one.`} /> : (
         <TabPanel id="bill" value={tab}>
           {tab === 'lines' && (
             <Section title="Invoice lines">
@@ -145,7 +145,7 @@ function Overview() {
           ]} />
       )}
       tabs={<PageTabs id="billing" tabs={LIST_TABS} value={tab} onChange={setTab} />}>
-      {view.error ? <ErrorBlock error={view.error} /> : !d ? <TableSkeleton columns={tab === 'invoices' ? ['two', 'num', 'num', 'badge'] : ['two', 'text', 'badge', 'num']} /> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !d ? <TableSkeleton columns={tab === 'invoices' ? ['two', 'num', 'num', 'badge'] : ['two', 'text', 'badge', 'num']} /> : (
         <>
           <TabPanel id="billing" value={tab}>
             {tab === 'subscriptions' && (

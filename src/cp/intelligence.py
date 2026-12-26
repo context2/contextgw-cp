@@ -5,9 +5,11 @@ from datetime import UTC, datetime, timedelta
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 
+from cp import messages
 from cp.catalog import INTELLIGENCE_FEATURES
 from cp.core import Core
 from cp.gateway import GatewayError
+from cp.messages import Refusal
 
 
 class FeatureSwitches(BaseModel):
@@ -29,7 +31,7 @@ def mount(app: FastAPI, core: Core) -> None:
         try:
             return {"available": True, "error": None, **core.gateway(gid).call("GET", "/intelligence")}
         except (GatewayError, HTTPException) as e:
-            return {"available": False, "error": getattr(e, "detail", str(e))}
+            return {"available": False, **messages.failure(e, "gateway_error")}
 
     @app.get("/api/intelligence")
     def intelligence(gateway: str | None = None, days: int = Query(30, ge=1, le=90)):
@@ -65,9 +67,9 @@ def mount(app: FastAPI, core: Core) -> None:
 
     def intelligent(gid: str):
         if gid not in store.data["gateways"]:
-            raise HTTPException(404, f"gateway '{gid}' is not registered")
+            raise Refusal("gateway_unknown", gateway=gid)
         if not core.abilities(gid).get("intelligence"):
-            raise HTTPException(409, "this gateway cannot be managed from here yet: update it first")
+            raise Refusal("intelligence_unsupported", who=messages.who(store.data["gateways"][gid].get("name") or gid))
         return core.gateway(gid)
 
     @app.put("/api/intelligence/{gateway_id}/features")

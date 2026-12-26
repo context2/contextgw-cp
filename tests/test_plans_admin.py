@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 from fastapi.testclient import TestClient
 
+from cp import messages
 from cp.app import build_app
 from cp.catalog import ADAPTER1_LIMITS, FIELDS, INTELLIGENCE_FEATURES, LIMITS, PLANS
 from cp.store import Store
@@ -95,7 +96,7 @@ def test_a_subscribed_plan_follows_its_subscription_unless_forced(registered):
     registered.app.state.subscribed = lambda key: key == "eu-1:acme"
     refused = registered.patch("/api/orgs/eu-1:acme", json={"plan_id": "pro"})
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "this organization's plan follows its subscription"
+    assert refused.json()["detail"] == messages.text("org_plan_subscribed")
     assert registered.patch("/api/orgs/eu-1:acme", json={"plan_id": "pro", "force": True}).json()["plan_id"] == "pro"
     assert registered.patch("/api/orgs/eu-1:acme", json={"status": "active"}).status_code == 200
 

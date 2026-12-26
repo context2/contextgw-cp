@@ -141,7 +141,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
       tabs={<PageTabs id="organization" tabs={ORG_TABS} value={tab} onChange={setTab} />}>
       <TabPanel id="organization" value={tab}>
         {tab === 'usage' && (
-          <Section title="Usage" description={org.live.error ? `The gateway did not answer: ${org.live.error}` : 'What it holds now, against its plan.'}>
+          <Section title="Usage" description={org.live.error ?? 'What it holds now, against its plan.'}>
             <Facts items={[
               ['Spaces', gauge('spaces', org.plan.limits.spaces)],
               ['Documents', gauge('documents', org.plan.limits.documents)],
@@ -232,9 +232,9 @@ export default function Organization({ id }: { id?: string }) {
   const catalog = useApi<Catalog>('/catalog');
   const found = orgs.data?.orgs.find((o) => o.org_id === org);
   const ready = useSettled(!!((orgs.data && catalog.data) || orgs.error || catalog.error));
-  if (orgs.error || catalog.error) return <Page title="Organization"><ErrorBlock error={(orgs.error ?? catalog.error) as string} /></Page>;
+  if (orgs.error || catalog.error) return <Page title="Organization"><ErrorBlock error={(orgs.error ?? catalog.error)!} onRetry={() => { orgs.reload(); catalog.reload(); }} /></Page>;
   if (!ready || !orgs.data || !catalog.data) return org === 'new' ? <PageLoading /> : <Waiting tenant={tenant} />;
   if (org === 'new') return <Add tenant={tenant} orgs={orgs.data.orgs} />;
-  if (!found) return <Page title="Organization"><ErrorBlock error={`There is no organization called ${org}.`} /></Page>;
+  if (!found) return <Page title="Organization"><ErrorBlock title="Organization not found" error={`There is no organization called ${org}. Go back to the tenant to see its organizations.`} /></Page>;
   return <Edit key={key(found)} tenant={tenant} org={found} catalog={catalog.data} reload={orgs.refresh} />;
 }

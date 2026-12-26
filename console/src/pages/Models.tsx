@@ -104,7 +104,7 @@ export default function Models({ id }: { id?: string }) {
   const tabs = <PageTabs id="models" tabs={TABS} value={tab} onChange={(v) => go('models', v === 'rollout' ? undefined : v)} />;
   return (
     <Page title="Models" description="The models each organization embeds and reranks with." tabs={tabs}>
-      {error ? <ErrorBlock error={error} /> : !ready || !catalog.data || !orgs.data ? (tab === 'organizations'
+      {error ? <ErrorBlock error={error} onRetry={() => { catalog.reload(); orgs.reload(); }} /> : !ready || !catalog.data || !orgs.data ? (tab === 'organizations'
         ? <TableSkeleton columns={['two', 'text', 'text', 'two', 'badge']} /> : <><SectionSkeleton rows={2} /><SectionSkeleton rows={2} /></>) : (
         <TabPanel id="models" value={tab}>
           {tab === 'organizations' ? <Organizations orgs={orgs.data.orgs} /> : (

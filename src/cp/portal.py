@@ -20,6 +20,7 @@ from cp.catalog import LIMIT_NAMES
 from cp.core import Core
 from cp.gateway import GatewayError
 from cp.idp import IdpError
+from cp.messages import Refusal
 
 SCOPE_SECONDS = 30
 REFRESH_SECONDS = 5  # a person's gateways are asked again at most this often, even when a page asks for fresh
@@ -27,8 +28,6 @@ RETURNS_PER_MINUTE = 10  # checkout returns a person may check with Stripe in a 
 FEATURES = {"intelligence": "Intelligence", "memory": "Memory", "skills": "Skills"}
 SKILL_SMART = ("skill_review", "skill_recommendation", "skill_quality", "skill_describe")
 USAGE = ("requests", "searches", "reads", "writes", "context_tokens", "intelligence_calls")
-NOT_FOUND = "organization not found"
-OWNER_ONLY = "Only the owner manages billing."
 
 
 class PlanPick(BaseModel):
@@ -73,7 +72,7 @@ def mount(app: FastAPI, core: Core) -> None:
     def person(request: Request) -> dict:
         user = getattr(request.state, "user", None) or {}
         if user.get("role") != "customer" or not user.get("uid"):
-            raise HTTPException(403, "the account pages are for customers")
+            raise Refusal("customers_only")
         return user
 
     def people_on(gid: str) -> bool:
@@ -137,9 +136,9 @@ def mount(app: FastAPI, core: Core) -> None:
         found = scope(user)
         how = found["orgs"].get(key)
         if how is None or key not in store.data["orgs"] or store.data["orgs"][key].get("hidden"):
-            raise HTTPException(404, NOT_FOUND)
+            raise Refusal("org_not_found")
         if owner and how["relation"] != "owner":
-            raise HTTPException(403, OWNER_ONLY)
+            raise Refusal("owner_only")
         return user, found, how
 
     def billing():
@@ -285,13 +284,13 @@ def mount(app: FastAPI, core: Core) -> None:
     @app.get("/api/account/checkout/{session_id}")
     def account_returned(request: Request, session_id: str, org: str):
         if not SESSION_ID.match(session_id):
-            raise HTTPException(404, "that checkout was not found")
+            raise Refusal("checkout_not_found")
         user, _, how = allowed(request, org, owner=True)
         now = time.monotonic()
         with guard:
             recent = [t for t in returns.get(user["uid"], []) if now - t < 60]
             if len(recent) >= RETURNS_PER_MINUTE:
-                raise HTTPException(429, "too many tries: wait a minute and try again")
+                raise Refusal("checkout_too_many")
             returns[user["uid"]] = [*recent, now]
         billing().returned(org, session_id)
         return card(org, how)
@@ -302,10 +301,10 @@ def mount(app: FastAPI, core: Core) -> None:
         found = scope(user)
         picked = (body or PortalBody()).org
         if picked is not None and picked not in owned(found):
-            raise HTTPException(403, OWNER_ONLY)
+            raise Refusal("owner_only")
         tenants = {store.data["orgs"][k]["tenant"] for k in ([picked] if picked else owned(found))}
         if not tenants:
-            raise HTTPException(403, OWNER_ONLY)
+            raise Refusal("owner_only")
         tid = next((t for t in found["homes"] if t in tenants), None) or min(tenants)
         return billing().portal(tid, (body or PortalBody()).return_to)
 
@@ -313,7 +312,7 @@ def mount(app: FastAPI, core: Core) -> None:
     def account_invoices(request: Request, org: str | None = None):
         mine = owned(scope(person(request)))
         if not mine or (org is not None and org not in mine):
-            raise HTTPException(403, OWNER_ONLY)
+            raise Refusal("owner_only")
         return {"invoices": invoices_for({org} if org else mine)}
 
     @app.delete("/api/account")
@@ -322,17 +321,17 @@ def mount(app: FastAPI, core: Core) -> None:
         found = scope(user, fresh=True)
         home = next(iter(found["homes"]), None)
         if not home or body.confirm != home:
-            raise HTTPException(400, "type your account ID to confirm")
+            raise Refusal("account_confirm")
         tenant = store.data["tenants"][home]
         owner = tenant.get("owner") or {}
         owns = bool(user.get("iss")) and owner.get("sub") == user["uid"] and owner.get("iss") == user.get("iss")
         mine = [k for k in owned(found) if store.data["orgs"][k]["tenant"] == home] if owns else []
         if any(billing().live(store.data["orgs"][k]) for k in mine):
-            raise HTTPException(409, "cancel your paid plans first")
+            raise Refusal("account_paid")
         gid = tenant["gateway"]
         if gid in store.data["gateways"]:
             if not people_on(gid):
-                raise HTTPException(409, "this account cannot be deleted here yet: email support")
+                raise Refusal("account_delete_support")
             try:
                 core.gateway(gid).call("DELETE", f"/people/{found['uid']}", query={"purge": "true"})
             except GatewayError as e:
@@ -344,7 +343,7 @@ def mount(app: FastAPI, core: Core) -> None:
                                headers={"Authorization": f"Bearer {core.idp.token()}"})
             except IdpError as e:
                 if e.upstream != 404:
-                    raise HTTPException(502, "your sign-in could not be deleted: try again") from None
+                    raise Refusal("account_signin_delete") from None
         if owns:  # only the tenant's own owner closes it; anyone else leaves with their own data only
             with store.lock:
                 tenant["status"] = "deleted"

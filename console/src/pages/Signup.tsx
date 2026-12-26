@@ -1,7 +1,8 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { Button, Card, Stack, Text, TextInput } from '../ui/kit';
 import { useState } from 'react';
-import { CodeBlock } from '../ui';
+import { ApiError, ERRORS, failure } from '../errors';
+import { CodeBlock, errorToast } from '../ui';
 import { Logo } from '../ui/Logo';
 import { notice } from '../ui/notices';
 import { HANDLE } from './shared';
@@ -16,11 +17,11 @@ export default function Signup() {
     setBusy(true);
     try {
       const reply = await fetch('/api/public/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(form) });
-      const data = await reply.json();
-      if (!reply.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Sign-up failed');
+      const data = await reply.json().catch(() => ({}));
+      if (!reply.ok) throw failure(reply.status, data);
       setDone(data);
     } catch (e) {
-      notice({ kind: 'error', text: (e as Error).message });
+      notice(errorToast(e instanceof TypeError ? new ApiError(ERRORS.offline) : e));
     } finally {
       setBusy(false);
     }

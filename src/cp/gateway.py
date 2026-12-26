@@ -1,27 +1,36 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The signed calls the control plane makes to a gateway's /cx/v1/control API."""
+import logging
 import time
 from collections.abc import Callable
 
 import httpx
 import jwt
 
+from cp import messages
+
 AUDIENCE = "contextgw-control"
 LIFETIME = 120  # seconds a token lives; the gateway refuses anything longer than its control.max_age
 
 
 class GatewayError(Exception):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+    """A gateway that failed: the situation's code, the operator's sentence as `detail`, and what the gateway said."""
+
+    def __init__(self, code: str, upstream: int | None = None, raw: object = None, **values):
+        self.code, self.upstream, self.raw, self.values = code, upstream, raw, values
+        self.status = upstream if code == "gateway_invalid" and upstream in (400, 422) else \
+            messages.ENTRIES[code].status
+        self.detail = messages.text(code, **values)
+        self.title = messages.title(code)
+        super().__init__(self.detail)
 
 
 class Gateway:
     """Calls signed with the first secret; on a 401 the next one (a pending rotation) is tried once."""
 
     def __init__(self, url: str, secret: str | list[str], issuer: str, client: httpx.Client | None = None,
-                 switched: Callable[[int], None] | None = None):
-        self.url, self.issuer = url.rstrip("/"), issuer
+                 switched: Callable[[int], None] | None = None, name: str = ""):
+        self.url, self.issuer, self.name = url.rstrip("/"), issuer, name
         self.secrets = [secret] if isinstance(secret, str) else [s for s in secret if s]
         self.client = client or httpx.Client(timeout=15)
         self.used, self.switched = 0, switched  # which secret worked last; switched(i) hears when it is not the first
@@ -40,6 +49,7 @@ class Gateway:
              timeout: float | None = None, headers: dict | None = None) -> dict:
         """The reply's JSON; a 202 also carries `accepted` and the job's `location`."""
         options = {"timeout": timeout} if timeout is not None else {}
+        said = {"who": messages.who(self.name), "doing": messages.doing(method, path)}
         for index in range(self.used, len(self.secrets)):
             try:
                 reply = self.client.request(method, f"{self.url}/cx/v1/control{path}", json=body, params=query,
@@ -47,9 +57,10 @@ class Gateway:
                                                      "Authorization": f"Bearer {self.token(self.secrets[index])}"},
                                             **options)
             except httpx.TimeoutException:
-                raise GatewayError(504, "the gateway did not answer in time: it may still be working") from None
+                raise GatewayError(messages.gateway_code(None, method != "GET"), **said) from None
             except httpx.HTTPError as e:
-                raise GatewayError(502, f"gateway unreachable: {e}") from None
+                logging.getLogger("cp").warning("gateway %s at %s not reachable: %s", self.name, self.url, e)
+                raise GatewayError("gateway_unreachable", **said) from None
             if reply.status_code != 401 or index == len(self.secrets) - 1:
                 break
         if reply.status_code < 400 and index != self.used:
@@ -59,10 +70,18 @@ class Gateway:
         if reply.status_code >= 400:
             try:
                 detail = reply.json().get("detail", reply.text)
-            except ValueError:
+            except (ValueError, AttributeError):
                 detail = reply.text
-            raise GatewayError(reply.status_code, str(detail))
-        out = reply.json()
+            logging.getLogger("cp").warning("gateway %s %s %s answered %s: %s", self.name, method, path,
+                                            reply.status_code, str(detail)[:300])
+            field = messages.field_name(detail[0].get("loc")) if isinstance(detail, list) and detail and isinstance(
+                detail[0], dict) else ""
+            raise GatewayError(messages.gateway_code(reply.status_code, method != "GET"), reply.status_code, detail,
+                               **said, **({"field": field} if field else {}))
+        try:
+            out = reply.json()
+        except ValueError:
+            raise GatewayError("gateway_unreadable", reply.status_code, **said) from None
         if reply.status_code == 202 and isinstance(out, dict):
             out = {**out, "accepted": True, "location": reply.headers.get("location")}
         return out

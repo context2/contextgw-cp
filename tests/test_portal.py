@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from cp import messages
 from cp.catalog import MODELS
 from cp.portal import gateway_uid
 from tests.portal_fakes import ADA, ADA_TOP, BOB, BOB_TOP, IDP, World
@@ -47,10 +48,10 @@ def test_checkout_rules(world):
     ada = world.client()
     reply = ada.post("/api/account/orgs/main:b-research/checkout", json={"plan_id": "pro"})
     assert reply.status_code == 403
-    assert reply.json()["detail"] == "Only the owner manages billing."
+    assert reply.json()["detail"] == messages.text("owner_only")
     world.store.data["plans"]["basic"]["enabled"] = False
     assert ada.post("/api/account/orgs/main:a-dev/checkout", json={"plan_id": "basic"}).json()["detail"] \
-        == "this plan is not offered"
+        == messages.text("plan_not_offered")
 
 
 def test_checkout_params_and_return_apply_the_plan_before_the_webhook(world):
@@ -225,7 +226,7 @@ def test_only_the_owner_of_the_tenant_bills_even_when_a_gateway_says_owner(world
                   ada.post("/api/account/orgs/main:b-research/change", json={"plan_id": "pro"}),
                   ada.post("/api/account/portal", json={"org": "main:b-research"}),
                   ada.get("/api/account/invoices", params={"org": "main:b-research"})):
-        assert reply.status_code == 403 and reply.json()["detail"] == "Only the owner manages billing."
+        assert reply.status_code == 403 and reply.json()["detail"] == messages.text("owner_only")
 
 
 def test_the_billing_selector_lists_owned_organizations_only(world):

@@ -5,10 +5,11 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 
-from cp import agentsync
+from cp import agentsync, messages
 from cp.core import Core
 from cp.gateway import GatewayError
 from cp.idp import IdpError, account, agent
+from cp.messages import Refusal
 
 
 def mount(app: FastAPI, core: Core, sync_agents: agentsync.AgentSync | None) -> None:
@@ -30,8 +31,12 @@ def mount(app: FastAPI, core: Core, sync_agents: agentsync.AgentSync | None) -> 
             try:
                 out = core.gateway(gid).call("GET", "/agents")
                 seen, registered = out.get("agents") or [], out.get("registered") or []
-            except (GatewayError, HTTPException, KeyError, TypeError, AttributeError) as e:
-                state[gid] = {"ok": False, "error": getattr(e, "detail", str(e))}
+            except (GatewayError, HTTPException) as e:
+                state[gid] = {"ok": False, "error": e.detail}
+                continue
+            except (KeyError, TypeError, AttributeError):
+                name = store.data["gateways"][gid].get("name") or gid
+                state[gid] = {"ok": False, "error": messages.text("gateway_agents_unreadable", who=messages.who(name))}
                 continue
             state[gid] = {"ok": True, "error": None}
             for t in registered:
@@ -79,7 +84,7 @@ def mount(app: FastAPI, core: Core, sync_agents: agentsync.AgentSync | None) -> 
                 found = [agent(a) for a in idp.agents()]
             except IdpError as e:
                 ident["allowed"] = not e.denied
-                ident["error"] = "The identity provider did not allow listing agents" if e.denied else e.detail
+                ident["error"] = messages.text("directory_agents_denied") if e.denied else e.detail
             try:
                 types = idp.agent_types() if found else []
             except IdpError:
@@ -136,7 +141,7 @@ def mount(app: FastAPI, core: Core, sync_agents: agentsync.AgentSync | None) -> 
         try:
             found = [account(u) for u in idp.users()]
         except IdpError as e:
-            raise HTTPException(e.status, e.detail) from None
+            raise Refusal(e.code) from None
         for row in found:
             if tid := by_owner.get(row["id"]):
                 row["org"], row["tenant"], row["owner"] = tid, tid, True

@@ -5,6 +5,7 @@ import { Button, Group, Text } from '../ui/kit';
 import { SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { Warn } from '../ui/status';
 import { Amount } from '../ui/Stat';
+import { NOT_SYNCED } from '../errors';
 import { statusOf } from './shared';
 
 export default function Tenants() {
@@ -22,12 +23,12 @@ export default function Tenants() {
     { key: 'orgs', title: 'Organizations', sortable: true, render: (t) => <Amount used={t.orgs} cap={t.orgs_cap} /> },
     { key: 'status', title: 'Status', sortable: true, render: (t) => (
       <Group gap={6} wrap="nowrap">
-        {statusOf(t.status)}{!t.synced && <Warn label="Not synced: the last push to its gateway failed." />}
+        {statusOf(t.status)}{!t.synced && <Warn label={`Not synced. ${NOT_SYNCED}`} />}
       </Group>) },
   ];
   return (
     <Page title="Tenants" description="Customers and the organizations they own.">
-      {view.error ? <ErrorBlock error={view.error} /> : !ready || !view.data ? <><SummarySkeleton /><TableSkeleton columns={['two', 'text', 'num', 'badge']} /></> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !ready || !view.data ? <><SummarySkeleton /><TableSkeleton columns={['two', 'text', 'num', 'badge']} /></> : (
         <>
           {rows.length > 0 && (
             <Summary icon="tenants" items={[

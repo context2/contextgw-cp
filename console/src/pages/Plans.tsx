@@ -157,7 +157,7 @@ export default function Plans({ id }: { id?: string }) {
   const orgs = useApi<{ orgs: Org[] }>('/orgs');
   const stripe = useApi<Stripe>('/billing/stripe');
   const ready = useSettled(!!(view.data || view.error));
-  if (view.error) return <Page title="Plans"><ErrorBlock error={view.error} /></Page>;
+  if (view.error) return <Page title="Plans"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
   if (!ready || !view.data) {
     if (id) return <PageLoading />;
     return <Page title="Plans" description="What each plan costs and allows."><TableSkeleton toolbar={false} rows={3} columns={['text', 'text', 'num', 'num', 'num', 'badge']} /></Page>;

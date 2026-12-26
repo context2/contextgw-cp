@@ -8,6 +8,7 @@ import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
 import { Warn } from '../ui/status';
 import { AgentList } from './Agents';
 import { Amount, compact } from '../ui/Stat';
+import { NOT_SYNCED } from '../errors';
 import { money, statusOf } from './shared';
 import { Accounts } from './Users';
 
@@ -51,11 +52,11 @@ export default function Tenant({ id }: { id?: string }) {
       <div style={{ paddingLeft: depth(o) * 16 }}><Text size="sm" fw={500}>{o.name}</Text><Text size="xs" c="dimmed" className="mono">{o.org_id}</Text></div>) },
     { key: 'plan', title: 'Plan', render: (o) => o.plan_name },
     { key: 'status', title: 'Status', render: (o) => (
-      <Group gap={6} wrap="nowrap">{statusOf(o.status)}{!o.synced && <Warn label={o.error ? `Not synced: ${o.error}` : 'Not synced'} />}</Group>) },
+      <Group gap={6} wrap="nowrap">{statusOf(o.status)}{!o.synced && <Warn label={`Not synced. ${o.error ?? NOT_SYNCED}`} />}</Group>) },
     { key: 'usage', title: 'Usage', render: (o) => <Text size="xs" c="dimmed">{usage(o)}</Text> },
   ];
 
-  const invoice = billing.error ? <ErrorBlock error={billing.error} /> : !billed || !billing.data ? <TableSkeleton toolbar={false} rows={3} columns={['text', 'num']} /> : !bills.length
+  const invoice = billing.error ? <ErrorBlock error={billing.error} onRetry={billing.reload} /> : !billed || !billing.data ? <TableSkeleton toolbar={false} rows={3} columns={['text', 'num']} /> : !bills.length
     ? <Text size="sm" c="dimmed">Nothing to invoice for {billing.data.month}.</Text> : bills.map((bill) => (
       <div key={bill.org_key}>
         {bills.length > 1 && <Text size="sm" fw={600} mb={8}>{bill.org_name}</Text>}
@@ -79,7 +80,7 @@ export default function Tenant({ id }: { id?: string }) {
           <Facts cols items={[
             ['Handle', <span key="h" className="mono">{tenant.tenant_id}</span>],
             ['Status', <Group key="s" gap={6} wrap="nowrap" component="span">{statusOf(tenant.status)}
-              {!tenant.synced && <Warn label="Not synced: the last push to its gateway failed." />}</Group>],
+              {!tenant.synced && <Warn label={`Not synced. ${NOT_SYNCED}`} />}</Group>],
             ['Gateway', tenant.gateway],
             ['Origin', tenant.origin === 'gateway' ? 'Signed up on its gateway' : 'Created here'],
             ['Contact', tenant.email ?? 'No contact'],
@@ -90,7 +91,7 @@ export default function Tenant({ id }: { id?: string }) {
         </Section>
       )}
       tabs={<PageTabs id="tenant" tabs={TENANT_TABS} value={tab} onChange={setTab} />}>
-      {orgs.error ? <ErrorBlock error={orgs.error} /> : !ready ? <TableSkeleton toolbar={false} columns={['two', 'text', 'badge', 'text']} /> : (
+      {orgs.error ? <ErrorBlock error={orgs.error} onRetry={orgs.reload} /> : !ready ? <TableSkeleton toolbar={false} columns={['two', 'text', 'badge', 'text']} /> : (
         <TabPanel id="tenant" value={tab}>
           {tab === 'orgs' && (
             <Section title="Organizations">

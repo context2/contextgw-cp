@@ -51,7 +51,7 @@ export function Accounts({ tenant }: { tenant?: string }) {
         <StatusBadge tone={tone(u.status)}>{u.status}</StatusBadge>
       </span>) },
   ];
-  if (view.error) return <ErrorBlock error={view.error} />;
+  if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
   if (!ready || !view.data) {
     return <>{!tenant && <SummarySkeleton count={3} />}<TableSkeleton columns={['avatar', 'text', 'text', 'text', 'badge']} filters={tenant ? 1 : 2} /></>;
   }

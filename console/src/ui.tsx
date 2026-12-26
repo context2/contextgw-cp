@@ -16,6 +16,7 @@ import { useCopy } from './ui/copy';
 import { InlineBone, type SkeletonColumn, TableRows } from './ui/Loading';
 import { type ToastOptions, notice, updateToast } from './ui/notices';
 import { stamp } from './ui/stamp';
+import { ERRORS, type Problem, describe } from './errors';
 
 type GridColDef = DataGrid.GridColDef;
 type GridRenderCellParams = DataGrid.GridRenderCellParams;
@@ -155,16 +156,20 @@ export function EmptyBlock({ art, title, description, action }: EmptyState) {
   );
 }
 
-export function ErrorBlock({ error, onRetry }: { error: string; onRetry?: () => void }) {
+/** An error in place of what did not load: a 2 to 4 word title, one sentence, a Retry when it can help, the request ID muted. */
+export function ErrorBlock({ error, title, onRetry }: { error: Problem | string; title?: string; onRetry?: () => void }) {
+  const p: Problem = typeof error === 'string' ? { ...ERRORS.unknown, text: error } : error;
+  const retry = onRetry && p.retry;
   return (
-    <MuiAlert severity="error" action={onRetry ? <MuiButton size="small" color="inherit" onClick={onRetry}>Try again</MuiButton> : undefined}>
-      <MuiAlertTitle>Something went wrong</MuiAlertTitle>
-      {error}
+    <MuiAlert severity="error" className="error-block" action={retry ? <MuiButton size="small" color="inherit" onClick={onRetry}>Retry</MuiButton> : undefined}>
+      <MuiAlertTitle>{title ?? p.title}</MuiAlertTitle>
+      {p.text}
+      {p.requestId && <span className="error-id">Request ID <span className="mono">{p.requestId}</span></span>}
     </MuiAlert>
   );
 }
 
-interface ListState { loading: boolean; error?: string; count: number; filtered: number }
+interface ListState { loading: boolean; error?: Problem | string; count: number; filtered: number; onRetry?: () => void }
 
 /** A list as the data grid card: the search, filters and actions in its toolbar, the grid under it, one frame round both. */
 export function ListShell(props: {
@@ -173,9 +178,9 @@ export function ListShell(props: {
   /** A picker that scopes the whole list, such as a gateway: it sits before the search, as on the gateway console. */
   before?: ReactNode;
 }) {
-  const { loading, error, count, filtered } = props.state;
+  const { loading, error, count, filtered, onRetry } = props.state;
   let body = props.children;
-  if (error) body = <ErrorBlock error={error} />;
+  if (error) body = <ErrorBlock error={error} onRetry={onRetry} />;
   else if (loading) body = <div className="skeleton" role="status" aria-label="Loading"><TableRows columns={props.skeleton ?? ['two', 'text', 'text', 'badge']} /></div>;
   else if (count === 0) return <EmptyBlock {...props.empty} />;
   else if (filtered === 0) {
@@ -389,8 +394,14 @@ export async function notify<T>(work: Promise<T>, success: string, loadingText?:
     settle({ kind: 'success', text: success });
     return result;
   } catch (e) {
-    settle({ kind: 'error', text: (e as Error).message });
+    settle(errorToast(e));
   }
+}
+
+/** The toast for a failed action: the title, then the sentence with the request ID after it when there is one. */
+export function errorToast(e: unknown): ToastOptions {
+  const p = describe(e);
+  return { kind: 'error', title: p.title, text: p.requestId ? `${p.text} Request ID ${p.requestId}.` : p.text };
 }
 
 /** A button whose action takes a while: its spinner sits inside it until the action ends. */
@@ -423,7 +434,7 @@ export interface ConfirmState {
 /** The console's one dialog, for confirmations and one-time secrets; it cannot be closed while it works. */
 export function Dialog(props: {
   opened: boolean; onClose: () => void; title?: ReactNode; subtitle?: ReactNode; icon?: ReactNode; busy?: boolean;
-  error?: string; size?: 'sm' | 'md' | 'lg'; footer: ReactNode; children?: ReactNode;
+  error?: Problem | string; size?: 'sm' | 'md' | 'lg'; footer: ReactNode; children?: ReactNode;
 }) {
   const locked = !!props.busy;
   const phone = useMediaQuery('(max-width: 599.95px)');
@@ -438,7 +449,7 @@ export function Dialog(props: {
       )}>
       <Stack gap="md" aria-busy={locked}>
         {props.children}
-        {props.error && <p className="dialog-error" role="alert">{props.error}</p>}
+        {props.error && <div role="alert"><ErrorBlock error={props.error} /></div>}
       </Stack>
       <div className="dialog-foot">{props.footer}</div>
     </Modal>
@@ -450,22 +461,22 @@ export function Confirm({ state, onClose }: { state: ConfirmState | null; onClos
   if (state) last.current = state;  // kept while the dialog fades out
   const shown = state ?? last.current;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => { setError(''); }, [state]);
+  const [error, setError] = useState<Problem | null>(null);
+  useEffect(() => { setError(null); }, [state]);
   const go = async () => {
     setBusy(true);
-    setError('');
+    setError(null);
     try {
       await shown?.run();
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      setError(describe(e));
     } finally {
       setBusy(false);
     }
   };
   return (
-    <Dialog opened={!!state} onClose={onClose} busy={busy} error={error} icon={shown?.icon} title={shown?.title}
+    <Dialog opened={!!state} onClose={onClose} busy={busy} error={error ?? undefined} icon={shown?.icon} title={shown?.title}
       subtitle={shown?.subtitle} footer={(
         <>
           <Button variant="default" disabled={busy} onClick={onClose}>Cancel</Button>

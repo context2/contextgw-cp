@@ -17,11 +17,12 @@ const STATUSES = ['active', 'idle', 'revoked', 'expired', 'locked', 'suspended']
 function SourceNotices({ data }: { data: Data }) {
   const identity = data.sources.identity;
   const notes: string[] = [];
-  if (identity.configured && !identity.allowed) notes.push('The identity provider does not allow listing agents. Give the control client agent access.');
-  else if (identity.error) notes.push(`The identity provider could not be read: ${identity.error}`);
-  Object.entries(data.sources.gateways).forEach(([gid, g]) => { if (!g.ok) notes.push(`Gateway ${gid} could not be read: ${g.error ?? 'no answer'}`); });
+  if (identity.error) notes.push(identity.error);
+  Object.entries(data.sources.gateways).forEach(([gid, g]) => {
+    if (!g.ok) notes.push(g.error ?? `The gateway ${gid} did not list its agents. Refresh the page to try again.`);
+  });
   if (!notes.length) return null;
-  return <Stack gap={8}>{notes.map((n) => <Alert key={n} color="yellow" variant="light">{n}</Alert>)}</Stack>;
+  return <Stack gap={8}>{notes.map((n) => <Alert key={n} color="gray" variant="light" title="Some agents not listed">{n}</Alert>)}</Stack>;
 }
 
 // Agents from the identity provider and from the gateways, one row each, tied to a tenant and organization
@@ -65,7 +66,7 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
     { key: 'last', title: 'Last active', sortable: true, render: (a) => <Stamp iso={a.last_active} /> },
     { key: 'tokens', title: 'Active tokens', value: (a) => a.tokens_active, render: (a) => <span className="tabular">{a.tokens_active ?? '—'}</span> },
   ];
-  if (view.error) return <ErrorBlock error={view.error} />;
+  if (view.error) return <ErrorBlock error={view.error} onRetry={view.reload} />;
   if (!ready || !view.data) return <TableSkeleton columns={['avatar', 'text', 'text', 'badge', 'text', 'num']} filters={tenant ? 2 : 3} />;
   return (
     <Stack gap={12}>

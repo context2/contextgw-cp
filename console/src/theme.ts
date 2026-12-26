@@ -75,8 +75,8 @@ const ROW_TINT = 'var(--surface-row-hover)';
 // Vertical padding that centres one line of text in a field of the given height
 const pad = (height: number) => `calc((${height}px - 1.4375em) / 2)`;
 // Notices are glass; only the hairline (the tone mixed into the divider) and the icon carry the tone.
-// Info takes the accent, which keeps its contrast on dark.
-const TONE = { info: 'primary', success: 'success', warning: 'warning', error: 'error' } as const;
+// Info takes the accent, which keeps its contrast on dark; an error stays neutral, never red.
+const TONE = { info: 'primary', success: 'success', warning: 'warning', error: 'muted' } as const;
 const tone = (severity: keyof typeof TONE) => ({
   color: 'var(--c-text)', ...GLASS,
   borderColor: `color-mix(in srgb, var(--c-${TONE[severity]}) 32%, var(--c-divider))`,
@@ -312,7 +312,8 @@ const ThemeConfig = {
     },
     MuiFormHelperText: {
       styleOverrides: {
-        root: { fontStyle: 'normal', fontSize: '0.75rem', lineHeight: 1.5, margin: '4px 0 0', color: MUTED, '&.Mui-disabled': { color: MUTED } },
+        root: { fontStyle: 'normal', fontSize: '0.75rem', lineHeight: 1.5, margin: '4px 0 0', color: MUTED, '&.Mui-disabled': { color: MUTED },
+          '&.Mui-error': { color: 'var(--c-text)' } },
       },
     },
     MuiFormControlLabel: {

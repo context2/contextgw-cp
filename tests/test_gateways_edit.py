@@ -2,6 +2,7 @@
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
+from cp import messages
 from cp.app import build_app
 from cp.auth import COOKIE, Auth
 from tests.conftest import CONSOLE, SECRET
@@ -25,7 +26,7 @@ def test_a_rename_is_saved_and_audited(registered, store):
 def test_an_address_that_does_not_answer_is_refused_unless_forced(registered, fake, store):
     fake.down_hosts.add("nowhere.test")
     refused = registered.patch("/api/gateways/eu-1", json={"url": "http://nowhere.test"})
-    assert refused.status_code == 409 and refused.json()["detail"] == "the gateway does not answer at that address"
+    assert refused.status_code == 409 and refused.json()["detail"] == messages.text("gateway_moved_unreachable")
     assert store.data["gateways"]["eu-1"]["url"] == "http://gateway.test"
     forced = registered.patch("/api/gateways/eu-1", json={"url": "http://nowhere.test", "force": True})
     assert forced.status_code == 200 and store.data["gateways"]["eu-1"]["url"] == "http://nowhere.test"

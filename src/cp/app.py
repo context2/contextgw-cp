@@ -3,6 +3,7 @@
 
 import copy
 import ipaddress
+import logging
 import os
 import re
 import secrets
@@ -17,11 +18,13 @@ from typing import Annotated, Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from cp import access, agentsync, events, poller
+from cp import access, agentsync, events, messages, poller
 from cp.auth import COOKIE, FLOW, Auth, verified_email
 from cp.billing import mount as mount_billing
 from cp.catalog import (
@@ -43,10 +46,11 @@ from cp.idp import IdentityProvider, IdpError
 from cp.intelligence import mount as mount_intelligence
 from cp.mail_routes import mount as mount_mail
 from cp.mailer import EMAIL, Mailer, MailSettings
+from cp.messages import Refusal
 from cp.portal import mount as mount_portal
 from cp.store import Store, open_store
 from cp.stripe import Stripe, StripeError
-from cp.vault import Vault
+from cp.vault import Locked, Vault
 
 HANDLE = r"^[a-z0-9][a-z0-9-]{0,39}$"
 STATIC = Path(__file__).parent / "static"
@@ -62,6 +66,7 @@ OVERVIEW_SECONDS = 30  # how long the overview's plan, growth, today and invoice
 DAY_LIMITS = {"searches": "searches_per_day", "context_tokens": "context_tokens_per_day",
               "intelligence_calls": "intelligence_calls_per_day"}  # each day's counter and the plan limit on it
 who: ContextVar[str] = ContextVar("who", default="system")
+log = logging.getLogger("cp")
 
 
 @dataclass
@@ -295,11 +300,10 @@ def build_app(
             user = auth.user(request)
             if user is None:
                 if path.startswith("/api/"):
-                    return JSONResponse({"detail": "sign in"}, status_code=401)
+                    return messages.problem("session_expired", path)
                 return RedirectResponse("/auth/login")
-            verdict = access.decide(user, request.method, path, request.headers)  # (status, detail) or None
-            if verdict:
-                return JSONResponse({"detail": verdict[1]}, status_code=verdict[0])
+            if refused := access.decide(user, request.method, path, request.headers):  # a message's code or None
+                return messages.problem(refused, path)
             request.state.user = user
             who.set(user["sub"])
         reply = await call_next(request)
@@ -368,14 +372,40 @@ def build_app(
         store.save()
 
     @app.exception_handler(GatewayError)
-    def gateway_failed(_, e: GatewayError):
-        return JSONResponse({"detail": e.detail}, status_code=e.status if e.status != 401 else 502)
+    def gateway_failed(request: Request, e: GatewayError):
+        return messages.problem(e.code, request.url.path, e.status, **e.values)
+
+    @app.exception_handler(StarletteHTTPException)
+    def refused(request: Request, e: StarletteHTTPException):
+        if isinstance(e, Refusal):
+            return messages.problem(e.code, request.url.path, e.status_code, e.headers, **e.values)
+        code = {404: "not_found", 405: "method_not_allowed", 401: "session_expired"}.get(
+            e.status_code, "unexpected" if e.status_code >= 500 else "request_refused")
+        return messages.problem(code, request.url.path, e.status_code, e.headers)
+
+    @app.exception_handler(RequestValidationError)
+    def not_valid(request: Request, e: RequestValidationError):
+        code, values = messages.invalid(list(e.errors()))
+        return messages.problem(code, request.url.path, **values)
+
+    @app.exception_handler(StripeError)
+    def payment_failed(request: Request, e: StripeError):
+        rid = messages.request_id()
+        log.warning("payment provider refused a call (%s, request %s): %s", e.code or e.status, rid, e)
+        return messages.problem("card_declined" if e.code == "card_declined" else "payment_failed", request.url.path,
+                                rid=rid)
+
+    @app.exception_handler(Exception)
+    def unexpected(request: Request, e: Exception):
+        rid = messages.request_id()
+        log.exception("unexpected error on %s %s, request %s", request.method, request.url.path, rid)
+        return messages.problem("unexpected", request.url.path, rid=rid)
 
     def gateway_record(gateway_id: str) -> dict:
         """The gateway's record, or a 404 for one that is not registered."""
         record = store.data["gateways"].get(gateway_id)
         if record is None:
-            raise HTTPException(404, f"gateway '{gateway_id}' is not registered")
+            raise Refusal("gateway_unknown", gateway=gateway_id)
         return record
 
     def gateway(gateway_id: str) -> Gateway:
@@ -383,10 +413,10 @@ def build_app(
         try:
             keys = [vault.unseal(record["secret"])] + ([vault.unseal(record["secret_next"])]
                                                        if record.get("secret_next") else [])
-        except ValueError as e:
-            raise HTTPException(500, str(e)) from None
+        except Locked as e:
+            raise Refusal(e.code, who=messages.who(record.get("name") or gateway_id)) from None
         return Gateway(record["url"], keys, settings.issuer, settings.gateway_client,
-                       switched=lambda _: promote(gateway_id))
+                       switched=lambda _: promote(gateway_id), name=record.get("name") or gateway_id)
 
     def promote(gid: str) -> None:
         """The gateway answered to the pending secret: it becomes the secret, the old one is dropped."""
@@ -400,7 +430,7 @@ def build_app(
         """An organization; a tenant's hidden root answers only to `root`, as if it did not exist."""
         record = store.data["orgs"].get(key)
         if record is None or (record.get("hidden") and not root):
-            raise HTTPException(404, f"organization '{key}' not found")
+            raise Refusal("org_unknown", org=key)
         return record
 
     def key_of(gateway_id: str, org_id: str) -> str:
@@ -636,14 +666,14 @@ def build_app(
     def checked_plan(body: PlanBody) -> dict:
         body.limits.pop("orgs", None)  # an older console still sends it: the cap is the tenant's
         if unknown := sorted(set(body.limits) - set(LIMITS)):
-            raise HTTPException(400, f"{unknown[0]} is not a limit the gateway enforces")
+            raise Refusal("plan_limit_unknown", limit=unknown[0])
         for kind, model in body.models.items():
             if model not in MODELS.get(kind, ()):
-                raise HTTPException(400, f"{model} is not a {kind} in the catalog")
+                raise Refusal("model_unknown", model=model, kind=kind)
         switches = body.features.get("intelligence_features")
         if switches is not None and (not isinstance(switches, dict) or any(
                 k not in INTELLIGENCE_FEATURES or not isinstance(v, bool) for k, v in switches.items())):
-            raise HTTPException(400, "intelligence_features names known features, each on or off")
+            raise Refusal("plan_features_invalid")
         return body.model_dump(exclude={"id"})
 
     def subscribers(plan_id: str) -> list[dict]:
@@ -652,7 +682,7 @@ def build_app(
     @app.post("/api/plans", status_code=201)
     def create_plan(body: NewPlan):
         if body.id in plans:
-            raise HTTPException(409, f"a plan '{body.id}' exists")
+            raise Refusal("plan_exists", plan=body.id)
         plans[body.id] = checked_plan(body)
         store.save()
         audit("plan.create", body.id, body.name)
@@ -662,7 +692,7 @@ def build_app(
     @app.put("/api/plans/{plan_id}")
     def edit_plan(plan_id: PlanId, body: PlanBody):
         if plan_id not in plans:
-            raise HTTPException(404, f"no plan '{plan_id}'")
+            raise Refusal("plan_unknown", plan=plan_id)
         plans[plan_id] = checked_plan(body)
         store.save()
         members = subscribers(plan_id)
@@ -675,11 +705,11 @@ def build_app(
     @app.delete("/api/plans/{plan_id}")
     def delete_plan(plan_id: PlanId):
         if plan_id not in plans:
-            raise HTTPException(404, f"no plan '{plan_id}'")
+            raise Refusal("plan_unknown", plan=plan_id)
         if plan_id == DEFAULT_PLAN or plan_id in (adopt_plan, signup_plan):
-            raise HTTPException(409, "new organizations start on this plan: it cannot be deleted")
+            raise Refusal("plan_default")
         if used := subscribers(plan_id):
-            raise HTTPException(409, f"{len(used)} organizations use this plan")
+            raise Refusal("plan_used", orgs=messages.plural(len(used), "organization", "organizations"))
         del plans[plan_id]
         store.save()
         audit("plan.delete", plan_id)
@@ -853,7 +883,7 @@ def build_app(
             try:
                 moved.call("GET", "/manifest")
             except GatewayError:
-                raise HTTPException(409, "the gateway does not answer at that address") from None
+                raise Refusal("gateway_moved_unreachable") from None
         g.update(changes)
         if "url" in changes:
             store.data["health"].pop(gateway_id, None)
@@ -937,11 +967,11 @@ def build_app(
     def make_tenant(tenant_id: str, name: str, gateway_id: str, plan_id: str, email: str | None = None) -> dict:
         gateway(gateway_id)
         if re.match(SIGNED_UP, tenant_id):
-            raise HTTPException(400, "handles like u-0123456789ab are kept for people who sign in to a gateway")
+            raise Refusal("tenant_handle_reserved")
         if tenant_id in store.data["tenants"] or any(
             r["org_id"] == tenant_id for r in store.data["orgs"].values() if r["gateway"] == gateway_id
         ):
-            raise HTTPException(409, f"'{tenant_id}' is taken")
+            raise Refusal("tenant_taken", handle=tenant_id)
         record = {
             "gateway": gateway_id,
             "org_id": tenant_id,
@@ -970,7 +1000,7 @@ def build_app(
         try:
             return gateway(record["gateway"]).call("GET", f"/orgs/{record['org_id']}/usage")
         except (GatewayError, HTTPException) as e:
-            return {"error": getattr(e, "detail", str(e))}
+            return messages.failure(e, "gateway_error")
 
     @app.get("/api/orgs")
     def orgs(tenant: str | None = None, detail: bool = False):
@@ -981,13 +1011,13 @@ def build_app(
     def create_org(body: OrgBody):
         tenant = store.data["tenants"].get(body.tenant)
         if tenant is None:
-            raise HTTPException(404, f"tenant '{body.tenant}' not found")
+            raise Refusal("tenant_unknown", tenant=body.tenant)
         parent = org_record(key_of(tenant["gateway"], body.parent or body.tenant), root=not body.parent)
         key = key_of(tenant["gateway"], body.org_id)
         if key in store.data["orgs"] and store.data["orgs"][key]["status"] != "deleted":
-            raise HTTPException(409, f"organization '{body.org_id}' exists")
+            raise Refusal("org_exists", org=body.org_id)
         if len(orgs_where(tenant=body.tenant)) >= (cap := org_cap(body.tenant)):
-            raise HTTPException(409, f"A tenant can have up to {cap} organizations.")
+            raise Refusal("org_limit", cap=cap)
         record = {
             "gateway": tenant["gateway"],
             "org_id": body.org_id,
@@ -1036,7 +1066,7 @@ def build_app(
     def delete_org(key: str):
         record = org_record(key)
         if orgs_where(parent=record["org_id"], gateway=record["gateway"]):
-            raise HTTPException(400, "delete this organization's children first")
+            raise Refusal("org_has_children")
         gateway(record["gateway"]).call("DELETE", f"/orgs/{record['org_id']}", query={"purge": "true"})
         if not record.get("hidden"):  # told while the tenant and its contact are still known
             tell(record["tenant"], "org-deleted", org_name=record["name"], deleted=day(datetime.now(UTC)))
@@ -1054,9 +1084,9 @@ def build_app(
         reason = changes.pop("reason", None)
         if changes.get("plan_id") not in (None, record["plan_id"]):
             if changes["plan_id"] not in plans:
-                raise HTTPException(400, f"no plan '{changes['plan_id']}'")
+                raise Refusal("plan_unknown", 400, plan=changes["plan_id"])
             if app.state.subscribed(key) and not body.force:
-                raise HTTPException(409, "this organization's plan follows its subscription")
+                raise Refusal("org_plan_subscribed")
         before = {"status": record["status"], "plan_id": record["plan_id"], "limits": plan_of(record)["limits"]}
         if "limits" in changes:
             record["limits"] = {**record["limits"], **changes.pop("limits")}
@@ -1064,7 +1094,7 @@ def build_app(
             new = changes.pop("features")
             own = {} if new.pop("reset", False) else record.get("features") or {}
             if bad := [k for k in new.get("intelligence_features") or {} if k not in INTELLIGENCE_FEATURES]:
-                raise HTTPException(400, f"{bad[0]} is not an intelligence feature")
+                raise Refusal("feature_unknown", feature=bad[0])
             if "intelligence" in new:
                 own["intelligence"] = new["intelligence"]
             if "intelligence_features" in new:
@@ -1108,7 +1138,7 @@ def build_app(
     @app.post("/api/models/upgrade")
     def upgrade(body: Upgrade):
         if body.to not in MODELS[body.kind]:
-            raise HTTPException(400, f"{body.to} is not a {body.kind} in the catalog")
+            raise Refusal("model_unknown", model=body.to, kind=body.kind)
         scoped = {
             "org": lambda r: key_of(r["gateway"], r["org_id"]) == body.target,
             "tenant": lambda r: r["tenant"] == body.target,
@@ -1118,7 +1148,7 @@ def build_app(
         }[body.scope]
         hit = [r for r in store.data["orgs"].values() if scoped(r) and not r.get("hidden")]
         if not hit:
-            raise HTTPException(404, "no organization matches that scope")
+            raise Refusal("upgrade_no_match")
         for record in hit:
             record["models"] = {**record["models"], body.kind: body.to}
             push(record)
@@ -1133,7 +1163,7 @@ def build_app(
         try:
             listed = gateway(gid).call("GET", "/modules", timeout=90)
         except (GatewayError, HTTPException) as e:
-            return {"error": getattr(e, "detail", str(e)), "wanted": wanted, "jobs": jobs}
+            return {**messages.failure(e, "gateway_error"), "wanted": wanted, "jobs": jobs}
         return {"extras": listed["extras"], "install_enabled": listed["install_enabled"], "wanted": wanted,
                 "jobs": jobs}
 
@@ -1169,7 +1199,9 @@ def build_app(
                 return JSONResponse({"name": body.name, "state": "running", "job_id": out["job_id"]}, status_code=202)
             wanted.pop(body.name, None)
         except GatewayError as e:
-            if (e.status, e.detail) not in ((404, "Not Found"), (405, "Method Not Allowed")):
+            if e.upstream == 404 and e.raw != "Not Found":
+                raise Refusal("module_unknown", module=body.name, who=e.values["who"]) from None
+            if (e.upstream, e.raw) not in ((404, "Not Found"), (405, "Method Not Allowed")):
                 raise
             state = "pending"  # this gateway predates the modules API: the wanted state waits here
             wanted[body.name] = {"action": body.action, "version": body.version}
@@ -1177,20 +1209,31 @@ def build_app(
         audit(f"plugin.{body.action}", gateway_id, f"{body.name} {body.version or ''} ({state})".replace("  ", " "))
         return {"name": body.name, "state": state}
 
+    def job_view(gateway_id: str, job_id: str, job: dict, **more) -> dict:
+        """A plugin job as the console shows it; a failed one carries the sentence that says what to do."""
+        out = {"job_id": job_id, **job, **more}
+        if job["state"] == "failed":
+            lost = (job.get("error") or {}).get("code") == "lost"
+            name = (store.data["gateways"].get(gateway_id) or {}).get("name") or gateway_id
+            out["message"] = messages.text("job_lost" if lost else "job_failed", module=job["name"],
+                                           doing=messages.JOB_DOING.get(job["action"], "Changing"),
+                                           who=messages.who(name))
+        return out
+
     @app.get("/api/gateways/{gateway_id}/plugins/jobs/{job_id}")
     def plugin_job(gateway_id: str, job_id: str):
         """A plugin job as the gateway reports it; the outcome is audited once, when it ends."""
         job = store.data["plugin_jobs"].get(gateway_id, {}).get(job_id)
         if job is None:
-            raise HTTPException(404, f"no plugin job '{job_id}' on {gateway_id}")
+            raise Refusal("job_unknown")
         if job["state"] not in JOB_DONE:
             try:
                 out = gateway(gateway_id).call("GET", f"/modules/jobs/{job_id}")
                 job.update({k: out.get(k) for k in ("state", "result", "error", "finished_at")})
             except GatewayError as e:
                 if e.status != 404:  # the gateway is busy or away for a moment: the job is still what it was
-                    return {"job_id": job_id, **job, "reachable": False, "detail": e.detail}
-                job.update(state="failed", error={"code": "lost", "detail": "the gateway no longer knows this job"})
+                    return job_view(gateway_id, job_id, job, reachable=False, detail=e.detail)
+                job.update(state="failed", error={"code": "lost", "detail": messages.text("job_lost")})
             job["updated_at"] = now_iso()
             if job["state"] in JOB_DONE:
                 if job["state"] == "succeeded":
@@ -1203,7 +1246,7 @@ def build_app(
             for old in [k for k, v in jobs.items() if v["state"] in JOB_DONE and v["updated_at"] < cutoff]:
                 del jobs[old]
             store.save()
-        return {"job_id": job_id, **job, "reachable": True}
+        return job_view(gateway_id, job_id, job, reachable=True)
 
     @app.get("/api/usage")
     def usage():
@@ -1308,39 +1351,40 @@ def build_app(
 
     @app.post("/api/billing/{tenant_id}/invoice")
     def tenant_invoice(tenant_id: str):
-        raise HTTPException(404, "invoices belong to an organization: POST /api/orgs/{key}/invoice")
+        raise Refusal("invoice_per_org")
 
     @app.api_route("/api/tenants/{tenant_id}", methods=["PUT", "PATCH"])
     def tenant_change(tenant_id: str):
-        raise HTTPException(409, "a tenant has no plan: change one of its organizations")
+        raise Refusal("tenant_no_plan")
 
     @app.post("/api/orgs/{key}/invoice", status_code=201)
     def invoice(key: str, month: str | None = None):
         record = org_record(key)
         if not top(record):
-            raise HTTPException(409, "an organization inside another is billed on that organization's invoice")
+            raise Refusal("invoice_child")
         tenant_id = record["tenant"]
         month = month or this_month()
         if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", month):
-            raise HTTPException(400, "month is YYYY-MM")
+            raise Refusal("month_invalid")
         if not settings.stripe_key:
-            raise HTTPException(503, "Stripe is not configured: set CP_STRIPE_KEY")
+            raise Refusal("billing_not_configured")
         if tenant_id not in store.data["tenants"]:
-            raise HTTPException(404, f"tenant '{tenant_id}' not found")
+            raise Refusal("tenant_unknown", tenant=tenant_id)
         if app.state.subscribed(key):
-            raise HTTPException(409, "this organization pays by subscription: its invoices come from Stripe")
-        if held := store.data["invoices"].get(invoice_key(record, month)):
-            raise HTTPException(409, f"{month} is already invoiced: {held['id']}")
+            raise Refusal("invoice_subscribed")
+        if store.data["invoices"].get(invoice_key(record, month)):
+            raise Refusal("invoice_done", month=month)
         tenant, lines = store.data["tenants"][tenant_id], invoice_lines(record, month)
         if not sum(cents for _, cents in lines):
-            raise HTTPException(400, f"nothing to invoice for {month}: the plan is free and no usage is priced")
+            raise Refusal("invoice_nothing", month=month)
         subject = invoice_key(record, month).split("|")[0].replace(":", "-")
         try:
             made = Stripe(settings.stripe_key, settings.stripe_client).invoice(
                 tenant_id, tenant["name"], tenant.get("email"), month, lines, tenant.get("stripe_customer"), subject
             )
         except StripeError as e:
-            raise HTTPException(502, f"Stripe refused the invoice: {e}") from None
+            log.warning("payment provider refused the invoice for %s %s: %s", key, month, e)
+            raise Refusal("invoice_failed") from None
         tenant["stripe_customer"] = made["customer"]
         store.data["invoices"][invoice_key(record, month)] = made
         store.save()
@@ -1364,16 +1408,16 @@ def build_app(
     @app.post("/api/public/signup", status_code=201)
     def signup(request: Request, body: Signup):
         if not settings.signup_gateway:
-            raise HTTPException(404, "sign-up is not open")
+            raise Refusal("signup_closed")
         ip, now = request.client.host if request.client else "?", time.monotonic()
         recent = [t for t in signups.get(ip, []) if now - t < 3600]
         if len(recent) >= SIGNUPS_PER_HOUR:
-            raise HTTPException(429, "too many sign-ups from this address: try again later")
+            raise Refusal("signup_too_many")
         signups[ip] = [*recent, now]
         who.set(f"signup:{body.email}")
         created = make_tenant(body.tenant_id, body.name, settings.signup_gateway, signup_plan, body.email)
         if not created["synced"]:
-            raise HTTPException(502, "the gateway could not create the account yet: try again later")
+            raise Refusal("signup_failed")
         out = gateway(settings.signup_gateway).call(
             "POST", f"/orgs/{body.tenant_id}/tokens", {"subject": body.email, "role": "admin"}
         )
@@ -1486,12 +1530,12 @@ def build_app(
     def console(path: str):
         """The console is one page: files that exist are served, every other address opens it."""
         if path.startswith(("api/", "auth/", "docs", "redoc", "openapi")):
-            raise HTTPException(404, "not found")
+            raise Refusal("not_found")
         target = (STATIC / path).resolve()
         if path and target.is_file() and STATIC.resolve() in target.parents:
             return FileResponse(target)
         if not (STATIC / "index.html").is_file():
-            raise HTTPException(503, "the console is not built: run pnpm build in console/")
+            raise Refusal("console_missing")
         return FileResponse(STATIC / "index.html")
 
     return app

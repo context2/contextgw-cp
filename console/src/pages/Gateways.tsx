@@ -1,12 +1,13 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { type ReactNode, useEffect, useState } from 'react';
 import { type GatewayDetail, type Overview, api, useApi } from '../api';
+import { type Problem, describe } from '../errors';
 import { KeyRound, Plus } from '../icons';
 import {
   ActionButton, CodeBlock, Dialog, ErrorBlock, Facts, Page, Section, Stamp, Summary, notify, useGo, useSaving,
 } from '../ui';
 import { Inline, Row, Rows } from '../ui/FormRows';
-import { Alert, Button, Checkbox, PasswordInput, Text, TextInput } from '../ui/kit';
+import { Alert, Button, Checkbox, Group, PasswordInput, Stack, Text, TextInput } from '../ui/kit';
 import { SectionSkeleton, SummarySkeleton, TableSkeleton, useSettled } from '../ui/Loading';
 import { StatusBadge } from '../ui/status';
 import { PageTabs, TabPanel, useTab } from '../ui/Tabs';
@@ -57,26 +58,36 @@ function Register() {
   );
 }
 
+// The last poll's failure: its title as a neutral badge, the moment it happened, then the sentence that says what to do
+function LastError({ title, text, at }: { title?: string; text: string; at?: string }) {
+  return (
+    <Stack gap={4} align="flex-end" sx={{ maxWidth: 400, textAlign: 'right' }}>
+      <Group gap={8} wrap="nowrap"><StatusBadge tone="neutral">{title ?? 'Poll failed'}</StatusBadge><Stamp iso={at} /></Group>
+      <Text size="sm">{text}</Text>
+    </Stack>
+  );
+}
+
 // Step one of a rotation: the new secret is shown once, then the gateway takes it on its own time
 function Rotate({ gid, opened, onClose, onDone }: { gid: string; opened: boolean; onClose: () => void; onDone: () => void }) {
   const [secret, setSecret] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => { if (opened) { setSecret(''); setError(''); } }, [opened]);
+  const [error, setError] = useState<Problem | null>(null);
+  useEffect(() => { if (opened) { setSecret(''); setError(null); } }, [opened]);
   const start = async () => {
     setBusy(true);
-    setError('');
+    setError(null);
     try {
       setSecret((await api<{ secret: string }>(`/gateways/${gid}/secret`, 'POST')).secret);
       onDone();
     } catch (e) {
-      setError((e as Error).message);
+      setError(describe(e));
     } finally {
       setBusy(false);
     }
   };
   return (
-    <Dialog opened={opened} onClose={onClose} busy={busy} error={error} icon={<KeyRound size={20} />} title="Rotate secret"
+    <Dialog opened={opened} onClose={onClose} busy={busy} error={error ?? undefined} icon={<KeyRound size={20} />} title="Rotate secret"
       subtitle="The old secret works until the switch." footer={secret
         ? <Button onClick={onClose}>Done</Button>
         : <><Button variant="default" onClick={onClose}>Cancel</Button><Button loading={busy} onClick={start}>Make a new secret</Button></>}>
@@ -114,7 +125,7 @@ function Detail({ gid }: { gid: string }) {
     view.refresh();
   };
   const abandon = async () => { if (await notify(api(`/gateways/${gid}/secret/next`, 'DELETE'), 'Rotation abandoned')) view.refresh(); };
-  if (view.error) return <Page title="Gateway"><ErrorBlock error={view.error} /></Page>;
+  if (view.error) return <Page title="Gateway"><ErrorBlock error={view.error} onRetry={view.reload} /></Page>;
   if (!g) {
     return (
       <Page title="" crumbs={[{ label: 'Gateways', to: ['gateways'] }, { label: '' }]}
@@ -151,7 +162,9 @@ function Detail({ gid }: { gid: string }) {
               ['Organizations', g.orgs],
               ['Tenants', g.tenants],
               ['Last poll', <Stamp key="p" iso={g.health.at} />],
-              ...(g.health.error ? [['Last error', <span key="e" className="mono">{g.health.error}</span>] as [string, ReactNode]] : []),
+              ...(g.health.error
+                ? [['Last error', <LastError key="e" title={g.health.error_title} text={g.health.error} at={g.health.at} />] as [string, ReactNode]]
+                : []),
             ]} />
           </Section>
         )}
@@ -200,7 +213,7 @@ export default function Gateways({ id }: { id?: string }) {
   return (
     <Page title="Gateways" description="Deployments this control plane manages and signs."
       actions={<Button leftSection={<Plus size={16} />} onClick={() => go('gateways', 'new')}>Register gateway</Button>}>
-      {view.error ? <ErrorBlock error={view.error} /> : !ready || !view.data ? <><SummarySkeleton /><TableSkeleton toolbar={false} rows={3} columns={['two', 'text', 'badge', 'text', 'num']} /></> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !ready || !view.data ? <><SummarySkeleton /><TableSkeleton toolbar={false} rows={3} columns={['two', 'text', 'badge', 'text', 'num']} /></> : (
         <>
           <Summary icon="gateways" items={[
             { label: 'Gateways', info: 'Deployments registered here.', value: rows.length },

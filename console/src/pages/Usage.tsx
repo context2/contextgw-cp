@@ -83,7 +83,7 @@ export default function Usage() {
   return (
     <Page title="Usage" description="Daily counts from every gateway. No content."
       tabs={<PageTabs id="usage" tabs={TABS} value={tab} onChange={setTab} />}>
-      {view.error ? <ErrorBlock error={view.error} /> : !ready || !view.data ? <TableSkeleton columns={['text', 'two', ...KINDS.map(() => 'num' as const)]} /> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !ready || !view.data ? <TableSkeleton columns={['text', 'two', ...KINDS.map(() => 'num' as const)]} /> : (
         <TabPanel id="usage" value={tab}>
           <ListShell state={{ loading: false, count: rows.length, filtered: listing.filtered.length }}
             search={listing.search} onSearch={listing.setSearch} placeholder={placeholder}

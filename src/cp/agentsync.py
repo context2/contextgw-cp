@@ -5,16 +5,11 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from cp.idp import IdentityProvider, IdpError
+from cp.messages import AGENT_SYNC as MESSAGES
 from cp.store import Store
 
 MARK = "managed_by=contextgw"  # every agent this service makes has a description that starts so; no other is touched
 WRITES = 20  # the most creates and deletes in one poll; the rest wait for the next poll
-MESSAGES = {
-    "pending": "Gateway agents sync on the next poll",
-    "synced": "Gateway agents are kept in the directory",
-    "read-only": "Read only: the directory refused agent changes",
-    "error": "Directory unreachable, agents sync on the next poll",
-}
 log = logging.getLogger("cp")
 
 

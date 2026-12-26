@@ -13,9 +13,12 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
+
+from cp import messages
+from cp.messages import Refusal
 
 KEPT = 512  # events kept for Last-Event-ID replay
 QUEUED = 256  # events one slow stream may fall behind before it is told to read everything again
@@ -56,7 +59,11 @@ class Event:
 
 
 class Busy(Exception):
-    """Too many streams: for this person, or for the whole control plane."""
+    """Too many streams, for this person or for the whole control plane, or a shutdown: the code says which."""
+
+    def __init__(self, code: str):
+        super().__init__(messages.text(code))
+        self.code = code
 
 
 class Stream:
@@ -112,11 +119,11 @@ class Hub:
     def join(self, user: str) -> Stream:
         with self.lock:
             if self.closed:
-                raise Busy("the control plane is stopping")
+                raise Busy("events_stopping")
             if len(self.streams) >= self.most:
-                raise Busy("too many live connections: try again shortly")
+                raise Busy("events_full")
             if sum(s.user == user for s in self.streams) >= self.per_user:
-                raise Busy("too many live connections for you: close a tab")
+                raise Busy("events_yours")
             s = Stream(user, asyncio.get_running_loop())
             self.streams.add(s)
         return s
@@ -259,13 +266,13 @@ def mount(app: FastAPI, h: Hub, store) -> None:
         user = getattr(request.state, "user", None) or {}
         wanted = set(topics.split(",")) if topics else None
         if wanted and (bad := wanted - set(TOPICS)):
-            raise HTTPException(400, f"{min(bad)} is not a topic")
+            raise Refusal("events_topic", topic=min(bad))
         header = request.headers.get("last-event-id", "")
         last = int(header) if header.isdigit() else last
         try:
             s = h.join(user.get("sub") or "?")
         except Busy as e:
-            raise HTTPException(429 if not h.closed else 503, str(e), headers={"Retry-After": "30"}) from None
+            raise Refusal(e.code, headers={"Retry-After": "30"}) from None
         operator = user.get("role") in ("admin", "viewer")
         scoped = hear_all if operator else customer_filter(store, getattr(app.state, "scope", None), user)
 

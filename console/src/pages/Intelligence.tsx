@@ -306,7 +306,7 @@ export default function Intelligence({ id }: { id?: string }) {
   return (
     <Page title="Intelligence" description="Provider use, switches and policies per plan." tabs={tabs} actions={picker || undefined}
       onSave={editing ? savePolicies : undefined} dirty={dirty} saving={saving} onDiscard={() => setDraft(saved)}>
-      {error ? <ErrorBlock error={error} /> : !ready || !d || !catalog.data ? (tab === 'usage' || tab === 'overrides'
+      {error ? <ErrorBlock error={error} onRetry={() => { view.reload(); catalog.reload(); }} /> : !ready || !d || !catalog.data ? (tab === 'usage' || tab === 'overrides'
         ? <TableSkeleton columns={['two', 'text', 'num', 'num', 'num']} /> : <SectionSkeleton rows={6} />) : !gid ? (
         <EmptyBlock art="gateways" title="No gateways yet" description="Register a gateway first."
           action={<Button variant="default" onClick={() => go('gateways')}>Open gateways</Button>} />

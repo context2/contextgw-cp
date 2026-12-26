@@ -2,6 +2,7 @@
 """Sign-in with OpenID Connect (code flow with PKCE): operators by their groups, everyone else as a customer."""
 import base64
 import hashlib
+import logging
 import os
 import secrets
 import time
@@ -10,7 +11,9 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt
-from fastapi import HTTPException, Request
+from fastapi import Request
+
+from cp.messages import Refusal
 
 COOKIE, FLOW = "cp_session", "cp_flow"
 SESSION_SECONDS = 8 * 3600
@@ -106,23 +109,26 @@ class Auth:
         try:
             saved = jwt.decode(flow, self.secret, algorithms=["HS256"])
         except jwt.PyJWTError:
-            raise HTTPException(400, "the sign-in expired: start again") from None
+            raise Refusal("signin_expired") from None
         if not secrets.compare_digest(saved["state"], state):
-            raise HTTPException(400, "the sign-in state does not match")
+            raise Refusal("signin_mismatch")
         meta = self.meta()
         reply = self._http().post(meta["token_endpoint"], data={
             "grant_type": "authorization_code", "code": code, "redirect_uri": f"{self.base_url}/auth/callback",
             "client_id": self.client_id, "client_secret": self.client_secret, "code_verifier": saved["verifier"]})
         if reply.status_code >= 400:
-            raise HTTPException(401, "the identity provider refused the sign-in")
+            logging.getLogger("cp").warning("sign-in code exchange refused: %s", reply.status_code)
+            raise Refusal("signin_refused")
         try:
             token = reply.json()["id_token"]
             key = jwt.PyJWKClient(meta["jwks_uri"]).get_signing_key_from_jwt(token).key
             claims = jwt.decode(token, key, algorithms=["RS256", "ES256"], audience=self.client_id, issuer=self.issuer)
         except (jwt.PyJWTError, KeyError) as e:
-            raise HTTPException(401, f"invalid ID token: {e}") from None
+            logging.getLogger("cp").warning("sign-in token not verified: %s", e)
+            raise Refusal("signin_invalid") from None
         if not secrets.compare_digest(str(claims.get("nonce", "")), saved["nonce"]):
-            raise HTTPException(401, "the ID token nonce does not match")
+            logging.getLogger("cp").warning("sign-in token nonce does not match")
+            raise Refusal("signin_invalid")
         return claims
 
     def session(self, claims: dict, fallback=None) -> str:
@@ -134,7 +140,7 @@ class Auth:
             role = "customer"
         who = verified_email(claims) or str(claims["sub"])
         if role is None:
-            raise HTTPException(403, f"{who} is not in {self.admin_group} or {self.viewer_group}")
+            raise Refusal("signin_no_access", who=who)
         return self.issue(who, role, **person(claims))
 
 

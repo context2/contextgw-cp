@@ -1,10 +1,11 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 """The operator's mail pages: how mail goes out, the templates with their samples, a test send and the log."""
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 from cp.core import Core
 from cp.mailer import EMAIL, MailError
+from cp.messages import Refusal
 
 
 class MailTest(BaseModel):
@@ -38,8 +39,8 @@ def mount(app: FastAPI, core: Core) -> None:
         try:
             sample = mailer.sample(template)
             shown = mailer.render(template, sample)
-        except MailError as e:
-            raise HTTPException(404, str(e)) from None
+        except MailError:
+            raise Refusal("mail_template_unknown", template=template) from None
         return {
             "id": template,
             **{f: mailer.index[template][f] for f in ("name", "group")},
@@ -52,11 +53,11 @@ def mount(app: FastAPI, core: Core) -> None:
     def mail_test(body: MailTest):
         """Send a template, filled with its sample, to one address."""
         if body.template not in mailer.index:
-            raise HTTPException(404, f"no mail template '{body.template}'")
+            raise Refusal("mail_template_unknown", template=body.template)
         entry = mailer.send(body.template, body.to, mailer.sample(body.template))
         core.audit("mail.test", body.template, f"to {body.to}: {entry['state']}")
         if entry["state"] == "failed":
-            raise HTTPException(502, entry["error"])
+            raise Refusal(entry["code"])
         return entry
 
     @app.get("/api/mail/log")
@@ -68,8 +69,8 @@ def mount(app: FastAPI, core: Core) -> None:
         """The log entry, with what Resend says happened to it when its API key is set."""
         entry = next((m for m in store.data.get("mail", []) if m["id"] == entry_id), None)
         if entry is None:
-            raise HTTPException(404, "no such message")
+            raise Refusal("mail_entry_unknown")
         try:
             return {**entry, "delivery": mailer.delivery(entry["provider_id"]) if entry["provider_id"] else None}
         except MailError as e:
-            raise HTTPException(502, str(e)) from None
+            raise Refusal(e.code) from None

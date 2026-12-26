@@ -2,7 +2,17 @@
 """Gateway secrets are kept encrypted at rest when CP_SECRET_KEY is set."""
 from cryptography.fernet import Fernet, InvalidToken
 
+from cp import messages
+
 PREFIX = "enc:"
+
+
+class Locked(ValueError):
+    """A sealed secret this control plane cannot open: the code says why."""
+
+    def __init__(self, code: str):
+        super().__init__(messages.text(code, who="this gateway"))
+        self.code = code
 
 
 class Vault:
@@ -17,8 +27,8 @@ class Vault:
         if not value.startswith(PREFIX):
             return value
         if self.fernet is None:
-            raise ValueError("a gateway secret is encrypted and CP_SECRET_KEY is not set")
+            raise Locked("gateway_secret_locked")
         try:
             return self.fernet.decrypt(value[len(PREFIX):].encode()).decode()
         except InvalidToken:
-            raise ValueError("CP_SECRET_KEY does not open this gateway secret") from None
+            raise Locked("gateway_secret_mismatch") from None

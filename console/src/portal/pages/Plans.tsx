@@ -38,14 +38,14 @@ function action(org: OrgCard | undefined, plan: CustomerPlan) {
 export default function Plans() {
   const go = useGo();
   const { account } = useAccount();
-  const { data, error } = useApi<{ plans: CustomerPlan[] }>('/account/plans');
+  const { data, error, reload } = useApi<{ plans: CustomerPlan[] }>('/account/plans');
   const owned = account.orgs.filter((o) => o.relation === 'owner');
   const wanted = new URLSearchParams(window.location.search).get('org');
   const [key, setKey] = useState(() => (owned.some((o) => o.key === wanted) ? wanted : owned[0]?.key) ?? null);
   const [busy, setBusy] = useState('');
   const org = owned.find((o) => o.key === key);
   const ready = useSettled(!!(data || error));
-  if (error) return <Page title="Plans"><ErrorBlock error={error} /></Page>;
+  if (error) return <Page title="Plans"><ErrorBlock error={error} onRetry={reload} /></Page>;
   if (!ready || !data) {
     return <Page title="Plans" description="Compare plans and pick one per organization."><CardsSkeleton /><SectionSkeleton rows={10} /></Page>;
   }

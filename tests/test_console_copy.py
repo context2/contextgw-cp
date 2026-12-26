@@ -3,7 +3,9 @@
 import re
 from pathlib import Path
 
+from cp import messages
 from cp.mailer import Mailer, MailSettings
+from tests.test_messages import SAMPLE
 
 ROOT = Path(__file__).parent.parent / "console/src"
 SOURCES = sorted(p for p in ROOT.rglob("*.tsx"))
@@ -63,12 +65,9 @@ def test_no_ui_string_says_workspace():
 
 
 PORTAL = sorted((ROOT / "portal").rglob("*.tsx"))
-BACKEND = [ROOT.parent.parent / "src/cp" / name for name in ("portal.py", "billing.py")]
 DESCRIPTION = re.compile(r"""\b(?:description|info)(?:=|:\s*)(?P<q>["'])(?P<text>.*?)(?P=q)""")
 JSX_TEXT = re.compile(r"(?<![=-])>(?P<text>[^<>{}=;()]*[A-Za-z][^<>{}=;()]*)<")
 SHOWN = re.compile(r"""(?P<q>["'`])(?P<text>[A-Z][^"'`\n]*)(?P=q)""")
-DETAIL = re.compile(r"""HTTPException\(\d+, f?"(?P<text>[^"]+)"|^(?:NOT_FOUND|OWNER_ONLY) = "(?P<const>[^"]+)\"""",
-                    re.MULTILINE)
 JARGON = re.compile(
     r"\b(tenants?|principals?|scopes?|entitlements?|prorat\w*|idempoten\w*|webhooks?|org keys?|adapters?|gateways?"
     r"|values\.yaml|embedders?|rerankers?|models?|providers?|modules?|librar(?:y|ies)|thunderid|jev"
@@ -102,10 +101,10 @@ def test_portal_strings_carry_no_jargon():
 
 
 def test_customer_errors_carry_no_jargon():
-    found = [(p.name, m.group("text") or m.group("const")) for p in BACKEND for m in DETAIL.finditer(p.read_text())]
-    assert len(found) >= 15
-    operator = ("Stripe refused", "no priced usage", "is already on an invoice")
-    assert [(n, t) for n, t in found if JARGON.search(t) and not t.startswith(operator)] == []
+    shown = [(code, messages.title(code, True), messages.text(code, True, **{**SAMPLE, "who": "ada@example.com"}))
+             for code, e in messages.ENTRIES.items() if e.public or e.customer]
+    assert len(shown) >= 30
+    assert [(code, t, x) for code, t, x in shown if JARGON.search(t) or JARGON.search(x)] == []
 
 
 def test_customer_mails_carry_no_jargon():

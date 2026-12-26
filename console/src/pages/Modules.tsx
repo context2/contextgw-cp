@@ -4,7 +4,7 @@ import { Box, Typography } from '@wso2/oxygen-ui';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { RefreshCw } from '../icons';
-import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, useGo, useListing } from '../ui';
+import { type Column, DataTable, EmptyBlock, ErrorBlock, ListShell, Page, errorToast, useGo, useListing } from '../ui';
 import { Alert, Badge, Button, Group, Select, Stack, Text, Tooltip } from '../ui/kit';
 import { TableSkeleton, useSettled } from '../ui/Loading';
 import { notice, updateToast } from '../ui/notices';
@@ -18,8 +18,9 @@ type Action = 'install' | 'update' | 'uninstall';
 interface Job {
   job_id: string; name: string; action: Action; version: string | null; state: 'queued' | 'running' | 'succeeded' | 'failed';
   result?: { restart_required?: boolean; version?: string } | null; error?: { code: string; detail: string } | null;
+  message?: string;
 }
-interface Listing { extras?: Extra[]; install_enabled?: boolean; error?: string; wanted: Record<string, { action: string }>; jobs?: Job[] }
+interface Listing { extras?: Extra[]; install_enabled?: boolean; error?: string; error_title?: string; wanted: Record<string, { action: string }>; jobs?: Job[] }
 interface Gateways { gateways: { gateway_id: string; name: string; region: string }[] }
 
 type State = 'blocked' | 'update' | 'active' | 'installed' | 'missing';
@@ -54,7 +55,8 @@ function follow(gateway: string, job: Job, title: string, onEnd: () => void) {
         const restart = now.result?.restart_required ? '; restart the gateway to load it' : '';
         updateToast(toast, { kind: 'success', text: `${DONE[job.action]} ${title}${now.version ? ` ${now.version}` : ''}${restart}` });
       } else if (now.state === 'failed') {
-        updateToast(toast, { kind: 'error', text: now.error?.detail ?? `${DOING[job.action]} ${title} failed` });
+        updateToast(toast, { kind: 'error', title: `${DOING[job.action]} ${title} failed`,
+          text: now.message ?? `Check the gateway's logs for the reason, then try again.` });
       } else if (Date.now() - started > PATIENCE) {
         updateToast(toast, { kind: 'info', text: 'Still running on the gateway; check back later' });
         watched.delete(key);
@@ -64,7 +66,7 @@ function follow(gateway: string, job: Job, title: string, onEnd: () => void) {
         return;
       }
     } catch (e) {
-      updateToast(toast, { kind: 'error', text: (e as Error).message });
+      updateToast(toast, errorToast(e));
     }
     const end = watched.get(key);
     watched.delete(key);
@@ -133,7 +135,7 @@ function ModulesTable({ gateway, picker }: { gateway: string; picker: ReactNode 
       notice({ kind: 'success', text: out.state === 'pending' ? `${titleOf(m)} waits for the gateway` : `${DONE[action]} ${titleOf(m)}` });
       view.reload();
     } catch (e) {
-      notice({ kind: 'error', text: (e as Error).message });
+      notice(errorToast(e));
     } finally {
       setBusy(null);
     }
@@ -182,9 +184,10 @@ function ModulesTable({ gateway, picker }: { gateway: string; picker: ReactNode 
   if (!ready || !d) return <TableSkeleton columns={['icon', 'two', 'badge', 'actions']} filters={2} />;
   if (d.error) {
     return (
-      <Alert color="gray" title="This gateway cannot manage modules yet">
-        {d.error}{Object.keys(d.wanted).length > 0 && ` Waiting for the gateway: ${Object.keys(d.wanted).join(', ')}.`}
-      </Alert>
+      <Stack gap="sm">
+        <ErrorBlock error={{ title: d.error_title ?? 'Modules not listed', text: d.error, retry: true }} onRetry={view.reload} />
+        {Object.keys(d.wanted).length > 0 && <Text size="sm" c="dimmed">Waiting for the gateway: {Object.keys(d.wanted).join(', ')}.</Text>}
+      </Stack>
     );
   }
   return (
@@ -213,7 +216,7 @@ export default function Modules({ id }: { id?: string }) {
   );
   return (
     <Page title="Modules" description="Install and update modules on each gateway.">
-      {gateways.error ? <ErrorBlock error={gateways.error} />
+      {gateways.error ? <ErrorBlock error={gateways.error} onRetry={gateways.reload} />
         : !ready ? <TableSkeleton columns={['icon', 'two', 'badge', 'actions']} filters={2} />
           : !current ? <EmptyBlock art="gateways" title="No gateways yet" description="Register a gateway first."
             action={<Button onClick={() => go('gateways', 'new')}>Register gateway</Button>} />

@@ -1,5 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Demo fixtures: loaded only in demo builds (VITE_DEMO), so every console and account page renders with no backend.
+import { failure } from './errors';
 
 type Counts = Record<string, number>;
 type Switches = Record<string, boolean>;
@@ -25,7 +26,8 @@ interface GatewayFix {
   gateway_id: string; name: string; url: string; region: string; up: boolean; connected: boolean; version?: string; adapter?: number;
   error?: string; rotated_at: string | null; pending: boolean; checked: string;
 }
-const DOWN = 'The gateway did not answer within 10 seconds.';
+const DOWN = 'The control plane could not reach the gateway Asia Pacific. Check that the gateway is running and that its address is correct, then try again.';
+const DOWN_TITLE = 'Gateway not reachable';
 const gateways: GatewayFix[] = [
   { gateway_id: 'eu-west', name: 'Europe West', url: 'https://eu-west.gw.cxt2.xyz', region: 'eu-west-1', up: true, connected: true,
     version: '0.9.4', adapter: 2, rotated_at: '2026-11-02T09:14:00Z', pending: false, checked: at(25, 10, 29) },
@@ -425,7 +427,7 @@ function figures(paying: OrgFix[]) {
 }
 const secretOf = (g: GatewayFix) => ({ set: true, rotated_at: g.rotated_at, pending: g.pending });
 const healthOf = (g: GatewayFix) => ({ up: g.up, connected: g.connected, ...(g.version ? { version: g.version, adapter: g.adapter } : {}),
-  ...(g.error ? { error: g.error } : {}), at: g.checked });
+  ...(g.error ? { error: g.error, error_title: DOWN_TITLE } : {}), at: g.checked });
 const gatewayList = () => gateways.map((g) => ({
   gateway_id: g.gateway_id, name: g.name, url: g.url, region: g.region, ...healthOf(g), secret: secretOf(g),
   orgs: orgs.filter((o) => o.gateway === g.gateway_id).length,
@@ -485,7 +487,7 @@ const EXTRAS: [string, string, string, string | null, string, boolean][] = [
 function pluginListing(gid: string) {
   const g = gateways.find((x) => x.gateway_id === gid);
   if (!g) return null;
-  if (!g.up) return { error: DOWN, wanted: {} };
+  if (!g.up) return { error: DOWN, error_title: DOWN_TITLE, wanted: {} };
   const west = gid === 'eu-west';
   return {
     install_enabled: west,
@@ -697,7 +699,7 @@ function write(method: string, parts: string[], q: URLSearchParams, body: Record
   switch (route) {
     case 'POST orgs': {
       const tid = String(body.tenant ?? ''), t = tenantOf(tid);
-      if (!t) throw new Error('This was not found.');
+      if (!t) throw failure(404);
       const o: OrgFix = { gateway: t.gateway, org_id: String(body.org_id ?? `org-${orgs.length}`), tenant: tid, name: String(body.name ?? 'New organization'),
         parent: (body.parent as string | null) ?? null, status: 'active', plan_id: String(body.plan_id ?? 'basic'), synced: false, error: null };
       orgs.push(o);
@@ -705,7 +707,7 @@ function write(method: string, parts: string[], q: URLSearchParams, body: Record
     }
     case 'PATCH orgs/*': {
       const o = findOrg(b);
-      if (!o) throw new Error('This was not found.');
+      if (!o) throw failure(404);
       if (body.status === 'active' || body.status === 'suspended') o.status = body.status;
       if (typeof body.plan_id === 'string' && plans[body.plan_id]) o.plan_id = body.plan_id;
       if (typeof body.name === 'string') o.name = body.name;
@@ -730,7 +732,7 @@ function write(method: string, parts: string[], q: URLSearchParams, body: Record
       return { id, ...plans[id] };
     }
     case 'PUT plans/*':
-      if (!plans[b]) throw new Error('This was not found.');
+      if (!plans[b]) throw failure(404);
       plans[b] = { ...plans[b], ...(body as Partial<PlanFix>) };
       return { id: b, ...plans[b] };
     case 'DELETE plans/*':
@@ -741,7 +743,10 @@ function write(method: string, parts: string[], q: URLSearchParams, body: Record
       secret: { set: true, rotated_at: new Date().toISOString(), pending: false } };
     case 'PATCH gateways/*': {
       const g = gateways.find((x) => x.gateway_id === b);
-      if (!g) throw new Error('This was not found.');
+      if (!g) throw failure(404);
+      if (typeof body.url === 'string' && body.url !== g.url && !g.up && !body.force) {
+        throw failure(409, { title: 'Address not answering', detail: 'The gateway does not answer at the new address, so it was not saved. Check the address, or turn on Save even if it does not answer.' });
+      }
       if (typeof body.name === 'string') g.name = body.name;
       if (typeof body.url === 'string') g.url = body.url;
       if (typeof body.region === 'string') g.region = body.region;
@@ -786,7 +791,7 @@ function write(method: string, parts: string[], q: URLSearchParams, body: Record
       return { url: String(body.return_to ?? '/account/billing') };
     case 'DELETE account': return { ok: true };
     default:
-      throw new Error('This was not found.');
+      throw failure(404);
   }
 }
 
@@ -797,6 +802,6 @@ export async function demoApi(path: string, method: string, body?: unknown): Pro
   const verb = method.toUpperCase();
   const out = verb === 'GET' ? read(parts, url.searchParams)
     : write(verb, parts, url.searchParams, (body && typeof body === 'object' ? body : {}) as Record<string, unknown>);
-  if (out === undefined || out === null) throw new Error('This was not found.');
+  if (out === undefined || out === null) throw failure(404);
   return clone(out);
 }

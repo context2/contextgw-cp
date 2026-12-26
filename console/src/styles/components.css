@@ -102,7 +102,8 @@
 .dialog-head > span { display: flex; flex-direction: column; }
 .dialog-head b { font-size: 1.125rem; font-weight: 600; }
 .dialog-head small { font-size: 0.8125rem; font-weight: 400; color: var(--c-muted); }
-.dialog-error { margin: 0; font-size: 0.875rem; color: var(--c-error); }
+/* An error block: the request ID on its own muted line under the sentence */
+.error-id { display: block; margin-top: 4px; font-size: 0.8125rem; color: var(--c-muted); }
 .dialog-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 
 /* A count against its limit as plain figures: the count, a muted 'of' limit, a neutral badge only when nearly full */

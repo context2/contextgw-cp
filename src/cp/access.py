@@ -40,21 +40,21 @@ def classify(path: str) -> str | None:
     return next((kind for rule, kind in TABLE if rule.match(path)), None)
 
 
-def decide(user: dict, method: str, path: str, headers) -> tuple[int, str] | None:
-    """A refusal as (status, detail), or None to let the request through."""
+def decide(user: dict, method: str, path: str, headers) -> str | None:
+    """A refusal as the code of its message, or None to let the request through."""
     if not path.startswith("/api/"):
         return None  # the console's page and its files: any session
     kind, role = classify(path), user.get("role")
     if kind is None:
-        return 403, "this address is not open to anyone"
+        return "address_closed"
     if method not in READS and kind != "public" and not user.get("local") and headers.get(CSRF) != "1":
-        return 403, "changes need the console's X-CP-Console header"
+        return "console_only"
     if kind in ("public", "session"):
         return None
     if kind == "customer":
-        return None if role == "customer" else (403, "the account pages are for customers")
+        return None if role == "customer" else "customers_only"
     if role == "customer" or role not in ("admin", "viewer"):
-        return 403, "for operators"
+        return "operators_only"
     if role != "admin" and method not in READS:
-        return 403, "viewers cannot change anything"
+        return "viewer_read_only"
     return None

@@ -1,6 +1,7 @@
 # Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import pytest
 
+from cp import messages
 from cp.stripe import form, mode_of
 from tests.fake_stripe import SIGNING
 from tests.portal_fakes import World
@@ -90,7 +91,7 @@ def test_an_env_secret_registers_nothing(world, monkeypatch):
 
 def test_checkout_needs_a_synced_price(world):
     reply = world.client().post("/api/account/orgs/main:a-dev/checkout", json={"plan_id": "pro"})
-    assert reply.status_code == 409 and reply.json()["detail"] == "this plan cannot be bought yet: try again later"
+    assert reply.status_code == 409 and reply.json()["detail"] == messages.text("plan_not_ready")
 
 
 def test_usage_lands_on_the_next_invoice_once(world):

@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 
 from cp.catalog import DEFAULT_PLAN, limit_changes
 from cp.core import Core
+from cp.messages import Refusal, problem
 from cp.stripe import STRIPE_VERSION, SignatureError, Stripe, StripeError, mode_of, verify
 
 LIVE = ("active", "trialing", "past_due")  # a subscription in one of these still pays for its organization
@@ -123,7 +124,7 @@ class Billing:
 
     def stripe(self) -> Stripe:
         if not self.key:
-            raise HTTPException(503, "payments are not available yet")
+            raise Refusal("billing_unavailable")
         return Stripe(self.key, self.core.settings.stripe_client)
 
     def state(self) -> dict:
@@ -304,17 +305,17 @@ class Billing:
     def price_of(self, pid: str) -> str:
         price = self.state()["plans"].get(pid, {}).get("price")
         if not price:
-            raise HTTPException(409, "this plan cannot be bought yet: try again later")
+            raise Refusal("plan_not_ready")
         return price
 
     def checkout(self, key: str, pid: str, nonce: str | None = None) -> dict:
         record = self.store.data["orgs"][key]
         if pid not in self.plans or not self.offered(pid):
-            raise HTTPException(400, "this plan is not offered")
+            raise Refusal("plan_not_offered")
         if self.plans[pid]["price"] <= 0:
-            raise HTTPException(400, f"the {self.plans[pid]['name']} plan needs no payment")
+            raise Refusal("plan_free", plan=self.plans[pid]["name"])
         if self.live(record):
-            raise HTTPException(409, "this organization already pays for a plan: change it instead")
+            raise Refusal("plan_already_paid")
         s = self.stripe()
         price = self.price_of(pid)
         held = self.store.data["checkouts"].get(key)
@@ -343,16 +344,16 @@ class Billing:
         """A billing portal page that confirms the new plan, or the cancellation when the plan is free."""
         record = self.store.data["orgs"][key]
         if not self.live(record):
-            raise HTTPException(409, "this organization has no paid plan yet: pick one first")
+            raise Refusal("plan_none")
         if pid == record["plan_id"]:
-            raise HTTPException(409, "this organization is already on that plan")
+            raise Refusal("plan_same")
         s, sub_id = self.stripe(), record["billing"]["subscription"]
         held = self.store.data["subscriptions"].get(sub_id) or {}
         if pid == DEFAULT_PLAN:
             flow = {"type": "subscription_cancel", "subscription_cancel": {"subscription": sub_id}}
         else:
             if pid not in self.plans or not self.offered(pid) or self.plans[pid]["price"] <= 0:
-                raise HTTPException(400, "this plan is not offered")
+                raise Refusal("plan_not_offered")
             flow = {"type": "subscription_update_confirm", "subscription_update_confirm": {
                 "subscription": sub_id, "items": [{"id": held.get("item"), "price": self.price_of(pid),
                                                     "quantity": 1}]}}
@@ -369,7 +370,7 @@ class Billing:
     def portal(self, tid: str, return_to: str) -> dict:
         customer = self.customer_of(tid) or self.store.data["tenants"].get(tid, {}).get("stripe_customer")
         if not customer:
-            raise HTTPException(409, "there is nothing to bill yet: pick a paid plan first")
+            raise Refusal("billing_nothing")
         params = {"customer": customer, "return_url": f"{self.base_url}{return_to}"}
         if self.state()["portal_config"]:
             params["configuration"] = self.state()["portal_config"]
@@ -378,15 +379,16 @@ class Billing:
     def returned(self, key: str, session_id: str) -> None:
         """The page Checkout returns to applies the subscription itself, before the webhook may have come."""
         if not SESSION_ID.match(session_id):
-            raise HTTPException(404, "that checkout was not found")
+            raise Refusal("checkout_not_found")
         try:
             session = self.stripe().get(f"/checkout/sessions/{session_id}")
             if session.get("client_reference_id") != key or (session.get("metadata") or {}).get("cp") != self.issuer:
-                raise HTTPException(404, "that checkout was not found")
+                raise Refusal("checkout_not_found")
             sub_id = ref(session.get("subscription"))
             sub = self.fetch(sub_id) if sub_id and key in self.store.data["orgs"] else None
         except StripeError as e:
-            raise HTTPException(404 if e.status == 404 else 502, "that checkout was not found") from None
+            log.warning("checkout %s not read back: %s", session_id, e)
+            raise Refusal("checkout_not_found" if e.status == 404 else "checkout_unconfirmed") from None
         later: list = []
         with self.store.lock:  # Stripe is asked above and the gateway after: the lock only covers the change
             self.completed(session, sub, later)
@@ -594,15 +596,15 @@ class Billing:
 
     def receive(self, payload: bytes, signature: str) -> JSONResponse:
         if not self.configured:
-            return JSONResponse({"detail": "billing is not set up"}, status_code=400)
+            return problem("webhook_not_configured")
         try:
             verify(payload, signature, self.secrets())
             event = json.loads(payload)
         except (SignatureError, ValueError):
-            return JSONResponse({"detail": "the signature does not match"}, status_code=400)
+            return problem("webhook_signature")
         if bool(event.get("livemode")) != (self.mode == "live"):
             self.store.audit("stripe.mode_mismatch", str(event.get("id")), f"{event.get('type')} in the other mode")
-            return JSONResponse({"detail": "this event is from the other Stripe mode"}, status_code=400)
+            return problem("webhook_mode")
         events = self.store.data["stripe_events"]
         if event.get("id") in events:
             return JSONResponse({"duplicate": True})
@@ -610,7 +612,7 @@ class Billing:
             sub = self.gather(event)  # Stripe is read before the lock and the gateway pushed after it
         except StripeError as e:
             log.warning("stripe event %s not applied: Stripe answered %s", event.get("id"), e.status)
-            return JSONResponse({"detail": "Stripe did not answer: send it again"}, status_code=500)
+            return problem("webhook_retry")
         later: list = []
         with self.store.lock:
             if event.get("id") in events:
@@ -627,7 +629,7 @@ class Billing:
                     log.exception("stripe event %s: the rollback was not saved", event.get("id"))
                 status = f"Stripe answered {e.status}" if isinstance(e, StripeError) else type(e).__name__
                 log.warning("stripe event %s not applied: %s", event.get("id"), status)
-                return JSONResponse({"detail": "not applied: send it again"}, status_code=500)
+                return problem("webhook_retry")
             at = stamp()
             events[event["id"]] = {"type": event.get("type"), "created": event.get("created"), "at": at,
                                    "result": result}
@@ -642,7 +644,7 @@ class Billing:
             except Exception:
                 events.pop(event["id"], None)
                 log.exception("stripe event %s not saved", event.get("id"))
-                return JSONResponse({"detail": "not saved: send it again"}, status_code=500)
+                return problem("webhook_retry")
         self.run(later)
         return JSONResponse({"received": True, "result": result})
 
@@ -651,18 +653,18 @@ class Billing:
     def overage(self, key: str, month: str) -> dict:
         record = self.core.org_record(key)
         if not self.live(record):
-            raise HTTPException(409, "this organization has no subscription")
+            raise Refusal("overage_no_subscription")
         plan = self.plans[record["plan_id"]]
         searches = sum(r["counts"].get("searches", 0) for r in self.store.data["usage"].values()
                        if r["gateway"] == record["gateway"] and r["org"] == record["org_id"]
                        and r["day"].startswith(month))
         cents = round(searches * plan.get("searches_per_1k_cents", 0) / 1000)
         if not cents:
-            raise HTTPException(400, f"no priced usage in {month}")
+            raise Refusal("overage_nothing", month=month)
         with self.store.lock:
             held = self.store.data["subscriptions"].setdefault(record["billing"]["subscription"], {})
             if month in held.get("overage", {}):
-                raise HTTPException(409, f"{month} is already on an invoice")
+                raise Refusal("overage_done", month=month)
         s = self.stripe()
         item = s.post("/invoiceitems", {
             "customer": held.get("customer") or self.customer(s, record["tenant"]),
@@ -697,12 +699,12 @@ def mount(app: FastAPI, core: Core) -> None:
     async def stripe_webhook(request: Request):
         size = request.headers.get("content-length") or "0"
         if not size.isdigit() or int(size) > WEBHOOK_BYTES:
-            return JSONResponse({"detail": "the event is too large"}, status_code=413)
+            return problem("webhook_too_large")
         payload = bytearray()
         async for chunk in request.stream():
             payload += chunk
             if len(payload) > WEBHOOK_BYTES:
-                return JSONResponse({"detail": "the event is too large"}, status_code=413)
+                return problem("webhook_too_large")
         payload = bytes(payload)
         return await run_in_threadpool(billing.receive, payload, request.headers.get("stripe-signature", ""))
 
@@ -712,17 +714,23 @@ def mount(app: FastAPI, core: Core) -> None:
 
     @app.post("/api/billing/stripe/sync")
     def stripe_sync():
+        if not billing.configured:
+            raise Refusal("billing_not_configured")
         try:
             out = billing.sync()
         except StripeError as e:
-            raise HTTPException(502, f"Stripe refused the sync: {e}") from None
+            log.warning("payment provider refused the plan sync: %s", e)
+            raise Refusal("billing_sync_failed") from None
         core.audit("billing.sync", billing.mode)
         return out
 
     @app.post("/api/billing/orgs/{key}/overage", status_code=201)
     def overage(key: str, body: Overage | None = None):
         month = (body.month if body else None) or now().strftime("%Y-%m")
+        if not billing.configured:
+            raise Refusal("billing_not_configured")
         try:
             return billing.overage(key, month)
         except StripeError as e:
-            raise HTTPException(502, f"Stripe refused the usage: {e}") from None
+            log.warning("payment provider refused the usage of %s for %s: %s", key, month, e)
+            raise Refusal("overage_failed") from None

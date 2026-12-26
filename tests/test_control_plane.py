@@ -177,7 +177,7 @@ def test_a_plugin_waits_when_the_gateway_has_no_modules_api(registered, fake):
 def test_a_gateway_refusal_of_a_module_is_shown_not_hidden(registered, fake):
     fake.refuse = "no module 'nope'"
     reply = registered.post("/api/gateways/eu-1/plugins", json={"name": "nope", "action": "install"})
-    assert reply.status_code == 404 and "no module" in reply.json()["detail"]
+    assert reply.status_code == 404 and "has no module called nope" in reply.json()["detail"]
 
 
 def test_a_token_is_minted_inside_an_organization(registered):
@@ -327,7 +327,7 @@ def test_a_callback_with_the_wrong_state_or_an_expired_flow_is_refused():
     auth = Auth("s" * 40, "https://idp.test", "cp", "x")
     flow = jwt.encode({"state": "right", "nonce": "n", "verifier": "v", "exp": int(time.time()) + 60}, "s" * 40,
                       "HS256")
-    with pytest.raises(Exception, match="state does not match"):
+    with pytest.raises(Exception, match="does not match the one you started"):
         auth.finish("code", "wrong", flow)
     old = jwt.encode({"state": "right", "nonce": "n", "verifier": "v", "exp": int(time.time()) - 1}, "s" * 40, "HS256")
     with pytest.raises(Exception, match="expired"):
@@ -430,7 +430,7 @@ def test_an_identity_provider_that_is_down_is_reported(store, settings, idp):
     idp.app.router.routes = [r for r in idp.app.router.routes if getattr(r, "path", "") != "/users"]
     with with_idp(store, settings, idp) as cp:
         reply = cp.get("/api/users")
-        assert reply.status_code == 502 and "identity provider" in reply.json()["detail"]
+        assert reply.status_code == 502 and "user directory" in reply.json()["detail"]
 
 
 def test_the_service_publishes_no_api_docs(cp):

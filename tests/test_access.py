@@ -4,7 +4,7 @@ import re
 import pytest
 from fastapi.routing import APIRoute
 
-from cp import access
+from cp import access, messages
 from cp.auth import Auth, person
 from tests.portal_fakes import World
 
@@ -34,7 +34,7 @@ def test_a_customer_gets_403_on_every_operator_route(world):
     assert len(operator) > 30
     for method, path in operator:
         reply = customer.request(method, concrete(path), json={})
-        assert reply.status_code == 403 and reply.json()["detail"] == "for operators", (method, path)
+        assert reply.status_code == 403 and reply.json()["detail"] == messages.text("operators_only"), (method, path)
 
 
 def test_viewers_read_admins_change_and_operators_stay_out_of_the_account_pages(world):
@@ -44,22 +44,22 @@ def test_viewers_read_admins_change_and_operators_stay_out_of_the_account_pages(
     assert admin.post("/api/gateways", json={}).status_code == 422  # through to the route
     for c in (viewer, admin):
         reply = c.get("/api/account")
-        assert reply.status_code == 403 and reply.json()["detail"] == "the account pages are for customers"
+        assert reply.status_code == 403 and reply.json()["detail"] == messages.text("customers_only")
     assert world.client("customer").get("/api/account").status_code == 200
 
 
 def test_a_change_without_the_console_header_is_refused(world):
     bare = world.client("admin", header=False)
     reply = bare.post("/api/gateways", json={})
-    assert reply.status_code == 403 and "X-CP-Console" in reply.json()["detail"]
+    assert reply.status_code == 403 and reply.json()["code"] == "console_only"
     assert world.client("customer", header=False).post("/api/account/portal", json={}).status_code == 403
     assert bare.get("/api/overview").status_code == 200
 
 
 def test_an_unlisted_api_path_is_closed_to_everyone(world):
     refused = access.decide({"role": "admin"}, "GET", "/api/secret-thing", {})
-    assert refused == (403, "this address is not open to anyone")
-    assert access.decide({"role": "customer"}, "GET", "/api/accounting", {})[0] == 403
+    assert refused == "address_closed" and messages.ENTRIES[refused].status == 403
+    assert access.decide({"role": "customer"}, "GET", "/api/accounting", {}) == "address_closed"
     assert access.decide({"role": "customer"}, "GET", "/", {}) is None
     assert access.decide({"role": "customer"}, "GET", "/api/me", {}) is None
 

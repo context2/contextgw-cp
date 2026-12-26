@@ -1,6 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 import { type ComponentType, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { session, useApi } from '../api';
+import { ERRORS } from '../errors';
 import { LogOut } from '../icons';
 import { EmptyBlock, ErrorBlock } from '../ui';
 import { Navigation, SectionContext } from '../ui/context';
@@ -72,9 +73,9 @@ export default function PortalApp() {
   if (error || !context) {
     return (
       <div className="page">
-        <ErrorBlock error={error ?? 'Your account did not load.'} />
+        <ErrorBlock error={error ?? { ...ERRORS.server, title: 'Account not loaded', text: 'Your account did not load. Try again in a minute.' }} />
         <Group mt="md" gap={8}>
-          <Button onClick={reload}>Try again</Button>
+          <Button onClick={reload}>Retry</Button>
           <Button variant="default" leftSection={<LogOut size={16} />} onClick={session.signOut}>Sign out</Button>
         </Group>
       </div>
