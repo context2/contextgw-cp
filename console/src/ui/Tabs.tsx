@@ -1,17 +1,20 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-// A page's tabs: the open one lives in ?tab=, so a reload, the back button or a shared link opens it again.
+// A page's tabs: the open one lives in the last segment of the address, so a reload, the back button or a shared link opens it again.
 import { Box, Tab, Tabs } from '@wso2/oxygen-ui';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { BASE } from './context';
 import { Stack } from './kit';
 
 interface TabItem { id: string; label: string }
 
+const segments = () => window.location.pathname.slice(BASE.length).split('/').filter(Boolean);
+
 const read = (ids: string[]) => {
-  const asked = new URLSearchParams(window.location.search).get('tab');
-  return asked && ids.includes(asked) ? asked : ids[0];
+  const asked = decodeURIComponent(segments().at(-1) ?? '');
+  return ids.includes(asked) ? asked : ids[0];
 };
 
-// The open tab lives in ?tab=; each change is a history step, so the back button walks back through the tabs
+// The open tab lives in the last segment of the address; each change is a history step, so the back button walks back through the tabs
 export function useTab(tabs: TabItem[]): [string, (next: string) => void] {
   const key = tabs.map((t) => t.id).join(',');
   const [tab, setTab] = useState(() => read(key.split(',')));
@@ -22,13 +25,15 @@ export function useTab(tabs: TabItem[]): [string, (next: string) => void] {
     return () => window.removeEventListener('popstate', sync);
   }, [key]);
   const open = useCallback((next: string) => {
-    const query = new URLSearchParams(window.location.search);
-    if (next === key.split(',')[0]) query.delete('tab');
-    else query.set('tab', next);
-    const search = query.toString();
-    const href = `${window.location.pathname}${search ? `?${search}` : ''}`;
-    const here = window.location.pathname + window.location.search;
-    if (href !== here) window.history.pushState(window.history.state, '', href);
+    const ids = key.split(',');
+    const parts = segments();
+    if (ids.includes(decodeURIComponent(parts.at(-1) ?? ''))) parts.pop();
+    if (next !== ids[0]) {
+      if (parts.length === 1 && parts[0] !== 'account') parts.push('-');
+      parts.push(encodeURIComponent(next));
+    }
+    const href = `${BASE}/${parts.join('/')}`;
+    if (href !== window.location.pathname) window.history.pushState(window.history.state, '', href);
     setTab(next);
   }, [key]);
   return [tab, open];

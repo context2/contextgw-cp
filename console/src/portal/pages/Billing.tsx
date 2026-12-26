@@ -7,24 +7,21 @@ import { TableSkeleton, useSettled } from '../../ui/Loading';
 import { InvoiceTable, TestBanner, openBilling, useAccount } from '../shared';
 import type { Invoice } from '../types';
 
-// The organization picked first, kept in ?org= so a reload or a shared link keeps it
-function usePicked(keys: string[]) {
-  const wanted = new URLSearchParams(window.location.search).get('org');
+// The organization picked first, kept in the address so a reload or a shared link keeps it
+function usePicked(keys: string[], wanted: string | null) {
   const [key, setKey] = useState<string | null>(() => (wanted && keys.includes(wanted) ? wanted : keys[0]) ?? null);
   const pick = (next: string | null) => {
     setKey(next);
-    const url = new URL(window.location.href);
-    if (next) url.searchParams.set('org', next); else url.searchParams.delete('org');
-    window.history.replaceState(window.history.state, '', url);
+    window.history.replaceState(window.history.state, '', next ? `/account/billing/${encodeURIComponent(next)}` : '/account/billing');
   };
   return [key && keys.includes(key) ? key : keys[0] ?? null, pick] as const;
 }
 
-export default function Billing() {
+export default function Billing({ id }: { id?: string }) {
   const go = useGo();
   const { account } = useAccount();
   const owned = account.orgs.filter((o) => o.relation === 'owner');
-  const [key, pick] = usePicked(owned.map((o) => o.key));
+  const [key, pick] = usePicked(owned.map((o) => o.key), id ?? null);
   const path = key ? `/account/invoices?org=${encodeURIComponent(key)}` : null;
   const { data, error, reload } = useApi<{ invoices: Invoice[] }>(path);
   const ready = useSettled(!!(data || error));
@@ -37,7 +34,7 @@ export default function Billing() {
     );
   }
   const manage = key && account.billing.enabled && (
-    <ActionButton onClick={() => notify(openBilling(`/account/billing?org=${key}`, key), 'Opening billing')}>
+    <ActionButton onClick={() => notify(openBilling(`/account/billing/${key}`, key), 'Opening billing')}>
       Manage billing
     </ActionButton>
   );

@@ -53,7 +53,7 @@ function usageLine(org: OrgCard) {
 }
 
 function consoleLink(account: Account, org?: string) {
-  return `${account.console_url}/${org ? `?org=${encodeURIComponent(org)}` : ''}`;
+  return `${account.console_url}/${org ? `t/${encodeURIComponent(org)}/` : ''}`;
 }
 
 export function OpenConsole({ org, variant = 'default' }: { org?: string; variant?: string }) {

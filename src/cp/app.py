@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import quote
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -648,7 +649,7 @@ def build_app(
                 "inviter_name": invite.get("invited_by") or store.data["tenants"].get(tid, {}).get("name") or tid,
                 "org_name": record.get("name") or org, "role": str(invite.get("role") or "member").capitalize(),
                 "email": email, "expires": day(datetime.fromisoformat(expires)) if expires else "in 7 days",
-                "accept_url": f"{console_url}/account#invitations",
+                "accept_url": f"{console_url}/t/{quote(str(org), safe='')}/invite",
             })
         store.save()
 

@@ -44,10 +44,10 @@ function readRoute(): Route {
     const [, section, id] = parts;
     if (!section) return { page: 'overview' };
     if (section === 'orgs') return id ? { page: 'org', id } : { page: 'organizations' };
-    return PAGES.some((p) => p.path === section) ? { page: section } : { page: 'overview' };
+    return PAGES.some((p) => p.path === section) ? { page: section, id } : { page: 'overview' };
   }
   const known = PAGES.find((p) => p.id === parts[0]);  // the console's own links: /<page>/<id>
-  return known ? { page: known.id, id: parts[1] || undefined } : { page: 'overview' };
+  return known ? { page: known.id, id: parts[1] && parts[1] !== '-' ? parts[1] : undefined } : { page: 'overview' };
 }
 
 export default function PortalApp() {
