@@ -206,8 +206,6 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 /* The sidebar scrolls without a scroll bar */
 .app-nav, .app-nav * { scrollbar-width: none; }
 .app-nav::-webkit-scrollbar, .app-nav *::-webkit-scrollbar { display: none; }
-/* Its icons read in the default text colour, the open page's in the brand colour; its section names in capitals */
+/* Its icons read in the default text colour, the open page's in the brand colour */
 .app-nav svg { color: var(--text-color-kumo-default) !important; opacity: 1 !important; }
 .app-nav [aria-current='page'] svg { color: var(--color-kumo-brand) !important; }
-.app-nav [data-sidebar='group-label'] { text-transform: uppercase; letter-spacing: 0.06em; }
-.app-nav [data-sidebar='group-label'] * { font-size: 0.75rem; font-weight: 600; }
