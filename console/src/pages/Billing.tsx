@@ -52,11 +52,11 @@ function Preview({ id }: { id: string }) {
         </Section>
       )}
       tabs={row && <PageTabs id="bill" tabs={BILL_TABS} value={tab} onChange={setTab} />}>
-      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !d ? <SectionSkeleton rows={6} /> : !row ? <ErrorBlock title="Preview not found" error={`There is no invoice preview for ${id} this month. Go back to Billing to pick another one.`} /> : (
+      {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !d ? <SectionSkeleton rows={6} /> : !row ? <ErrorBlock title="Preview Not Found" error={`There is no invoice preview for ${id} this month. Go back to Billing to pick another one.`} /> : (
         <TabPanel id="bill" value={tab}>
           {tab === 'lines' && (
-            <Section title="Invoice lines">
-              <DataTable label="Invoice lines" columns={lines} rows={row.lines} rowKey={(l) => l.description} />
+            <Section title="Invoice Lines">
+              <DataTable label="Invoice Lines" columns={lines} rows={row.lines} rowKey={(l) => l.description} />
             </Section>
           )}
           {tab === 'usage' && (
@@ -71,7 +71,7 @@ function Preview({ id }: { id: string }) {
                 <Group gap={12}>
                   {invoiced(row)}
                   {row.invoice.url
-                    ? <Anchor href={row.invoice.url} target="_blank" rel="noreferrer">Open the invoice</Anchor>
+                    ? <Anchor href={row.invoice.url} target="_blank" rel="noreferrer">Open the Invoice</Anchor>
                     : <span className="mono">{row.invoice.id}</span>}
                 </Group>
               ) : <Text size="sm" c="dimmed">No invoice has been created for {d.month}.</Text>}
@@ -141,7 +141,7 @@ function Overview() {
           <Summary icon="billing" items={[
             { label: 'Subscribed', info: 'Organizations with a live subscription.', value: live.length },
             { label: 'Monthly', info: 'Plan prices of the live subscriptions.', value: money(live.reduce((n, o) => n + o.price, 0)) },
-            { label: 'Past due', info: 'Subscriptions whose last payment failed.', value: rows.filter((o) => o.billing.status === 'past_due').length },
+            { label: 'Past Due', info: 'Subscriptions whose last payment failed.', value: rows.filter((o) => o.billing.status === 'past_due').length },
           ]} />
       )}
       tabs={<PageTabs id="billing" tabs={LIST_TABS} value={tab} onChange={setTab} />}>
@@ -152,7 +152,7 @@ function Overview() {
               <ListShell state={{ loading: false, count: rows.length, filtered: list.filtered.length }}
                 search={list.search} onSearch={list.setSearch} placeholder="Search organizations"
                 empty={{ art: 'billing', title: 'No billing yet', description: 'Paid organizations appear here.',
-                  action: <Button variant="default" onClick={() => go('plans')}>Open plans</Button> }}>
+                  action: <Button variant="default" onClick={() => go('plans')}>Open Plans</Button> }}>
                 <DataTable label="Organizations" columns={columns} rows={rows} listing={list} rowKey={(r) => r.key}
                   onRowClick={(r) => (r.top && r.manual_invoice
                     ? go('billing', r.key) : go('organization', `${r.tenant}/${r.org_id}`))} />
@@ -162,8 +162,8 @@ function Overview() {
               <ListShell state={{ loading: false, count: previews.length, filtered: shown.filtered.length }}
                 search={shown.search} onSearch={shown.setSearch} placeholder="Search tenants"
                 empty={{ art: 'invoices', title: 'No invoices yet', description: 'Previews appear once usage counts.',
-                  action: <Button variant="default" onClick={() => go('tenants')}>Open tenants</Button> }}>
-                <DataTable label="Invoice previews" columns={previewColumns} rows={previews} listing={shown}
+                  action: <Button variant="default" onClick={() => go('tenants')}>Open Tenants</Button> }}>
+                <DataTable label="Invoice Previews" columns={previewColumns} rows={previews} listing={shown}
                   rowKey={(r) => r.org_key} onRowClick={(r) => go('billing', r.org_key)} />
               </ListShell>
             )}

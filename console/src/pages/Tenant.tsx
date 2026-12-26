@@ -74,7 +74,7 @@ export default function Tenant({ id }: { id?: string }) {
   return (
     <Page title={tenant?.name ?? ''} crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: tenant?.name ?? '' }]}
       description="Its organizations, members, agents and billing."
-      actions={<Button leftSection={<Plus size={16} />} onClick={() => go('organization', `${id}/new`)}>Add organization</Button>}
+      actions={<Button leftSection={<Plus size={16} />} onClick={() => go('organization', `${id}/new`)}>Add Organization</Button>}
       lead={!ready ? !orgs.error && <SectionSkeleton rows={8} cols /> : tenant && (
         <Section title="Details">
           <Facts cols items={[

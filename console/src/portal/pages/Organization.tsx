@@ -30,7 +30,7 @@ function Returning({ id, session, onDone }: { id: string; session: string; onDon
     }, (e: unknown) => setError(describe(e)));
   }, [id, session, onDone]);
   if (error) return <ErrorBlock error={error} />;
-  return <Loading label="Updating your plan…" />;
+  return <Loading label="Updating Your plan…" />;
 }
 
 function Gauges({ org }: { org: OrgDetail }) {
@@ -57,7 +57,7 @@ export default function Organization({ id }: { id?: string }) {
     return (
       <Page title="Organization">
         <ErrorBlock error={error} onRetry={retry} />
-        <Group><Button variant="default" onClick={() => go('organizations')}>Back to organizations</Button></Group>
+        <Group><Button variant="default" onClick={() => go('organizations')}>Back to Organizations</Button></Group>
       </Page>
     );
   }
@@ -98,7 +98,7 @@ export default function Organization({ id }: { id?: string }) {
           <Section title="Plan"
             description={owner ? `${data.plan.name}, ${price(data.plan.price, data.plan.currency)}` : data.plan.name}
             actions={owner && account.billing.enabled && (
-              <Button onClick={() => go('plans', data.key)}>Change plan</Button>
+              <Button onClick={() => go('plans', data.key)}>Change Plan</Button>
             )}>
             <Text size="sm" c="dimmed">
               {!owner ? 'Only the owner can change the plan.'
@@ -113,7 +113,7 @@ export default function Organization({ id }: { id?: string }) {
           <Section title="Members" description="Add or remove people in the console."
             actions={<OpenConsole org={data.org_id} />}>
             {data.members.length === 0
-              ? <EmptyBlock art="users" title="Just you here" description="Invite people from the console."
+              ? <EmptyBlock art="users" title="Just You Here" description="Invite people from the console."
                 action={<OpenConsole org={data.org_id} variant="filled" />} />
               : <DataTable label="Members" columns={members} rows={data.members}
                 rowKey={(m) => `${m.email}|${m.role}`} />}
@@ -136,8 +136,8 @@ export default function Organization({ id }: { id?: string }) {
               </ActionButton>
             )}>
             {data.invoices.length === 0
-              ? <EmptyBlock art="invoices" title="No invoices yet" description="Invoices appear after a payment."
-                action={<Button onClick={() => go('plans', data.key)}>See plans</Button>} />
+              ? <EmptyBlock art="invoices" title="No Invoices Yet" description="Invoices appear after a payment."
+                action={<Button onClick={() => go('plans', data.key)}>See Plans</Button>} />
               : <InvoiceTable invoices={data.invoices} />}
           </Section>
         )}

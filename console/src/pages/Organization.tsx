@@ -21,8 +21,8 @@ function Add({ tenant, orgs }: { tenant: string; orgs: OrgDetail[] }) {
   const [saving, save] = useSaving();
   const create = async () => { if (await save(() => api('/orgs', 'POST', { ...draft, tenant }), `Created ${draft.name}`)) go('tenant', tenant); };
   return (
-    <Page title="Add an organization" crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: tenant, to: ['tenant', tenant] }, { label: 'Add an organization' }]}
-      description="Its own spaces, tokens and agents, on one plan." create saveLabel="Create organization" onSave={create}
+    <Page title="Add an Organization" crumbs={[{ label: 'Tenants', to: ['tenants'] }, { label: tenant, to: ['tenant', tenant] }, { label: 'Add an Organization' }]}
+      description="Its own spaces, tokens and agents, on one plan." create saveLabel="Create Organization" onSave={create}
       onDiscard={() => go('tenant', tenant)} saving={saving} saveReady={HANDLE.test(draft.org_id) && !!draft.name.trim()}>
       <Section title="Organization" description="Who it is and where it sits.">
         <Rows>
@@ -36,7 +36,7 @@ function Add({ tenant, orgs }: { tenant: string; orgs: OrgDetail[] }) {
           </Row>
           <Row label="Inside" description="The organization it sits in.">
             <Select aria-label="Inside" value={draft.parent}
-              data={[...(orgs.some((o) => o.org_id === tenant) ? [] : [{ value: tenant, label: 'At the top' }]),
+              data={[...(orgs.some((o) => o.org_id === tenant) ? [] : [{ value: tenant, label: 'At the Top' }]),
                 ...orgs.map((o) => ({ value: o.org_id, label: o.name }))]}
               onChange={(v) => setDraft({ ...draft, parent: v })} />
           </Row>
@@ -155,7 +155,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
         )}
         {tab === 'plan' && (
           <>
-            <Section title="Plan and limits" description="Limits set here override the plan.">
+            <Section title="Plan and Limits" description="Limits set here override the plan.">
               <Rows>
                 <Row label="Plan" description="Its price and default limits.">
                   <Select aria-label="Plan" data={plans} value={plan} onChange={(v) => v && setPlan(v)} />
@@ -185,7 +185,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
         )}
         {tab === 'access' && (
           <Section title="Access" description="A token for an administrator. Shown once."
-            actions={<ActionButton disabled={!/^[A-Za-z0-9._@-]{1,128}$/.test(subject)} onClick={mint}>Mint a token</ActionButton>}>
+            actions={<ActionButton disabled={!/^[A-Za-z0-9._@-]{1,128}$/.test(subject)} onClick={mint}>Mint a Token</ActionButton>}>
             <Rows>
               <Row label="Subject" description="Who the token signs in as." htmlFor="t-subject">
                 <TextInput id="t-subject" aria-label="Subject" value={subject} onChange={(e) => setSubject(e.currentTarget.value)} />
@@ -198,7 +198,7 @@ function Edit({ tenant, org, catalog, reload }: { tenant: string; org: OrgDetail
           </Section>
         )}
         {tab === 'features' && (
-          <Section title="Feature overrides" description="Switches set here win over its plan.">
+          <Section title="Feature Overrides" description="Switches set here win over its plan.">
             <Rows>
               {[['intelligence', 'Intelligence'] as [string, string], ...Object.entries(labels)].map(([k, name]) => (
                 <Row key={k} label={name} description={k === 'intelligence' ? 'The whole intelligence layer.' : 'Plan follows the plan.'}>
@@ -235,6 +235,6 @@ export default function Organization({ id }: { id?: string }) {
   if (orgs.error || catalog.error) return <Page title="Organization"><ErrorBlock error={(orgs.error ?? catalog.error)!} onRetry={() => { orgs.reload(); catalog.reload(); }} /></Page>;
   if (!ready || !orgs.data || !catalog.data) return org === 'new' ? <PageLoading /> : <Waiting tenant={tenant} />;
   if (org === 'new') return <Add tenant={tenant} orgs={orgs.data.orgs} />;
-  if (!found) return <Page title="Organization"><ErrorBlock title="Organization not found" error={`There is no organization called ${org}. Go back to the tenant to see its organizations.`} /></Page>;
+  if (!found) return <Page title="Organization"><ErrorBlock title="Organization Not Found" error={`There is no organization called ${org}. Go back to the tenant to see its organizations.`} /></Page>;
   return <Edit key={key(found)} tenant={tenant} org={found} catalog={catalog.data} reload={orgs.refresh} />;
 }

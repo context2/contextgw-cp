@@ -88,12 +88,12 @@ export default function Usage() {
           <ListShell state={{ loading: false, count: rows.length, filtered: listing.filtered.length }}
             search={listing.search} onSearch={listing.setSearch} placeholder={placeholder}
             empty={{ art: 'usage', title: 'No usage yet', description: 'Usage appears after first calls.',
-              action: <Button variant="default" onClick={() => go('gateways')}>View gateways</Button> }}>
-            {tab === 'days' && <DataTable label="Usage by day" columns={dayColumns} rows={rows} listing={daily}
+              action: <Button variant="default" onClick={() => go('gateways')}>View Gateways</Button> }}>
+            {tab === 'days' && <DataTable label="Usage by Day" columns={dayColumns} rows={rows} listing={daily}
               rowKey={(r) => `${r.gateway}|${r.org}|${r.day}`} />}
-            {tab === 'orgs' && <DataTable label="Usage by organization" columns={orgColumns} rows={orgs} listing={byOrg}
+            {tab === 'orgs' && <DataTable label="Usage by Organization" columns={orgColumns} rows={orgs} listing={byOrg}
               rowKey={(t) => t.key} />}
-            {tab === 'gateways' && <DataTable label="Usage by gateway" columns={gatewayColumns} rows={gateways}
+            {tab === 'gateways' && <DataTable label="Usage by Gateway" columns={gatewayColumns} rows={gateways}
               listing={byGateway} rowKey={(t) => t.key} />}
           </ListShell>
         </TabPanel>

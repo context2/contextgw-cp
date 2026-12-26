@@ -40,12 +40,12 @@ export default function Signup() {
           ) : (
             <Stack gap="md">
               <div><Text component="h1" size="lg" fw={600}>Create your account</Text><Text size="sm" c="dimmed">You get an organization and a first admin token.</Text></div>
-              <TextInput label="Organization handle" description="Lowercase letters, digits and hyphens." value={form.tenant_id}
+              <TextInput label="Organization Handle" description="Lowercase letters, digits and hyphens." value={form.tenant_id}
                 error={form.tenant_id && !HANDLE.test(form.tenant_id) ? 'Not a valid handle' : undefined}
                 onChange={(e) => setForm({ ...form, tenant_id: e.currentTarget.value })} autoFocus />
               <TextInput label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.currentTarget.value })} />
               <TextInput label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.currentTarget.value })} />
-              <Button loading={busy} disabled={!valid} onClick={submit}>Create account</Button>
+              <Button loading={busy} disabled={!valid} onClick={submit}>Create Account</Button>
             </Stack>
           )}
         </Card>

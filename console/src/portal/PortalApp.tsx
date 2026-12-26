@@ -76,7 +76,7 @@ export default function PortalApp() {
         <ErrorBlock error={error ?? { ...ERRORS.server, title: 'Account not loaded', text: 'Your account did not load. Try again in a minute.' }} />
         <Group mt="md" gap={8}>
           <Button onClick={reload}>Retry</Button>
-          <Button variant="default" leftSection={<LogOut size={16} />} onClick={session.signOut}>Sign out</Button>
+          <Button variant="default" leftSection={<LogOut size={16} />} onClick={session.signOut}>Sign Out</Button>
         </Group>
       </div>
     );
@@ -93,7 +93,7 @@ export default function PortalApp() {
             <Suspense fallback={<PageLoading />}>
               {ready || route.page === 'profile' ? <Current key={`${route.page}/${route.id ?? ''}`} id={route.id} /> : (
                 <div className="page">
-                  <EmptyBlock art="orgs" title="Almost ready" description="Open the console to finish." action={<OpenConsole variant="filled" />} />
+                  <EmptyBlock art="orgs" title="Almost Ready" description="Open the console to finish." action={<OpenConsole variant="filled" />} />
                 </div>
               )}
             </Suspense>

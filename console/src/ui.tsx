@@ -184,8 +184,8 @@ export function ListShell(props: {
   else if (count === 0) return <EmptyBlock {...props.empty} />;
   else if (filtered === 0) {
     const clear = () => { props.onSearch?.(''); props.onClear?.(); };
-    body = <EmptyBlock art="noMatches" title="No matches" description="Try another search or filter."
-      action={<Button variant="default" onClick={clear}>Clear filters</Button>} />;
+    body = <EmptyBlock art="noMatches" title="No Matches" description="Try another search or filter."
+      action={<Button variant="default" onClick={clear}>Clear Filters</Button>} />;
   }
   const inner = error || (!loading && filtered === 0);
   return (

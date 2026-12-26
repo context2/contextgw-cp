@@ -22,7 +22,7 @@ function SourceNotices({ data }: { data: Data }) {
     if (!g.ok) notes.push(g.error ?? `The gateway ${gid} did not list its agents. Refresh the page to try again.`);
   });
   if (!notes.length) return null;
-  return <Stack gap={8}>{notes.map((n) => <Alert key={n} color="gray" variant="light" title="Some agents not listed">{n}</Alert>)}</Stack>;
+  return <Stack gap={8}>{notes.map((n) => <Alert key={n} color="gray" variant="light" title="Some Agents Not Listed">{n}</Alert>)}</Stack>;
 }
 
 // Agents from the identity provider and from the gateways, one row each, tied to a tenant and organization
@@ -74,7 +74,7 @@ export function AgentList({ tenant, view }: { tenant?: string; view: ReturnType<
       <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
         placeholder="Search agents" onClear={() => { setSources([]); setTenants([]); setStatuses([]); }}
         empty={{ art: 'agents', title: 'No agents yet', description: 'Agents appear once they register.',
-          action: console ? <Button variant="default" component="a" href={console} target="_blank" rel="noreferrer" rightSection={<ExternalLink size={14} />}>Open console</Button> : undefined }}
+          action: console ? <Button variant="default" component="a" href={console} target="_blank" rel="noreferrer" rightSection={<ExternalLink size={14} />}>Open Console</Button> : undefined }}
         toolbar={(
           <>
             <Filter label="Source" all="All sources" options={SOURCES} value={sources} onChange={setSources} />

@@ -50,8 +50,8 @@ export default function Billing({ id }: { id?: string }) {
       <TestBanner />
       <Section title="Invoices" description={owned.length === 1 ? owned[0].name : owned.find((o) => o.key === key)?.name}>
         {error ? <ErrorBlock error={error} onRetry={reload} /> : !ready || !data ? <TableSkeleton toolbar={false} rows={3} columns={['text', 'text', 'num', 'badge', 'text']} /> : data.invoices.length === 0
-          ? <EmptyBlock art="invoices" title="No invoices yet" description="Invoices appear after a payment."
-            action={<Button onClick={() => go('plans')}>See plans</Button>} />
+          ? <EmptyBlock art="invoices" title="No Invoices Yet" description="Invoices appear after a payment."
+            action={<Button onClick={() => go('plans')}>See Plans</Button>} />
           : <InvoiceTable invoices={data.invoices} />}
       </Section>
     </Page>

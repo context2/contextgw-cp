@@ -38,7 +38,7 @@ function Template({ id }: { id: string }) {
   return (
     <Page title={d?.name ?? ''} crumbs={[{ label: 'Mail', to: ['mail'] }, { label: d?.name ?? '' }]}
       description={d ? `Subject: ${d.subject}. Sample data fills the preview.` : undefined}
-      actions={<SegmentedControl aria-label="Show as" value={as} onChange={setAs} data={[{ value: 'preview', label: 'Preview' }, { value: 'text', label: 'Plain text' }]} />}>
+      actions={<SegmentedControl aria-label="Show as" value={as} onChange={setAs} data={[{ value: 'preview', label: 'Preview' }, { value: 'text', label: 'Plain Text' }]} />}>
       {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !d ? <><SectionSkeleton rows={6} /><SectionSkeleton rows={1} /></> : (
         <>
           <Section title="Message">
@@ -48,8 +48,8 @@ function Template({ id }: { id: string }) {
               </div>
             ) : <CodeBlock code={d.text} />}
           </Section>
-          <Section title="Send a test" description={status.data?.configured ? `From ${status.data.sender}.` : 'Mail is not set up yet.'}
-            actions={<Button loading={busy} disabled={!status.data?.configured || !EMAIL.test(to)} onClick={send}>Send the test</Button>}>
+          <Section title="Send a Test" description={status.data?.configured ? `From ${status.data.sender}.` : 'Mail is not set up yet.'}
+            actions={<Button loading={busy} disabled={!status.data?.configured || !EMAIL.test(to)} onClick={send}>Send the Test</Button>}>
             <Rows>
               <Row label="To" description="Where the test goes." htmlFor="m-to">
                 <TextInput id="m-to" aria-label="To" placeholder="you@example.com" value={to} onChange={(e) => setTo(e.currentTarget.value)}
@@ -91,7 +91,7 @@ export default function Mail({ id }: { id?: string }) {
       {status.error ? <ErrorBlock error={status.error} onRetry={status.reload} /> : !s ? <TableSkeleton toolbar={false} columns={['text', 'text', 'text']} /> : (
         <TabPanel id="mail" value={tab}>
           {!s.configured && (
-            <Alert color="yellow" title="Mail is not set up">
+            <Alert color="yellow" title="Mail Is Not Set Up">
               Set <span className="mono">CP_RESEND_API_KEY</span> to a Resend API key, and
               <span className="mono"> CP_MAIL_FROM</span> to an address on a domain verified in Resend. Nothing is sent until then.
             </Alert>
@@ -102,7 +102,7 @@ export default function Mail({ id }: { id?: string }) {
             </Section>
           ) : (
             <Section title="Recent Mail" description={`${s.sent} sent, ${s.failed} failed in the recent log.`}>
-              <DataTable label="Recent mail" columns={sent} rows={entries} listing={list} rowKey={(m) => m.id} />
+              <DataTable label="Recent Mail" columns={sent} rows={entries} listing={list} rowKey={(m) => m.id} />
             </Section>
           )}
         </TabPanel>

@@ -47,7 +47,7 @@ function BusyTable({ rows }: { rows: Busy[] }) {
     { key: 'searches', title: 'Searches today', render: (o) => <span className="tabular">{num(o.searches)}</span> },
     { key: 'tokens', title: 'Tokens today', render: (o) => <span className="tabular">{num(o.tokens)}</span> },
   ];
-  return <DataTable label="Busiest organizations" columns={columns} rows={rows} rowKey={(o) => o.key} onRowClick={(o) => go('organization', `${o.tenant}/${o.org_id}`)} />;
+  return <DataTable label="Busiest Organizations" columns={columns} rows={rows} rowKey={(o) => o.key} onRowClick={(o) => go('organization', `${o.tenant}/${o.org_id}`)} />;
 }
 
 // This month against the last, as plain words: +3 vs last month
@@ -110,10 +110,10 @@ export default function Overview() {
             </Section>
           </div>
           <Section title="Plans" description="Organizations and monthly revenue by plan.">
-            {d.orgs === 0 ? <EmptyBlock art="plans" title="No organizations yet" description="Plans fill as customers join."
-              action={<Button variant="default" onClick={() => go('tenants')}>Open tenants</Button>} /> : <PlanTable rows={d.plans_mix} />}
+            {d.orgs === 0 ? <EmptyBlock art="plans" title="No Organizations Yet" description="Plans fill as customers join."
+              action={<Button variant="default" onClick={() => go('tenants')}>Open Tenants</Button>} /> : <PlanTable rows={d.plans_mix} />}
           </Section>
-          <Section title="Usage today" description="Searches and tokens across the fleet since midnight.">
+          <Section title="Usage Today" description="Searches and tokens across the fleet since midnight.">
             <Facts items={[
               ['Searches', num(d.today.searches)],
               ['Tokens', num(d.today.tokens)],
@@ -121,9 +121,9 @@ export default function Overview() {
               [<Badge key="r" variant="outline">Limit reached</Badge>, num(d.today.at_limit)],
             ]} />
           </Section>
-          <Section title="Busiest today" description="The five organizations with the most searches.">
-            {d.today.busiest.length === 0 ? <EmptyBlock art="usage" title="No usage today" description="Busy organizations show here."
-              action={<Button variant="default" onClick={() => go('usage')}>Open usage</Button>} /> : <BusyTable rows={d.today.busiest} />}
+          <Section title="Busiest Today" description="The five organizations with the most searches.">
+            {d.today.busiest.length === 0 ? <EmptyBlock art="usage" title="No Usage Today" description="Busy organizations show here."
+              action={<Button variant="default" onClick={() => go('usage')}>Open Usage</Button>} /> : <BusyTable rows={d.today.busiest} />}
           </Section>
           <Section title="Gateways"><GatewayTable rows={d.gateways} /></Section>
         </>

@@ -41,7 +41,7 @@ export default function Organizations() {
         <>
           <ListShell state={{ loading: false, count: all.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
             placeholder="Search organizations" onClear={() => { setPlans([]); setStatuses([]); }}
-            empty={{ art: 'orgs', title: 'No organizations yet', description: 'Each tenant brings its own.', action: <Button variant="default" onClick={() => go('tenants')}>Open tenants</Button> }}
+            empty={{ art: 'orgs', title: 'No organizations yet', description: 'Each tenant brings its own.', action: <Button variant="default" onClick={() => go('tenants')}>Open Tenants</Button> }}
             toolbar={(
               <>
                 <Filter label="Plan" all="All plans" options={planNames} value={plans} onChange={setPlans} />

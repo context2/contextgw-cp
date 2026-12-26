@@ -32,7 +32,7 @@ export default function Tenants() {
         <>
           <ListShell state={{ loading: false, count: rows.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
             placeholder="Search tenants" empty={{ art: 'tenants', title: 'No tenants yet', description: 'They appear when people sign up.',
-              action: <Button variant="default" component="a" href="/signup" target="_blank">Open sign-up page</Button> }}>
+              action: <Button variant="default" component="a" href="/signup" target="_blank">Open Sign-up Page</Button> }}>
             <DataTable label="Tenants" columns={columns} rows={rows} listing={list} rowKey={(t) => t.tenant_id} onRowClick={(t) => go('tenant', t.tenant_id)} />
           </ListShell>
         </>

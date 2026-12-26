@@ -72,8 +72,8 @@ function Editor({ id, plan, catalog, isNew, onSaved }: { id: string; plan: Plan;
               <Row label="Name" description="Basic, Standard or Ultimate." htmlFor="p-name" required>
                 <TextInput id="p-name" aria-label="Name" value={draft.name} onChange={(e) => set({ name: e.currentTarget.value })} />
               </Row>
-              <Row label="Price per month" description="In dollars; 0 is no charge." htmlFor="p-price">
-                <NumberInput id="p-price" aria-label="Price per month" min={0} value={draft.price} onChange={(v) => set({ price: Number(v) })} />
+              <Row label="Price per Month" description="In dollars; 0 is no charge." htmlFor="p-price">
+                <NumberInput id="p-price" aria-label="Price per Month" min={0} value={draft.price} onChange={(v) => set({ price: Number(v) })} />
               </Row>
               <Row label="Cents per 1000 searches" description="Usage priced on top of the plan." htmlFor="p-usage">
                 <NumberInput id="p-usage" aria-label="Cents per 1000 searches" min={0} value={draft.searches_per_1k_cents} onChange={(v) => set({ searches_per_1k_cents: Number(v) })} />
@@ -189,7 +189,7 @@ export default function Plans({ id }: { id?: string }) {
       actions={(
         <>
           <ActionButton variant="default" leftSection={<RefreshCw size={16} />} onClick={sync}>Sync with Stripe</ActionButton>
-          <Button leftSection={<Plus size={16} />} onClick={() => go('plans', 'new')}>New plan</Button>
+          <Button leftSection={<Plus size={16} />} onClick={() => go('plans', 'new')}>New Plan</Button>
         </>
       )}>
       <DataTable label="Plans" columns={columns} rows={rows} rowKey={(r) => r.id} onRowClick={(r) => go('plans', r.id)} />

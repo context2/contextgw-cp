@@ -12,8 +12,8 @@ import { orgOptions, short, statusOf } from './shared';
 // The empty state both tabs show while no organization exists
 function NoOrgs() {
   const go = useGo();
-  return <EmptyBlock art="orgs" title="No organizations yet" description="They appear when people sign up."
-    action={<Button variant="default" onClick={() => go('tenants')}>Open tenants</Button>} />;
+  return <EmptyBlock art="orgs" title="No Organizations Yet" description="They appear when people sign up."
+    action={<Button variant="default" onClick={() => go('tenants')}>Open Tenants</Button>} />;
 }
 
 function Organizations({ orgs }: { orgs: Org[] }) {
@@ -35,7 +35,7 @@ function Organizations({ orgs }: { orgs: Org[] }) {
   return (
     <ListShell state={{ loading: false, count: orgs.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
       placeholder="Search organizations" empty={{ art: 'orgs', title: 'No organizations yet', description: 'They appear when people sign up.',
-        action: <Button variant="default" onClick={() => go('tenants')}>Open tenants</Button> }}>
+        action: <Button variant="default" onClick={() => go('tenants')}>Open Tenants</Button> }}>
       <DataTable label="Organizations" columns={columns} rows={orgs} listing={list} rowKey={(o) => `${o.gateway}:${o.org_id}`}
         onRowClick={(o) => go('organization', `${o.tenant}/${o.org_id}`)} />
     </ListShell>
@@ -44,8 +44,8 @@ function Organizations({ orgs }: { orgs: Org[] }) {
 
 type Kind = 'embedder' | 'reranker';
 type Scope = 'all' | 'plan' | 'gateway' | 'org';
-const SCOPES: { value: Scope; label: string }[] = [{ value: 'all', label: 'Everything' }, { value: 'plan', label: 'A plan' },
-  { value: 'gateway', label: 'A gateway' }, { value: 'org', label: 'One organization' }];
+const SCOPES: { value: Scope; label: string }[] = [{ value: 'all', label: 'Everything' }, { value: 'plan', label: 'A Plan' },
+  { value: 'gateway', label: 'A Gateway' }, { value: 'org', label: 'One Organization' }];
 
 function Rollout({ kind, title, catalog, orgs, onDone }: { kind: Kind; title: string; catalog: Catalog; orgs: Org[]; onDone: () => void }) {
   const [to, setTo] = useState<string | null>(catalog.models[kind][0] ?? null);

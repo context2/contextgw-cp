@@ -115,15 +115,15 @@ function UsageTab({ data, catalog, gid }: { data: Data; catalog: Catalog; gid: s
   return (
     <>
       <Summary items={[
-        { label: 'Calls today', info: 'Intelligence decisions made today on this gateway.', value: num(now.reduce((n, u) => n + u.intelligence_calls, 0)) },
-        { label: 'Provider tokens today', info: 'Tokens the provider was asked for today.', value: num(now.reduce((n, u) => n + u.intelligence_tokens, 0)) },
-        { label: 'Estimated cost', info: 'The last 30 days, at the gateway’s price per million tokens.', value: money(rows.reduce((n, u) => n + u.cost_usd, 0)) },
+        { label: 'Calls Today', info: 'Intelligence decisions made today on this gateway.', value: num(now.reduce((n, u) => n + u.intelligence_calls, 0)) },
+        { label: 'Provider Tokens Today', info: 'Tokens the provider was asked for today.', value: num(now.reduce((n, u) => n + u.intelligence_tokens, 0)) },
+        { label: 'Estimated Cost', info: 'The last 30 days, at the gateway’s price per million tokens.', value: money(rows.reduce((n, u) => n + u.cost_usd, 0)) },
       ]} />
-      {totals.length > 0 && <Section title="Provider tokens per day" description="The five biggest organizations, then the rest."><StackedBars stacks={stacks} series={series} unit=" tokens" /></Section>}
+      {totals.length > 0 && <Section title="Provider Tokens per Day" description="The five biggest organizations, then the rest."><StackedBars stacks={stacks} series={series} unit=" tokens" /></Section>}
       <ListShell state={{ loading: false, count: totals.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
         placeholder="Search organizations" empty={{ art: 'usage', title: 'No usage yet', description: 'Usage appears once agents ask.',
-          action: <Button variant="default" onClick={() => go('intelligence', 'features')}>Open features</Button> }}>
-        <DataTable label="Intelligence usage" columns={columns} rows={totals} listing={list} rowKey={(t) => t.org_key} />
+          action: <Button variant="default" onClick={() => go('intelligence', 'features')}>Open Features</Button> }}>
+        <DataTable label="Intelligence Usage" columns={columns} rows={totals} listing={list} rowKey={(t) => t.org_key} />
       </ListShell>
     </>
   );
@@ -160,7 +160,7 @@ function FeaturesTab({ data, catalog, gid, reload }: { data: Data; catalog: Cata
     <Section title="Features" description="Turn each feature on per plan.">
       <Text size="sm" c="dimmed">The gateway column switches a feature for every plan; a plan without intelligence keeps its switches off.</Text>
       <div className="intel-matrix">
-        <table aria-label="Feature switches" style={{ minWidth: 320 + (plans.length + 1) * 112 }}>
+        <table aria-label="Feature Switches" style={{ minWidth: 320 + (plans.length + 1) * 112 }}>
           <thead><tr>
             <th scope="col">Feature</th>
             <th scope="col" className="switch-cell">Gateway</th>
@@ -217,14 +217,14 @@ function OverridesTab({ data, gid }: { data: Data; gid: string }) {
       actions={(
         <Group gap={8}>
           <Select aria-label="Organization" placeholder="Choose an organization" w={260} maw="100%" value={pick} onChange={setPick} data={orgOptions(here)} />
-          <Button disabled={!target} onClick={() => target && go('organization', `${target.tenant}/${target.org_id}`)}>Add override</Button>
+          <Button disabled={!target} onClick={() => target && go('organization', `${target.tenant}/${target.org_id}`)}>Add Override</Button>
         </Group>
       )}>
       {rows.length ? (
         <DataTable label="Overrides" columns={columns} rows={rows} rowKey={(o) => o.key}
           onRowClick={(o) => go('organization', `${o.tenant}/${o.key.split(':')[1]}`)} />
       // copy-ok: the Add override action sits in this section's header
-      ) : <EmptyBlock art="overrides" title="No overrides yet" description="Every organization follows its plan." />}
+      ) : <EmptyBlock art="overrides" title="No Overrides Yet" description="Every organization follows its plan." />}
     </Section>
   );
 }
@@ -308,8 +308,8 @@ export default function Intelligence({ id }: { id?: string }) {
       onSave={editing ? savePolicies : undefined} dirty={dirty} saving={saving} onDiscard={() => setDraft(saved)}>
       {error ? <ErrorBlock error={error} onRetry={() => { view.reload(); catalog.reload(); }} /> : !ready || !d || !catalog.data ? (tab === 'usage' || tab === 'overrides'
         ? <TableSkeleton columns={['two', 'text', 'num', 'num', 'num']} /> : <SectionSkeleton rows={6} />) : !gid ? (
-        <EmptyBlock art="gateways" title="No gateways yet" description="Register a gateway first."
-          action={<Button variant="default" onClick={() => go('gateways')}>Open gateways</Button>} />
+        <EmptyBlock art="gateways" title="No Gateways Yet" description="Register a gateway first."
+          action={<Button variant="default" onClick={() => go('gateways')}>Open Gateways</Button>} />
       ) : (
         <TabPanel id="intelligence" value={tab}>
           {tab === 'usage' && <UsageTab data={d} catalog={catalog.data} gid={gid} />}

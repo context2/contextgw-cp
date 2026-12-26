@@ -287,7 +287,7 @@ export function Select({ data, value, onChange, placeholder, clearable, name, di
   const list = options(data);
   const items = [...(clearable ? [{ label: 'None', value: NONE }] : []), ...list.map((o) => ({ label: o.group ? <>{o.label}</> : o.label, value: o.value }))];
   return (
-    <div className={f.className} style={f.style}><KumoSelect label={label} hideLabel={!label} description={description} error={error} size={f.size} name={name}
+    <div className={joined('[&>*]:w-full', f.className)} style={f.style}><KumoSelect label={label} hideLabel={!label} description={description} error={error} size={f.size} name={name}
       disabled={disabled} placeholder={placeholder} value={value ?? null} items={items} aria-label={rest['aria-label']}
       onValueChange={(v: string | null) => { const next = v === NONE ? null : v; onChange?.(next, list.find((o) => o.value === next)); }} /></div>
   );

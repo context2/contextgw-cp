@@ -25,8 +25,8 @@ function Register() {
   const register = async () => { if (await save(() => api('/gateways', 'POST', draft), `Registered ${draft.name}`)) go('gateways'); };
   const set = (patch: Partial<typeof EMPTY>) => setDraft({ ...draft, ...patch });
   return (
-    <Page title="Register a gateway" crumbs={[{ label: 'Gateways', to: ['gateways'] }, { label: 'Register a gateway' }]}
-      description="A deployment this control plane will manage." create saveLabel="Register gateway" onSave={register}
+    <Page title="Register a Gateway" crumbs={[{ label: 'Gateways', to: ['gateways'] }, { label: 'Register a Gateway' }]}
+      description="A deployment this control plane will manage." create saveLabel="Register Gateway" onSave={register}
       onDiscard={() => go('gateways')} saving={saving} saveReady={valid}>
       <Section title="Gateway" description="How people recognise it.">
         <Rows>
@@ -49,8 +49,8 @@ function Register() {
             <TextInput id="g-url" aria-label="Address" placeholder="https://gateway.example.com" value={draft.url}
               error={draft.url && !URL_OK.test(draft.url) ? 'Starts with https://' : undefined} onChange={(e) => set({ url: e.currentTarget.value })} />
           </Row>
-          <Row label="Control secret" description="32 or more characters. Stored encrypted." htmlFor="g-secret" required>
-            <PasswordInput id="g-secret" aria-label="Control secret" value={draft.secret} onChange={(e) => set({ secret: e.currentTarget.value })} />
+          <Row label="Control Secret" description="32 or more characters. Stored encrypted." htmlFor="g-secret" required>
+            <PasswordInput id="g-secret" aria-label="Control Secret" value={draft.secret} onChange={(e) => set({ secret: e.currentTarget.value })} />
           </Row>
         </Rows>
       </Section>
@@ -87,10 +87,10 @@ function Rotate({ gid, opened, onClose, onDone }: { gid: string; opened: boolean
     }
   };
   return (
-    <Dialog opened={opened} onClose={onClose} busy={busy} error={error ?? undefined} icon={<KeyRound size={20} />} title="Rotate secret"
+    <Dialog opened={opened} onClose={onClose} busy={busy} error={error ?? undefined} icon={<KeyRound size={20} />} title="Rotate Secret"
       subtitle="The old secret works until the switch." footer={secret
         ? <Button onClick={onClose}>Done</Button>
-        : <><Button variant="default" onClick={onClose}>Cancel</Button><Button loading={busy} onClick={start}>Make a new secret</Button></>}>
+        : <><Button variant="default" onClick={onClose}>Cancel</Button><Button loading={busy} onClick={start}>Make a New Secret</Button></>}>
       {secret ? (
         <>
           <CodeBlock code={secret} />
@@ -143,8 +143,8 @@ function Detail({ gid }: { gid: string }) {
       onSave={editing ? apply : undefined} dirty={changed} saving={saving}
       saveReady={!!draft.name.trim() && URL_OK.test(draft.url)} onDiscard={() => setDraft({ name: g.name, url: g.url, region: g.region })}
       lead={g.secret.pending && (
-        <Alert color="yellow" title="Secret rotation pending"
-          action={<ActionButton size="xs" variant="default" onClick={abandon}>Abandon rotation</ActionButton>}>
+        <Alert color="yellow" title="Secret Rotation Pending"
+          action={<ActionButton size="xs" variant="default" onClick={abandon}>Abandon Rotation</ActionButton>}>
           The gateway still answers to the old secret.
         </Alert>
       )}
@@ -181,15 +181,15 @@ function Detail({ gid }: { gid: string }) {
                 <TextInput id="gd-url" aria-label="Address" value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.currentTarget.value })}
                   error={draft.url && !URL_OK.test(draft.url) ? 'Starts with https://' : undefined} />
               </Row>
-              <Row label="Save even if it does not answer" description="Skips the check that the new address answers.">
-                <Inline><Checkbox aria-label="Save even if it does not answer" checked={force} onChange={(e) => setForce(e.currentTarget.checked)} /></Inline>
+              <Row label="Save Even if It Does Not Answer" description="Skips the check that the new address answers.">
+                <Inline><Checkbox aria-label="Save Even if It Does Not Answer" checked={force} onChange={(e) => setForce(e.currentTarget.checked)} /></Inline>
               </Row>
             </Rows>
           </Section>
         )}
         {tab === 'secret' && (
-          <Section title="Control secret" description="Signs every call to the gateway."
-            actions={<Button variant="default" leftSection={<KeyRound size={16} />} onClick={() => setRotating(true)}>Rotate secret</Button>}>
+          <Section title="Control Secret" description="Signs every call to the gateway."
+            actions={<Button variant="default" leftSection={<KeyRound size={16} />} onClick={() => setRotating(true)}>Rotate Secret</Button>}>
             <Facts items={[
               ['Secret', g.secret.set ? 'Set, and never shown again' : 'Not set'],
               ['Rotated', <Stamp key="r" iso={g.secret.rotated_at} />],
@@ -212,7 +212,7 @@ export default function Gateways({ id }: { id?: string }) {
   const rows = view.data?.gateways ?? [];
   return (
     <Page title="Gateways" description="Deployments this control plane manages and signs."
-      actions={<Button leftSection={<Plus size={16} />} onClick={() => go('gateways', 'new')}>Register gateway</Button>}>
+      actions={<Button leftSection={<Plus size={16} />} onClick={() => go('gateways', 'new')}>Register Gateway</Button>}>
       {view.error ? <ErrorBlock error={view.error} onRetry={view.reload} /> : !ready || !view.data ? <><TableSkeleton toolbar={false} rows={3} columns={['two', 'text', 'badge', 'text', 'num']} /></> : (
         <>
           <GatewayTable rows={rows} />

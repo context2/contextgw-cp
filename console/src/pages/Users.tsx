@@ -19,7 +19,7 @@ const REASONS: Record<string, string> = {
   FAILED_ATTEMPTS: 'Too many failed sign-ins', SUSPENSION_RELEASE_LOCK: 'Locked after a suspension', ADMINISTRATIVE_SUSPENSION: 'Suspended by an administrator',
 };
 const tone = (s: string) => (s === 'ACTIVE' ? 'success' : s === 'LOCKED' ? 'warning' : 'danger');
-const STATUSES = [{ value: 'all', label: 'All statuses' }, { value: 'ACTIVE', label: 'Active' }, { value: 'LOCKED', label: 'Locked' }, { value: 'SUSPENDED', label: 'Suspended' }];
+const STATUSES = [{ value: 'all', label: 'All Statuses' }, { value: 'ACTIVE', label: 'Active' }, { value: 'LOCKED', label: 'Locked' }, { value: 'SUSPENDED', label: 'Suspended' }];
 
 // The accounts in the identity provider, each tied to the tenant and organization whose handle is its unit
 export function Accounts({ tenant }: { tenant?: string }) {
@@ -56,18 +56,18 @@ export function Accounts({ tenant }: { tenant?: string }) {
     return <><TableSkeleton columns={['avatar', 'text', 'text', 'text', 'badge']} filters={tenant ? 1 : 2} /></>;
   }
   if (!view.data.configured) {
-    return <EmptyBlock art="users" title="Identity not connected" description="Set the identity client first."
-      action={<Button variant="default" component="a" href="https://github.com/context2/contextgw-cp#identity" target="_blank" rel="noreferrer">Read setup guide</Button>} />;
+    return <EmptyBlock art="users" title="Identity Not Connected" description="Set the identity client first."
+      action={<Button variant="default" component="a" href="https://github.com/context2/contextgw-cp#identity" target="_blank" rel="noreferrer">Read Setup Guide</Button>} />;
   }
   return (
     <>
       <ListShell state={{ loading: false, count: view.data.users.length, filtered: list.filtered.length }} search={list.search} onSearch={list.setSearch}
         placeholder="Search users" empty={{ art: 'users', title: 'No users yet', description: 'Users appear after sign-up.',
-          action: <Button variant="default" component="a" href="/signup" target="_blank">Open sign-up page</Button> }}
+          action: <Button variant="default" component="a" href="/signup" target="_blank">Open Sign-up Page</Button> }}
         toolbar={(
           <>
             {!tenant && <Select aria-label="Tenant" w={190} value={owner} onChange={(v) => v && setOwner(v)}
-              data={[{ value: 'all', label: 'All tenants' }, ...tenants.map((t) => ({ value: t, label: t }))]} />}
+              data={[{ value: 'all', label: 'All Tenants' }, ...tenants.map((t) => ({ value: t, label: t }))]} />}
             <Select aria-label="Status" w={170} value={status} onChange={(v) => v && setStatus(v)} data={STATUSES} />
           </>
         )}>

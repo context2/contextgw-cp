@@ -26,8 +26,8 @@ type State = 'blocked' | 'update' | 'active' | 'installed' | 'missing';
 const stateOf = (m: Extra): State => (m.blocked ? 'blocked' : outdated(m) ? 'update' : m.active ? 'active' : m.installed ? 'installed' : 'missing');
 const RANK: Record<State, number> = { blocked: 0, update: 1, active: 2, installed: 3, missing: 4 };
 const STATUS_FILTER = [
-  { value: 'all', label: 'Any status' }, { value: 'active', label: 'In use' }, { value: 'installed', label: 'Installed' },
-  { value: 'missing', label: 'Not installed' }, { value: 'update', label: 'Update available' }, { value: 'blocked', label: 'Needs update' },
+  { value: 'all', label: 'Any Status' }, { value: 'active', label: 'In Use' }, { value: 'installed', label: 'Installed' },
+  { value: 'missing', label: 'Not Installed' }, { value: 'update', label: 'Update Available' }, { value: 'blocked', label: 'Needs Update' },
 ];
 const LABEL: Record<State, string> = { blocked: 'Needs update', update: 'Update available', active: 'In use', installed: 'Installed', missing: 'Not installed' };
 const outdated = (m: Extra) => m.installed && !!m.latest && !!m.version && m.latest !== m.version;
@@ -215,8 +215,8 @@ export default function Modules({ id }: { id?: string }) {
     <Page title="Modules" description="Install and update modules on each gateway.">
       {gateways.error ? <ErrorBlock error={gateways.error} onRetry={gateways.reload} />
         : !ready ? <TableSkeleton columns={['icon', 'two', 'badge', 'actions']} filters={2} />
-          : !current ? <EmptyBlock art="gateways" title="No gateways yet" description="Register a gateway first."
-            action={<Button onClick={() => go('gateways', 'new')}>Register gateway</Button>} />
+          : !current ? <EmptyBlock art="gateways" title="No Gateways Yet" description="Register a gateway first."
+            action={<Button onClick={() => go('gateways', 'new')}>Register Gateway</Button>} />
             : <ModulesTable key={current} gateway={current} picker={picker} />}
     </Page>
   );

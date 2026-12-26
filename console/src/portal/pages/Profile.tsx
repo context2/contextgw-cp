@@ -30,14 +30,14 @@ function DeleteAccount({ confirmWith }: { confirmWith: string }) {
     }
   };
   return (
-    <Section title="Delete account" description="This removes every organization you own, for good.">
+    <Section title="Delete Account" description="This removes every organization you own, for good.">
       <div id="delete" style={{ display: 'grid', gap: 16 }}>
         {paying.length > 0 && (
           <Alert color="yellow" title="Cancel paid plans first.">
             <List size="sm" spacing={2}>
               {paying.map((o) => <List.Item key={o.key}>{o.name}, {o.plan.name}</List.Item>)}
             </List>
-            <Button mt="sm" size="xs" variant="default" onClick={() => go('billing')}>Open billing</Button>
+            <Button mt="sm" size="xs" variant="default" onClick={() => go('billing')}>Open Billing</Button>
           </Alert>
         )}
         <Text size="sm">Type <b className="mono">{WORD}</b> to confirm. This cannot be undone.</Text>
@@ -81,7 +81,7 @@ export default function Profile() {
             </Section>
             <Section title="Session" description="End your session in this browser now."
               actions={(
-                <Button variant="default" leftSection={<LogOut size={16} />} onClick={session.signOut}>Sign out</Button>
+                <Button variant="default" leftSection={<LogOut size={16} />} onClick={session.signOut}>Sign Out</Button>
               )}>
               <Text size="sm" c="dimmed">Sign in again any time.</Text>
             </Section>
