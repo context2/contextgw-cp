@@ -1,7 +1,6 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // The one avatar: a filled halftone pattern generated from the name for a person (circle) or an organization (rounded
 // square), an icon for an agent. One colour for everyone; only the pattern changes with the name.
-import { RailIcon } from './RailIcon';
 
 const LIGHT = '#c9d3ff';
 const DARK = '#3d5afe';
@@ -38,14 +37,12 @@ export function avatarUri(name: string): string {
 
 // name: what seeds the pattern; for a person their email, so the same person looks the same everywhere
 export function NameAvatar({ name, kind = 'person', size = 32 }: { name: string; kind?: 'person' | 'agent' | 'org'; size?: number }) {
-  const icon = kind === 'agent' ? 'agents' : null;
+  // a person is round; an agent or an organization a rounded square; each takes its pattern from its name
   return (
-    <span aria-hidden="true" className={`inline-grid flex-none place-items-center overflow-hidden ${icon ? 'bg-kumo-brand/15 text-kumo-brand' : ''}`}
-      style={{ width: size, height: size, borderRadius: kind === 'org' ? `${Math.round(size * 0.26)}px` : '50%', background: icon ? undefined : LIGHT }}>
-      {icon ? <RailIcon name={icon} size={Math.round(size * 0.55)} /> : (
-        <svg viewBox={`0 0 ${GRID} ${GRID}`} width="100%" height="100%" shapeRendering="crispEdges" fill={DARK}
-          dangerouslySetInnerHTML={{ __html: pattern(name) }} />
-      )}
+    <span aria-hidden="true" className="inline-grid flex-none place-items-center overflow-hidden"
+      style={{ width: size, height: size, borderRadius: kind === 'person' ? '50%' : `${Math.round(size * 0.26)}px`, background: LIGHT }}>
+      <svg viewBox={`0 0 ${GRID} ${GRID}`} width="100%" height="100%" shapeRendering="crispEdges" fill={DARK}
+        dangerouslySetInnerHTML={{ __html: pattern(name) }} />
     </span>
   );
 }
