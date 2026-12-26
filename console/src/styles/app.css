@@ -215,3 +215,10 @@ button.warn { margin: 0; padding: 2px; border: 0; background: none; font: inheri
 .app-nav[data-state='expanded'] [data-sidebar='menu'] svg { transform: translateX(-6px); }
 /* Page tabs: no hover or selected fill, the underline alone marks the open tab */
 .page-tabs [role='tab'], .page-tabs [role='tab']:hover, .page-tabs [role='tab'][data-active], .page-tabs [role='tab'][aria-selected='true'] { background: transparent !important; box-shadow: none; }
+
+.main a[href]:not([class*='kumo']):not([role]):not(.crumbs a) {
+  color: var(--text-color-kumo-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.main a[href]:not([class*='kumo']):not([role]):not(.crumbs a):hover { opacity: 0.8; }
