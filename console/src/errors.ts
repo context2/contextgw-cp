@@ -16,7 +16,7 @@ export const ERRORS = {
   offline: { title: 'No connection', text: 'The console could not reach the server. Check your network, then try again.', retry: true },
   cancelled: { title: 'Request stopped', text: 'The request was stopped before it finished. Try again.', retry: true },
   unreadable: { title: 'Reply not readable', text: 'The server sent a reply the console could not read. Reload the page.', retry: true },
-  signedOut: { title: 'Signed out', text: 'Your session has ended. Sign in again to continue.', retry: false },
+  signedOut: { title: 'Logged out', text: 'Your session has ended. Sign in again to continue.', retry: false },
   invalid: { title: 'Check your input', text: 'Some details are not valid. Check them and try again.', retry: false },
   forbidden: { title: 'Not allowed', text: 'Your account cannot do this. Ask an administrator for access.', retry: false },
   notFound: { title: 'Not found', text: 'This was not found. Refresh the page to see what is there now.', retry: false },
