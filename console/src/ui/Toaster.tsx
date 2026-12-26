@@ -1,7 +1,7 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
 // Toasts, Kumo's: the console's notice bus feeds Kumo's toast manager, which stacks them bottom right, pauses them on hover and
 // closes them on Escape. Errors stay until closed.
-import { Toast, Toasty, useKumoToastManager } from '@cloudflare/kumo';
+import { Toasty, useKumoToastManager } from '@cloudflare/kumo';
 import { useEffect, useRef } from 'react';
 import { type Toast as Notice, closeToast, useToasts } from './notices';
 
@@ -36,4 +36,3 @@ function Relay() {
 export function Toaster() {
   return <Toasty><Relay /></Toasty>;
 }
-export { Toast };

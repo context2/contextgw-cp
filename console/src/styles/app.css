@@ -47,12 +47,9 @@ body {
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .placeholder { color: var(--c-muted); }
 /* A select's chosen label: cut with an ellipsis before the chevron, never under it */
-.select-value { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :where(.unstyled-button) { display: block; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer; border-radius: 8px; }
 :where(.unstyled-button):focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
-.inline-code { padding: 1px 6px; border-radius: 4px; background: var(--c-hover); font-family: var(--mono); font-size: 0.85em; overflow-wrap: anywhere; }
 
-.loading-label { font-size: 14px; font-weight: 600; color: var(--c-text); }
 /* A loading page fills the scroller; the spinner takes the space under the header, or all of it */
 .main > .page:has(> .loading, > :last-child > .loading) { display: flex; flex-direction: column; min-height: 100%; padding-bottom: 0; }
 .page:has(> :last-child > .loading) > :last-child { flex: 1; }
@@ -67,20 +64,8 @@ body {
 
 /* Empty lists: the no-records picture in an outlined card */
 .empty-card { border-radius: var(--radius-card); background: var(--surface-card); }
-
 /* The data grid card: the toolbar on top, the grid under it, one frame round both */
-.list-box.grid-card, .table-wrap { border: 1px solid var(--surface-card-border); border-radius: var(--radius-card); overflow: hidden; background: var(--surface-card); box-shadow: none; min-width: 0; }
-.list-box.grid-card > .table-wrap { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
-.list-box.grid-card > .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--c-divider); }
-.list-box.grid-card > .toolbar > .search-field { width: 260px; max-width: 100%; }
-.list-box.grid-card > .toolbar > .toolbar-actions { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 8px; }
-.list-box.grid-card > .grid-card-body { padding: 16px; }
-.list-box.grid-card > .grid-card-body > .empty-card { border: 0; background: transparent; box-shadow: none; }
-@media (max-width: 700px) {
-  .list-box.grid-card > .toolbar > .search-field { width: 100%; }
-  .list-box.grid-card > .toolbar > :not(.search-field) { flex: 1 1 140px; }
-  .list-box.grid-card > .toolbar > .toolbar-actions { margin-left: 0; flex: 1 1 100%; }
-}
+.table-wrap { border: 1px solid var(--surface-card-border); border-radius: var(--radius-card); overflow: hidden; background: var(--surface-card); box-shadow: none; min-width: 0; }
 
 /* The data grid: the card shows through, hairlines between rows, a sideways scroll inside the card on a phone */
 
@@ -112,9 +97,6 @@ body {
 .amount small { font-size: 0.85em; color: var(--c-muted); }
 
 /* Forms on a page */
-.form-grid > * { min-width: 0; }
-.limit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 16px; }
-.button-group { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 
 /* Page specific */
 .overview-pair { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }

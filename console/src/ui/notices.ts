@@ -2,7 +2,7 @@
 // What the console tells a person: a toast for the moment, gone once read; nothing is kept.
 import { useSyncExternalStore } from 'react';
 
-export type Kind = 'success' | 'error' | 'warning' | 'info' | 'loading';
+type Kind = 'success' | 'error' | 'warning' | 'info' | 'loading';
 
 export interface Toast {
   id: string;

@@ -1,5 +1,5 @@
 // Copyright 2026 CXT2. SPDX-License-Identifier: LicenseRef-CXT2-Proprietary
-export interface PlanRef { id: string; name: string; price: number; currency: string }
+interface PlanRef { id: string; name: string; price: number; currency: string }
 export interface OrgCard {
   key: string; org_id: string; name: string; tenant: string; relation: 'owner' | 'member'; role: string;
   status: string; plan: PlanRef; offered: boolean;
@@ -13,7 +13,7 @@ export interface Account {
   orgs: OrgCard[]; invitations: number; console_url: string;
   billing: { enabled: boolean; test_mode: boolean };
 }
-export interface Limit { key: string; label: string; value: number }
+interface Limit { key: string; label: string; value: number }
 export interface CustomerPlan extends PlanRef {
   interval: string; order: number; description: string; highlights: string[]; limits: Limit[];
   features: { key: string; label: string; on: boolean }[];

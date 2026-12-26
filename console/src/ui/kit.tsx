@@ -39,7 +39,7 @@ const SPACING: Record<string, string[]> = {
 const SIZES: Record<string, string> = { w: 'width', h: 'height', maw: 'maxWidth', mah: 'maxHeight', miw: 'minWidth', mih: 'minHeight' };
 
 /** Splits the style shorthands (mt, c, fw, w and the like) off a block's props into a `style`, leaving the rest to pass on. */
-export function split(props: P): [CSSProperties, P] {
+function split(props: P): [CSSProperties, P] {
   const style: Record<string, unknown> = {};
   const rest: P = {};
   for (const [k, v] of Object.entries(props)) {
@@ -197,7 +197,7 @@ const BADGE: Record<string, 'error' | 'warning' | 'success' | 'info' | 'secondar
   red: 'error', yellow: 'warning', orange: 'warning', green: 'success', teal: 'success', blue: 'info', indigo: 'info', gray: 'secondary',
 };
 /** Status words in capitals per word: "active" and "ACTIVE" read Active, "past due" reads Past Due; a version or an id is left as written. */
-export const capitalize = (text: string) => text.split(' ').map((w) => {
+const capitalize = (text: string) => text.split(' ').map((w) => {
   if (/^[A-Z_]{2,}$/.test(w)) w = w.toLowerCase();
   return /^[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w;
 }).join(' ').replaceAll('_', ' ');
@@ -282,7 +282,7 @@ export function NumberInput({ onChange, value, suffix, allowDecimal: _d, allowNe
 
 // Choices
 type Option = { value: string; label: ReactNode; disabled?: boolean; group?: string };
-export const options = (data: unknown): Option[] => {
+const options = (data: unknown): Option[] => {
   const out: Option[] = [];
   for (const item of (data as unknown[]) ?? []) {
     if (typeof item === 'string') out.push({ value: item, label: item });
